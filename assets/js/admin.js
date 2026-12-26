@@ -23,7 +23,7 @@ import {
   signInMember, currentMember, listMembers, buildSession, watchMembership,
   signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
 } from '/modules/auth.js';
-import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy }
+import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 
@@ -147,14 +147,7 @@ let catsData = [
   {id:8,name:'الروبوتات',        slug:'robots',   icon:'🦾',color:'#3DDC84',desc:'الروبوتات والأتمتة',articles:17},
   {id:9,name:'التقنية الحيوية',  slug:'biotech',  icon:'🧬',color:'#A078FF',desc:'التقنية الحيوية',articles:14},
 ];
-let editorsData = [
-  {id:1,name:'أحمد الرشيدي',    user:'ahmed.r',  email:'ahmed@alahdat.tech',  role:'مدير', dept:'كل الأقسام',         articles:89,color:'#C9A84C',canAddNews:true,active:true},
-  {id:2,name:'د. سارة المنصوري',user:'sara.m',   email:'sara@alahdat.tech',   role:'محرر', dept:'الذكاء الاصطناعي',    articles:63,color:'#4A9EFF',canAddNews:true,active:true},
-  {id:3,name:'خالد العتيبي',     user:'khalid.a', email:'khalid@alahdat.tech', role:'محرر', dept:'الفضاء والعلوم',      articles:41,color:'#A078FF'},
-  {id:4,name:'منى الزهراني',     user:'mona.z',   email:'mona@alahdat.tech',   role:'كاتب', dept:'السيارات الكهربائية', articles:28,color:'#3DDC84'},
-  {id:5,name:'عمر الحسيني',      user:'omar.h',   email:'omar@alahdat.tech',   role:'محرر', dept:'الأمن الرقمي',        articles:35,color:'#FF5252'},
-  {id:6,name:'فيصل الدوسري',     user:'faisal.d', email:'faisal@alahdat.tech', role:'كاتب', dept:'الهواتف والأجهزة',    articles:19,color:'#FF9A3C'},
-];
+let editorsData = []; // panel members, loaded from Firestore
 
 let _delTarget = null;
 let _delType   = null;
@@ -190,7 +183,6 @@ function loadAll() {
   _loadAllFromFirestore();
 }
 
-// Member records override the built-in author names with the same username.
 function _mergeMembers(list) {
   if (!Array.isArray(list)) return;
   list.forEach(m => {
@@ -203,7 +195,7 @@ function _mergeMembers(list) {
 async function _refreshMembers() {
   try {
     const members = await listMembers();
-    editorsData = editorsData.filter(e => !e.uid);  // drop members deleted since last load
+    editorsData = [];  // drop members deleted since last load
     _mergeMembers(members);
     localStorage.setItem(STORE.EDITORS, JSON.stringify(members));
   } catch(e) { console.warn('[FB] members:', e); }
@@ -266,7 +258,7 @@ async function _loadAllFromFirestore() {
     // Refresh admin UI with latest data
     renderNewsTable(newsData);
     renderCats(); renderLatest(); renderBreaking();
-    refreshAuthorSelect(); buildChart(); loadPageControls();
+    refreshAuthorSelect(); loadAnalytics(); loadPageControls();
     // Update approval queue badge with fresh data
     _updateApprovalBadge();
     // Re-apply sidebar user display now that editorsData is authoritative
@@ -2257,8 +2249,7 @@ function loadAnalytics() {
   buildChart();
 
   // Subscriber count
-  const subBadge = document.getElementById('subscribers-count-badge');
-  document.getElementById('an-subs').textContent = subBadge?.textContent || '—';
+  _refreshSubscriberCount();
 
   // Top news by views
   const sorted = [...newsData].sort((a,b) => {
@@ -2339,11 +2330,15 @@ function refreshAuthorSelect() {
     return;
   }
 
-  // Editors, admins, managers: show all active members
+  // Editors, admins, managers: members, plus names already credited on articles
+  // (editing an article whose author is missing here would blank its author)
+  const memberNames = new Set(editorsData.map(e => e.name));
+  const otherNames  = [...new Set(newsData.map(n => n.author))].filter(a => a && !memberNames.has(a));
   sel.disabled = false;
   sel.title = '';
   sel.innerHTML = '<option value="">اختر المحرر</option>' +
-    editorsData.map(e => `<option value="${escHtml(e.name)}">${escHtml(e.name)}${escHtml(e.active === false ? ' (موقوف)' : '')}</option>`).join('');
+    editorsData.map(e => `<option value="${escHtml(e.name)}">${escHtml(e.name)}${escHtml(e.active === false ? ' (موقوف)' : '')}</option>`).join('') +
+    otherNames.map(a => `<option value="${escHtml(a)}">${escHtml(a)}</option>`).join('');
   if (cur) sel.value = cur;
 }
 
@@ -3293,6 +3288,21 @@ function sendEmailToSubs() {
   closeModal('email-modal');
 }
 
+function _showSubscriberCount(n) {
+  const stat = document.getElementById('an-subs');
+  if (stat) stat.textContent = n;
+  const badge = document.getElementById('subscribers-count-badge');
+  if (badge) { badge.textContent = n; badge.style.display = n > 0 ? 'inline' : 'none'; }
+}
+
+async function _refreshSubscriberCount() {
+  if (!_hasPerm('manage_emails')) return; // the database refuses this count to others
+  try {
+    const snap = await getCountFromServer(collection(_db, 'subscribers'));
+    _showSubscriberCount(snap.data().count);
+  } catch(e) { console.warn('[FB] subscriber count:', e); }
+}
+
 async function loadSubscribers() {
   const tbody = document.getElementById('sub-tbody');
   if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px"><div class="ai-spinner"></div></td></tr>';
@@ -3306,12 +3316,7 @@ async function loadSubscribers() {
     });
     _subscribersData.sort((a,b) => b.id.localeCompare(a.id)); // newest first
     renderSubscribersTable(_subscribersData);
-    // Update badge
-    const badge = document.getElementById('subscribers-count-badge');
-    if (badge && _subscribersData.length > 0) {
-      badge.textContent = _subscribersData.length;
-      badge.style.display = 'inline';
-    }
+    _showSubscriberCount(_subscribersData.length);
     const total = document.getElementById('sub-total');
     if (total) total.textContent = _subscribersData.length + ' مشترك';
   } catch(e) {
@@ -3550,6 +3555,7 @@ async function deleteSubscriber(id) {
     await deleteDoc(doc(_db, 'subscribers', id));
     _subscribersData = _subscribersData.filter(s => s.id !== id);
     renderSubscribersTable(_subscribersData);
+    _showSubscriberCount(_subscribersData.length);
     const total = document.getElementById('sub-total');
     if (total) total.textContent = _subscribersData.length + ' مشترك';
     showToast('✅ تم حذف المشترك');
