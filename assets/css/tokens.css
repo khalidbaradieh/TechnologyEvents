@@ -1,0 +1,30 @@
+/* ================================================================
+ * tokens.css — Colours and typefaces shared by the site, the control
+ * panel and the members page. Change the look here, once.
+ * ================================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
+:root {
+  --font-head: 'Alexandria', 'Segoe UI', Tahoma, sans-serif;
+  --font-body: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --petrol: #063B3F;            /* bands that stay petrol in both themes */
+  --mint: #D9EFEA;
+  --radius: 4px;
+
+  /* Dark theme. --dark … --dark-5 are surfaces, from the page upwards. */
+  --dark: #071A1C;  --dark-2: #0C2528;  --dark-3: #123135;  --dark-4: #1A4045;  --dark-5: #245057;
+  --text: #E9F3F1;  --text-muted: #B4CBC8;  --text-dim: #8FABA8;
+  --brand: #7FD0C2; --brand-light: #A9E3D8; --brand-rgb: 127,208,194;
+  --lead: #0F3236;
+  --accent: #7CC0F0; --red: #FF7D98; --green: #62D6A2; --orange: #F5B26B; --purple: #C3A8F5;
+  --urgent: #D81E52;
+  --border: rgba(127,208,194,.28); --border-dim: rgba(255,255,255,.12);
+}
+body.light {
+  --dark: #FFFFFF;  --dark-2: #FFFFFF;  --dark-3: #EDF5F3;  --dark-4: #DDEBE8;  --dark-5: #C9DAD7;
+  --text: #0B2326;  --text-muted: #3E5759;  --text-dim: #53696B;
+  --brand: #063B3F; --brand-light: #0E5B60; --brand-rgb: 6,59,63;
+  --lead: #D9EFEA;
+  --accent: #14639B; --red: #C2184A; --green: #0A7350; --orange: #8A4B05; --purple: #6A45B0;
+  --border: #B9CECA; --border-dim: #D5E2DF;
+}

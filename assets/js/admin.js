@@ -50,7 +50,7 @@ import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnaps
 // Tell the user when the server refuses a write, instead of failing silently.
 function _fbWriteFailed(label, e) {
   console.warn('[FB]', label, e);
-  if (e?.code === 'permission-denied') showToast('🚫 لم يُحفظ التغيير: ليس لديك صلاحية');
+  if (e?.code === 'permission-denied') showToast('لم يُحفظ التغيير: ليس لديك صلاحية');
 }
 
 // Save one news article doc: news/{id}
@@ -365,7 +365,7 @@ async function _enterDashboard(member, previousSession) {
   applyRolePermissions();
   _startActivityTracker();
   watchMembership(() => {
-    showToast('🚫 تم إيقاف وصولك إلى لوحة التحكم');
+    showToast('تم إيقاف وصولك إلى لوحة التحكم');
     setTimeout(doLogout, 1500);
   });
   // Re-apply after async Firestore data loads
@@ -405,13 +405,13 @@ const NEWS_SUBTAB_PERMS = _ENGINE_NEWS_SUBTAB_PERMS;
 // Each status maps to: who can set it, badge color, and display label
 const NEWS_WORKFLOW = {
   'مسودة':         { label:'مسودة',          color:'var(--text-dim)',  bg:'rgba(255,255,255,0.06)', icon:'📝', setBy:['*'] },
-  'مقدم':          { label:'مقدم للمراجعة',   color:'#FF9A3C',         bg:'rgba(255,154,60,0.12)',  icon:'📨', setBy:['writer','supervisor','editor','admin','manager'] },
-  'قيد المراجعة':  { label:'قيد المراجعة',   color:'var(--accent)',   bg:'rgba(74,158,255,0.12)', icon:'🔍', setBy:['supervisor','editor','admin','manager'] },
-  'يحتاج تعديل':  { label:'يحتاج تعديل',    color:'var(--red)',      bg:'rgba(255,82,82,0.12)',  icon:'↩️', setBy:['supervisor','editor','admin','manager'] },
-  'معتمد':         { label:'معتمد',          color:'var(--purple)',   bg:'rgba(160,120,255,0.12)',icon:'✅', setBy:['editor','admin','manager'] },
-  'مجدول':         { label:'مجدول',          color:'#40C8F0',        bg:'rgba(64,200,240,0.12)', icon:'🗓', setBy:['editor','admin','manager'] },
-  'منشور':         { label:'منشور',          color:'var(--green)',    bg:'rgba(61,220,132,0.12)', icon:'🌐', setBy:['editor','admin','manager'] },
-  'مرفوض':         { label:'مرفوض',          color:'var(--red)',      bg:'rgba(255,82,82,0.12)',  icon:'❌', setBy:['supervisor','editor','admin','manager'] },
+  'مقدم':          { label:'مقدم للمراجعة',   color:'var(--orange)',         bg:'color-mix(in srgb,var(--orange) 12%,transparent)',  icon:'📨', setBy:['writer','supervisor','editor','admin','manager'] },
+  'قيد المراجعة':  { label:'قيد المراجعة',   color:'var(--accent)',   bg:'color-mix(in srgb,var(--accent) 12%,transparent)', icon:'🔍', setBy:['supervisor','editor','admin','manager'] },
+  'يحتاج تعديل':  { label:'يحتاج تعديل',    color:'var(--red)',      bg:'color-mix(in srgb,var(--red) 12%,transparent)',  icon:'↩️', setBy:['supervisor','editor','admin','manager'] },
+  'معتمد':         { label:'معتمد',          color:'var(--purple)',   bg:'color-mix(in srgb,var(--purple) 12%,transparent)',icon:'✅', setBy:['editor','admin','manager'] },
+  'مجدول':         { label:'مجدول',          color:'var(--accent)',        bg:'color-mix(in srgb,var(--accent) 12%,transparent)', icon:'🗓', setBy:['editor','admin','manager'] },
+  'منشور':         { label:'منشور',          color:'var(--green)',    bg:'color-mix(in srgb,var(--green) 12%,transparent)', icon:'🌐', setBy:['editor','admin','manager'] },
+  'مرفوض':         { label:'مرفوض',          color:'var(--red)',      bg:'color-mix(in srgb,var(--red) 12%,transparent)',  icon:'❌', setBy:['supervisor','editor','admin','manager'] },
   'مؤرشف':         { label:'مؤرشف',          color:'var(--text-dim)', bg:'rgba(255,255,255,0.06)',icon:'🗃', setBy:['admin','manager'] },
 };
 
@@ -711,9 +711,9 @@ function _updateNewsRoleBanner() {
     : 'وصول للعرض فقط — لا توجد صلاحيات تعديل';
   if (badgeEl) {
     badgeEl.textContent = role.name || session.roleId;
-    badgeEl.style.color       = role.color || 'var(--gold)';
-    badgeEl.style.borderColor = role.color || 'var(--gold)';
-    badgeEl.style.background  = (role.color || '#C9A84C') + '18';
+    badgeEl.style.color       = 'var(--text)';
+    badgeEl.style.borderColor = role.color || 'var(--brand)';
+    badgeEl.style.background  = `color-mix(in srgb,${role.color || '#0E5B60'} 10%,transparent)`;
   }
 
   banner.style.display = 'flex';
@@ -766,7 +766,7 @@ function initDashboard() {
   if (localStorage.getItem('atq_admin_theme') !== 'dark') {
     document.body.classList.add('light');
     const btn = document.getElementById('admin-theme-btn');
-    if (btn) btn.textContent = '🌙 داكن';
+    if (btn) btn.textContent = 'داكن';
     // Write default so explicit toggle works correctly from this point
     if (!localStorage.getItem('atq_admin_theme')) localStorage.setItem('atq_admin_theme', 'light');
   }
@@ -800,7 +800,7 @@ function showPage(id, el) {
   if (!isAdmin) {
     const allowed = _getRbacAllowedPages();
     if (allowed !== null && !allowed.includes(id)) {
-      if (typeof showToast === 'function') showToast('🚫 ليس لديك صلاحية الوصول إلى هذه الصفحة');
+      if (typeof showToast === 'function') showToast('ليس لديك صلاحية الوصول إلى هذه الصفحة');
       return;
     }
   }
@@ -829,11 +829,11 @@ function showPage(id, el) {
 function showNewsSubTab(tab) {
   // RBAC check for restricted sub-tabs
   if (tab === 'ai-news' && !_hasPerm('ai_generate') && !_hasPerm('approve_articles')) {
-    showToast('🚫 ليس لديك صلاحية الوصول إلى هذه الأداة');
+    showToast('ليس لديك صلاحية الوصول إلى هذه الأداة');
     return;
   }
   if (tab === 'fetch-news' && !_hasPerm('import_articles') && !_hasPerm('approve_articles')) {
-    showToast('🚫 ليس لديك صلاحية الوصول إلى هذه الأداة');
+    showToast('ليس لديك صلاحية الوصول إلى هذه الأداة');
     return;
   }
 
@@ -962,34 +962,34 @@ function renderNewsTable(data) {
 
   let html = '';
   Object.entries(grouped).forEach(([week, items]) => {
-    html += `<tr><td colspan="7" style="background:rgba(201,168,76,0.06);padding:8px 20px;font-size:12px;font-weight:700;color:var(--gold);letter-spacing:0.5px;border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
+    html += `<tr><td colspan="7" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
 
     html += items.map(n => {
       const badge = n.priority==='عاجل'
-        ? '<span style="color:var(--red);font-size:10px;margin-left:4px">● عاجل</span>'
+        ? '<span style="color:var(--red);font-size:12px;margin-left:4px">● عاجل</span>'
         : n.priority==='مميز'
-        ? '<span style="color:var(--gold);font-size:10px;margin-left:4px">★ مميز</span>' : '';
+        ? '<span style="color:var(--brand);font-size:12px;margin-left:4px">مميز</span>' : '';
 
       // ── Full workflow status badge ─────────────────────────
       const wf = NEWS_WORKFLOW[n.status] || NEWS_WORKFLOW['مسودة'];
       // Fix 8: clickable badge when منشور — opens article on public site
       // Also show 'مجدول - تم النشر' badge for auto-published scheduled articles
       const isPublished = n.status === 'منشور';
-      const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? '🗓 مجدول - تم النشر' : null;
+      const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? 'مجدول - تم النشر' : null;
       const displayLabel = schedLabel || (wf.icon + ' ' + wf.label);
       const statusBadge = isPublished
-        ? `<a href="/index.html#article-${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
-        : `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>`;
+        ? `<a href="/index.html#article-${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
+        : `<span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>`;
 
       // ── Review note tooltip if present ─────────────────────
       const reviewTooltip = n.reviewNote
-        ? `<div title="${escHtml(n.reviewNote)}" style="font-size:10px;color:var(--orange);margin-top:2px;cursor:help;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">💬 ${escHtml(n.reviewNote)}</div>`
+        ? `<div title="${escHtml(n.reviewNote)}" style="font-size:12px;color:var(--orange);margin-top:2px;cursor:help;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">💬 ${escHtml(n.reviewNote)}</div>`
         : '';
 
       // ── Audit info ─────────────────────────────────────────
       const auditInfo = n.publishedBy
-        ? `<div style="font-size:10px;color:var(--text-dim)">نشر: ${escHtml(n.publishedBy)}</div>`
-        : n.createdBy ? `<div style="font-size:10px;color:var(--text-dim)">أنشأ: ${escHtml(n.createdBy)}</div>` : '';
+        ? `<div style="font-size:12px;color:var(--text-dim)">نشر: ${escHtml(n.publishedBy)}</div>`
+        : n.createdBy ? `<div style="font-size:12px;color:var(--text-dim)">أنشأ: ${escHtml(n.createdBy)}</div>` : '';
 
       const inLatest   = latestTitles.has(n.title);
       const inBreaking = breakingTitles.has(n.title);
@@ -1004,40 +1004,36 @@ function renderNewsTable(data) {
         return (n.author === myName || n.createdBy === session?.username) && WRITER_LOCKED_STATUSES.includes(n.status);
       })();
 
-      const latestBtn = !_canTicker ? '' : inLatest
-        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:rgba(201,168,76,0.15);color:var(--gold);border-color:rgba(201,168,76,0.4);font-size:11px" title="موجود في الشريط — اضغط للإزالة">📰 ✓</button>`
-        : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:rgba(201,168,76,0.07);color:var(--gold);border-color:rgba(201,168,76,0.2);font-size:11px">📰</button>`;
-
       const breakBtn = !_canBreak ? '' : inBreaking
-        ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:rgba(255,82,82,0.15);color:#FF7070;border-color:rgba(255,82,82,0.4);font-size:11px" title="موجود في العاجل">⚡ ✓</button>`
-        : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:rgba(255,82,82,0.07);color:#FF7070;border-color:rgba(255,82,82,0.2);font-size:11px">⚡</button>`;
+        ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);font-size:12px" title="موجود في العاجل">⚡ ✓</button>`
+        : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 7%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent);font-size:12px">⚡</button>`;
 
       const pinBtn = !_canPin ? '' : isPinned
-        ? `<button class="btn-view" onclick="unpinWide()" style="background:rgba(74,158,255,0.15);color:#6BB5FF;border-color:rgba(74,158,255,0.4);font-size:11px" title="مثبت — اضغط لإلغاء">📌 ✓</button>`
-        : `<button class="btn-view" onclick="pinToWide(${toNum(n.id)})" style="background:rgba(74,158,255,0.07);color:#6BB5FF;border-color:rgba(74,158,255,0.2);font-size:11px">📌</button>`;
+        ? `<button class="btn-view" onclick="unpinWide()" style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);font-size:12px" title="مثبت — اضغط لإلغاء">📌 ✓</button>`
+        : `<button class="btn-view" onclick="pinToWide(${toNum(n.id)})" style="background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 20%,transparent);font-size:12px">📌</button>`;
 
       // Change 1: writer role cannot toggle comments (no publish/approve permission)
       const commentBtn = !_canComments ? '' : n.commentsEnabled === false
-        ? `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:11px;background:rgba(255,82,82,0.08);color:#FF7070;border-color:rgba(255,82,82,0.2)" title="تعليقات مغلقة">💬✗</button>`
-        : `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:11px;background:rgba(61,220,132,0.08);color:#3DDC84;border-color:rgba(61,220,132,0.2)" title="تعليقات مفعّلة">💬✓</button>`;
+        ? `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:12px;background:color-mix(in srgb,var(--red) 8%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent)" title="تعليقات مغلقة">💬✗</button>`
+        : `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:12px;background:color-mix(in srgb,var(--green) 8%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 20%,transparent)" title="تعليقات مفعّلة">💬✓</button>`;
 
       const editBtn = canEditThis
-        ? `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:11px">✏️</button>`
+        ? `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px">✏️</button>`
         : isOwnButLocked
         ? `<span title="${escHtml(NEWS_WORKFLOW[n.status]?.label || n.status)} — المقال مقفل" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
         : '';
-      const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:11px">🗑</button>` : '';
+      const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:12px">🗑</button>` : '';
 
       // Quick-approve button for reviewers (supervisor/editor+)
       const canApprove = _hasPerm('approve_articles');
       const quickApproveBtn = canApprove && ['مقدم','قيد المراجعة'].includes(n.status)
-        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:11px;padding:5px 8px" title="اعتماد سريع">✅</button>`
+        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:5px 8px" title="اعتماد سريع">✅</button>`
         : '';
       const quickPublishBtn = _hasPerm('publish_articles') && n.status === 'معتمد'
-        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:11px;padding:5px 8px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)" title="نشر سريع">🌐</button>`
+        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:5px 8px;background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)" title="نشر سريع">🌐</button>`
         : '';
       const quickRejectBtn = _hasPerm('review_articles') && PENDING_STATUSES.includes(n.status)
-        ? `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:11px;padding:5px 8px" title="إرجاع للتعديل">↩️</button>`
+        ? `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:5px 8px" title="إرجاع للتعديل">↩️</button>`
         : '';
 
       return `<tr>
@@ -1047,15 +1043,15 @@ function renderNewsTable(data) {
         </td>
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}</td>
-        <td style="color:var(--text-dim);font-size:11px">${escHtml(n.date)}</td>
-        <td style="font-size:11px">${escHtml(n.views||'٠')}</td>
+        <td style="color:var(--text-dim);font-size:12px">${escHtml(n.date)}</td>
+        <td style="font-size:12px">${escHtml(n.views||'٠')}</td>
         <td>
           ${statusBadge}
           ${reviewTooltip}
         </td>
         <td>
           <div class="actions" style="flex-wrap:wrap;gap:3px">
-            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${latestBtn}${breakBtn}${pinBtn}${commentBtn}${delBtn}
+            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${breakBtn}${pinBtn}${commentBtn}${delBtn}
           </div>
         </td>
       </tr>`;
@@ -1089,11 +1085,11 @@ function quickSetStatus(id, targetStatus) {
   if (!n) return;
   // RBAC: check ownership + permission to set this status
   if (!_canSetStatus(n, targetStatus)) {
-    showToast('🚫 ليس لديك صلاحية تغيير هذه الحالة'); return;
+    showToast('ليس لديك صلاحية تغيير هذه الحالة'); return;
   }
   // Writers cannot approve/publish own articles
   if (['معتمد','منشور'].includes(targetStatus) && !_hasPerm('approve_articles')) {
-    showToast('🚫 لا يمكنك نشر أو اعتماد مقالك بنفسك'); return;
+    showToast('لا يمكنك نشر أو اعتماد مقالك بنفسك'); return;
   }
   const prevStatus = n.status;
   const action = targetStatus === 'منشور' ? 'publish' : targetStatus === 'معتمد' ? 'approve'
@@ -1142,8 +1138,8 @@ function aqSetTab(tab) {
     const btn = document.getElementById('aq-tab-' + t);
     if (!btn) return;
     if (t === tab) {
-      btn.style.borderBottomColor = 'var(--gold)';
-      btn.style.color = 'var(--gold)';
+      btn.style.borderBottomColor = 'var(--brand)';
+      btn.style.color = 'var(--brand)';
     } else {
       btn.style.borderBottomColor = 'transparent';
       btn.style.color = 'var(--text-dim)';
@@ -1219,7 +1215,7 @@ function renderApprovalQueue() {
     const ACTION_COLORS = {
       create:'var(--text-dim)', edit:'var(--accent)', submit:'var(--orange)',
       approve:'var(--purple)', reject:'var(--red)', publish:'var(--green)',
-      status:'var(--gold)', archive:'var(--text-dim)',
+      status:'var(--brand)', archive:'var(--text-dim)',
     };
 
     list.innerHTML = events.map(ev => {
@@ -1227,7 +1223,7 @@ function renderApprovalQueue() {
       const color  = ACTION_COLORS[ev.action] || 'var(--text-dim)';
       const dt     = new Date(ev.ts);
       const dtStr  = isNaN(dt) ? ev.ts : dt.toLocaleString('ar-EG', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
-      return `<div style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--dark-3);border-radius:10px;border:1px solid var(--border-dim)">
+      return `<div style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
         <div style="width:8px;height:8px;border-radius:50%;background:${escHtml(color)};flex-shrink:0;margin-top:6px"></div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;color:var(--text);margin-bottom:2px">
@@ -1235,7 +1231,7 @@ function renderApprovalQueue() {
           </div>
           <div style="font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(ev.articleTitle)}">${escHtml(ev.articleTitle)}</div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);flex-shrink:0;text-align:left">${escHtml(dtStr)}</div>
+        <div style="font-size:12px;color:var(--text-dim);flex-shrink:0;text-align:left">${escHtml(dtStr)}</div>
       </div>`;
     }).join('');
     return;
@@ -1295,18 +1291,18 @@ function renderApprovalQueue() {
     let actionBtns = '';
     if (_aqActiveTab === 'pending') {
       if (n.status === 'مقدم' && canReview) {
-        actionBtns += `<button class="btn-view" onclick="quickSetStatus(${toNum(n.id)},'قيد المراجعة')" style="font-size:12px;padding:6px 12px;color:var(--accent);border-color:rgba(74,158,255,0.3)">🔍 بدء المراجعة</button>`;
+        actionBtns += `<button class="btn-view" onclick="quickSetStatus(${toNum(n.id)},'قيد المراجعة')" style="font-size:12px;padding:6px 12px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)">بدء المراجعة</button>`;
       }
       if (canApprove) {
-        actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:6px 12px">✅ اعتماد</button>`;
+        actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:6px 12px">اعتماد</button>`;
       }
       if (canReview) {
-        actionBtns += `<button class="btn-secondary" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:6px 12px;color:var(--orange);border-color:rgba(255,154,60,0.3)">↩️ إرجاع</button>`;
-        actionBtns += `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'مرفوض')" style="font-size:12px;padding:6px 12px">❌ رفض</button>`;
+        actionBtns += `<button class="btn-secondary" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:6px 12px;color:var(--orange);border-color:color-mix(in srgb,var(--orange) 30%,transparent)">↩️ إرجاع</button>`;
+        actionBtns += `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'مرفوض')" style="font-size:12px;padding:6px 12px">رفض</button>`;
       }
     }
     if (_aqActiveTab === 'approved' && canPublish) {
-      actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:6px 12px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)">🌐 نشر</button>`;
+      actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:6px 12px;background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)">نشر</button>`;
     }
     if (canEditThis) {
       actionBtns += `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px;padding:6px 12px">✏️</button>`;
@@ -1314,25 +1310,25 @@ function renderApprovalQueue() {
 
     // Fix 3: History (ⓘ) button — visible to managers/admins
     const historyBtn = canViewLogs
-      ? `<button onclick="showArticleHistory(${toNum(n.id)})" title="سجل المقال" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:5px 9px;cursor:pointer;font-size:14px;color:var(--text-dim)">ⓘ</button>`
+      ? `<button onclick="showArticleHistory(${toNum(n.id)})" title="سجل المقال" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 9px;cursor:pointer;font-size:14px;color:var(--text-dim)">ⓘ</button>`
       : '';
 
     // Review note
     const reviewNoteHtml = n.reviewNote
-      ? `<div style="background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.2);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px;color:var(--orange)">💬 ملاحظة المراجع: ${escHtml(n.reviewNote)}</div>`
+      ? `<div style="background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 20%,transparent);border-radius:var(--radius);padding:8px 12px;margin-top:8px;font-size:12px;color:var(--orange)">ملاحظة المراجع: ${escHtml(n.reviewNote)}</div>`
       : '';
 
     // Last audit stamp
     const lastAudit = n.audit && n.audit[0]
-      ? `<span style="font-size:11px;color:var(--text-dim)">${escHtml(n.audit[0].who)} · ${escHtml(new Date(n.audit[0].ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</span>`
+      ? `<span style="font-size:12px;color:var(--text-dim)">${escHtml(n.audit[0].who)} · ${escHtml(new Date(n.audit[0].ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</span>`
       : '';
 
-    return `<div style="background:var(--dark-3);border:1px solid ${escHtml(wf.color ? wf.color + '44' : 'var(--border-dim)')};border-radius:14px;padding:18px;transition:.15s">
+    return `<div style="background:var(--dark-3);border:1px solid ${escHtml(wf.color ? `color-mix(in srgb,${wf.color} 40%,transparent)` : 'var(--border-dim)')};border-radius:var(--radius);padding:18px;transition:.15s">
       <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-            <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>
-            ${n.priority === 'عاجل' ? '<span style="font-size:10px;color:var(--red);font-weight:700">● عاجل</span>' : ''}
+            <span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>
+            ${n.priority === 'عاجل' ? '<span style="font-size:12px;color:var(--red);font-weight:700">● عاجل</span>' : ''}
           </div>
           <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;line-height:1.4">${escHtml(n.title)}</div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-dim)">
@@ -1372,8 +1368,8 @@ function showArticleHistory(id) {
     create: 'var(--text-dim)',  edit: 'var(--accent)',
     submit: 'var(--orange)',    approve: 'var(--purple)',
     reject: 'var(--red)',       publish: 'var(--green)',
-    status: 'var(--gold)',      archive: 'var(--text-dim)',
-    delete: 'var(--red)',       schedule: '#40C8F0',
+    status: 'var(--brand)',      archive: 'var(--text-dim)',
+    delete: 'var(--red)',       schedule: 'var(--accent)',
   };
   const ACTION_ICONS = {
     create: '📝', edit: '✏️', submit: '📨', approve: '✅',
@@ -1386,16 +1382,16 @@ function showArticleHistory(id) {
 
   // Current status info
   const wfCur = NEWS_WORKFLOW[n.status] || {};
-  const curStatusBadge = `<span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${escHtml(wfCur.bg||'rgba(201,168,76,0.1)')};color:${escHtml(wfCur.color||'var(--gold)')};">${escHtml(wfCur.icon||'')} ${escHtml(wfCur.label||n.status)}</span>`;
+  const curStatusBadge = `<span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);background:${escHtml(wfCur.bg||'color-mix(in srgb,var(--brand) 10%,transparent)')};color:${escHtml(wfCur.color||'var(--brand)')};">${escHtml(wfCur.icon||'')} ${escHtml(wfCur.label||n.status)}</span>`;
 
   histContent.innerHTML = `
-    <div style="background:var(--dark-3);border-radius:10px;padding:14px;margin-bottom:16px">
+    <div style="background:var(--dark-3);border-radius:var(--radius);padding:14px;margin-bottom:16px">
       <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px;line-height:1.4">${escHtml(n.title)}</div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin-bottom:8px">
         <span>✍️ ${escHtml(n.author||'—')}</span>
         <span>📂 ${escHtml(n.cat||'—')}</span>
-        ${n.createdAt ? `<span>📅 أُنشئ: ${escHtml(new Date(n.createdAt).toLocaleDateString('ar-EG'))}</span>` : ''}
-        ${n.publishedAt ? `<span>🌐 نُشر: ${escHtml(new Date(n.publishedAt).toLocaleDateString('ar-EG'))}</span>` : ''}
+        ${n.createdAt ? `<span>أُنشئ: ${escHtml(new Date(n.createdAt).toLocaleDateString('ar-EG'))}</span>` : ''}
+        ${n.publishedAt ? `<span>نُشر: ${escHtml(new Date(n.publishedAt).toLocaleDateString('ar-EG'))}</span>` : ''}
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         <span style="font-size:12px;color:var(--text-dim)">الحالة الحالية:</span>
@@ -1403,7 +1399,7 @@ function showArticleHistory(id) {
       </div>
     </div>
 
-    <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">📋 سجل الأحداث (${escHtml(audit.length)})</div>
+    <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">سجل الأحداث (${escHtml(audit.length)})</div>
 
     ${audit.length ? audit.map((ev, idx) => {
       const label  = ACTION_LABELS[ev.action] || ev.action;
@@ -1417,16 +1413,16 @@ function showArticleHistory(id) {
       const isLast = idx === audit.length - 1;
       return `<div style="display:flex;gap:0;align-items:stretch">
         <div style="display:flex;flex-direction:column;align-items:center;width:28px;flex-shrink:0">
-          <div style="width:28px;height:28px;border-radius:50%;background:${escHtml(color)}22;border:2px solid ${escHtml(color)};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${escHtml(icon)}</div>
+          <div style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,${escHtml(color)} 13%,transparent);border:2px solid ${escHtml(color)};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${escHtml(icon)}</div>
           ${!isLast ? `<div style="width:2px;flex:1;background:var(--border-dim);margin:4px 0"></div>` : ''}
         </div>
         <div style="flex:1;padding:0 0 ${escHtml(isLast?'0':'16px')} 14px">
           <div style="font-size:13px;color:var(--text);margin-bottom:2px">
             <strong style="color:${escHtml(color)}">${escHtml(label)}</strong>
-            ${ev.role ? `<span style="font-size:11px;color:var(--text-dim);margin-right:6px">بواسطة ${escHtml(ev.who||'—')} (${escHtml(ev.role)})</span>` : `<span style="font-size:11px;color:var(--text-dim)"> · ${escHtml(ev.who||'—')}</span>`}
+            ${ev.role ? `<span style="font-size:12px;color:var(--text-dim);margin-right:6px">بواسطة ${escHtml(ev.who||'—')} (${escHtml(ev.role)})</span>` : `<span style="font-size:12px;color:var(--text-dim)"> · ${escHtml(ev.who||'—')}</span>`}
           </div>
-          <div style="font-size:11px;color:var(--text-dim);margin-bottom:${escHtml(ev.detail?'4px':'0')}">${escHtml(dtStr)}</div>
-          ${ev.detail ? `<div style="font-size:12px;color:var(--text-muted);background:var(--dark-4);border-radius:6px;padding:6px 10px;border-right:3px solid ${escHtml(color)}">${escHtml(ev.detail)}</div>` : ''}
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:${escHtml(ev.detail?'4px':'0')}">${escHtml(dtStr)}</div>
+          ${ev.detail ? `<div style="font-size:12px;color:var(--text-muted);background:var(--dark-4);border-radius:var(--radius);padding:6px 10px;border-right:3px solid ${escHtml(color)}">${escHtml(ev.detail)}</div>` : ''}
         </div>
       </div>`;
     }).join('') : `<div style="color:var(--text-dim);font-size:13px;text-align:center;padding:32px">
@@ -1502,11 +1498,11 @@ window.saveNewsAs = saveNewsAs;
 function saveNews() {
   const title = document.getElementById('n-title').value.trim();
   const cat   = document.getElementById('n-cat').value;
-  if (!title || !cat) { showToast('⚠️ الرجاء تعبئة العنوان والقسم'); return; }
+  if (!title || !cat) { showToast('الرجاء تعبئة العنوان والقسم'); return; }
 
   // ── RBAC check 1: must have add or edit permission ─────────
   if (!_hasPerm('add_articles') && !_hasPerm('edit_articles')) {
-    showToast('🚫 ليس لديك صلاحية حفظ الأخبار'); return;
+    showToast('ليس لديك صلاحية حفظ الأخبار'); return;
   }
 
   const eid = document.getElementById('news-edit-id').value;
@@ -1521,11 +1517,11 @@ function saveNews() {
         const myName  = _curUser ? _curUser.name : session?.name;
         const isOwn   = existing.author === myName || existing.createdBy === session?.username;
         if (!isOwn) {
-          showToast('🚫 لا يمكنك تعديل مقالات الآخرين'); return;
+          showToast('لا يمكنك تعديل مقالات الآخرين'); return;
         }
         // Status lock check (prevents bypassing via direct JS call)
         if (WRITER_LOCKED_STATUSES.includes(existing.status)) {
-          showToast('🔒 لا يمكن تعديل المقال في حالته الحالية'); return;
+          showToast('لا يمكن تعديل المقال في حالته الحالية'); return;
         }
       }
     }
@@ -1537,7 +1533,7 @@ function saveNews() {
   const existingForStatus = eid ? newsData.find(n => n.id == eid) : null;
   const dummyArticle = existingForStatus || { author: _curUser ? _curUser.name : '' };
   if (!_canSetStatus(dummyArticle, requestedStatus)) {
-    showToast('🚫 ليس لديك صلاحية تعيين هذه الحالة');
+    showToast('ليس لديك صلاحية تعيين هذه الحالة');
     // Force to safe status for role
     const safeStatus = _hasPerm('publish_articles') ? requestedStatus : 'مسودة';
     document.getElementById('n-status').value = safeStatus;
@@ -1546,7 +1542,7 @@ function saveNews() {
 
   // ── RBAC check 4: writers cannot self-approve ─────────────
   if (['معتمد','منشور'].includes(requestedStatus) && !_hasPerm('approve_articles')) {
-    showToast('🚫 لا يمكنك نشر أو اعتماد مقالك بنفسك');
+    showToast('لا يمكنك نشر أو اعتماد مقالك بنفسك');
     document.getElementById('n-status').value = 'مقدم';
     return;
   }
@@ -1604,9 +1600,9 @@ function saveNews() {
       // If status changed to pending, show in approval queue
       if (PENDING_STATUSES.includes(requestedStatus) && !PENDING_STATUSES.includes(prevStatus)) {
         _updateApprovalBadge();
-        showToast('📨 تم تقديم المقال للمراجعة');
+        showToast('تم تقديم المقال للمراجعة');
       } else {
-        showToast('✅ تم تحديث الخبر');
+        showToast('تم تحديث الخبر');
       }
     }
     _fbSetNews(newsData[newsData.findIndex(n => n.id == obj.id || n.id == eid)]);
@@ -1617,9 +1613,9 @@ function saveNews() {
     _fbSetNews(obj);
     if (requestedStatus === 'مقدم') {
       _updateApprovalBadge();
-      showToast('📨 تم تقديم المقال للمراجعة');
+      showToast('تم تقديم المقال للمراجعة');
     } else {
-      showToast('✅ تم إضافة الخبر');
+      showToast('تم إضافة الخبر');
     }
   }
   renderNewsTable(newsData);
@@ -1633,7 +1629,7 @@ function saveNews() {
 function toggleNewsComments(id) {
   // Change 1: backend permission guard — writers cannot toggle comments
   if (!_hasPerm('publish_articles') && !_hasPerm('approve_articles') && !_hasPerm('manage_homepage')) {
-    showToast('🚫 ليس لديك صلاحية التحكم في التعليقات');
+    showToast('ليس لديك صلاحية التحكم في التعليقات');
     return;
   }
   const n = newsData.find(x => x.id === id);
@@ -1642,7 +1638,7 @@ function toggleNewsComments(id) {
   _fbSetNews(n);
   saveAll();
   renderNewsTable(newsData);
-  showToast(n.commentsEnabled !== false ? '💬 تعليقات مفعّلة' : '💬 تعليقات مغلقة');
+  showToast(n.commentsEnabled !== false ? 'تعليقات مفعّلة' : 'تعليقات مغلقة');
 }
 
 function editNews(id) {
@@ -1657,7 +1653,7 @@ function editNews(id) {
     const isOwn   = n.author === myName || n.createdBy === session?.username;
 
     if (!isOwn) {
-      showToast('🚫 لا يمكنك تعديل مقالات الآخرين');
+      showToast('لا يمكنك تعديل مقالات الآخرين');
       return;
     }
 
@@ -1665,7 +1661,7 @@ function editNews(id) {
     if (WRITER_LOCKED_STATUSES.includes(n.status)) {
       const wf = NEWS_WORKFLOW[n.status] || {};
       const lockMessages = {
-        'قيد المراجعة': '🔍 المقال قيد المراجعة حالياً — لا يمكن تعديله حتى يُرجعه المراجع',
+        'قيد المراجعة': 'المقال قيد المراجعة حالياً — لا يمكن تعديله حتى يُرجعه المراجع',
         'معتمد':        '✅ المقال معتمد — لا يمكن تعديله بعد الاعتماد',
         'مجدول':        '🗓 المقال مجدول للنشر — لا يمكن تعديله',
         'منشور':        '🌐 المقال منشور — لا يمكن تعديله بعد النشر',
@@ -1692,7 +1688,7 @@ function editNews(id) {
   const ncEl = document.getElementById('n-nav-cat'); if(ncEl) ncEl.value = n.navCat || '';
   document.getElementById('n-photo-url').value   = n.thumbnail || '';
   const prev = document.getElementById('n-thumb-preview');
-  if (n.thumbnail) prev.innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+  if (n.thumbnail) prev.innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
   else prev.innerHTML = '🖼';
 
   // ── Populate status dropdown filtered to allowed statuses ──
@@ -1753,7 +1749,7 @@ function _toggleReviewNoteField(status) {
   if (!group) return;
   if (['يحتاج تعديل','مرفوض'].includes(status)) {
     group.style.display = 'block';
-    if (label) label.textContent = status === 'مرفوض' ? '📝 سبب الرفض' : '📝 ملاحظات التعديل المطلوب';
+    if (label) label.textContent = status === 'مرفوض' ? 'سبب الرفض' : 'ملاحظات التعديل المطلوب';
   } else {
     group.style.display = 'none';
   }
@@ -1796,7 +1792,7 @@ function previewNewsThumb(input) {
   reader.onload = e => {
     document.getElementById('n-thumbnail').value = e.target.result;
     document.getElementById('n-thumb-preview').innerHTML =
-      `<img src="${escHtml(e.target.result)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+      `<img src="${escHtml(e.target.result)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
   };
   reader.readAsDataURL(file);
 }
@@ -1804,7 +1800,7 @@ function previewNewsThumbUrl(url) {
   document.getElementById('n-thumbnail').value = url;
   if (!url) { document.getElementById('n-thumb-preview').innerHTML='🖼'; return; }
   document.getElementById('n-thumb-preview').innerHTML =
-    `<img src="${escHtml(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px" onerror="this.parentElement.textContent='🖼'">`;
+    `<img src="${escHtml(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)" onerror="this.parentElement.textContent='🖼'">`;
 }
 
 // ─── CATS ─────────────────────────────────────────────────────
@@ -1856,15 +1852,15 @@ function renderCats() {
       </div>
       <div class="cat-stats"><div class="cat-stat"><strong>${escHtml(c.articles)}</strong> مقال</div></div>
       <div class="cat-actions">
-        ${_canEdit ? `<button class="btn-edit" onclick="editCat(${toNum(c.id)})">✏️ تعديل</button>
-        <button class="btn-del"  onclick="askDelete('cat',${toNum(c.id)},'${escJs(c.name)}')">🗑 حذف</button>` : ''}
+        ${_canEdit ? `<button class="btn-edit" onclick="editCat(${toNum(c.id)})">تعديل</button>
+        <button class="btn-del"  onclick="askDelete('cat',${toNum(c.id)},'${escJs(c.name)}')">حذف</button>` : ''}
       </div>
     </div>`).join('');
 }
 
 function saveCat() {
   const name = document.getElementById('c-name').value.trim();
-  if (!name) { showToast('⚠️ أدخل اسم القسم'); return; }
+  if (!name) { showToast('أدخل اسم القسم'); return; }
   catsData.push({
     id:Date.now(), name, articles:0,
     slug:document.getElementById('c-slug').value||name,
@@ -1875,7 +1871,7 @@ function saveCat() {
   renderCats(); saveAll();
   refreshCatDropdowns(); // update news form dropdowns
   closeModal('cat-modal');
-  showToast('✅ تم إضافة القسم — سيظهر على الموقع فوراً');
+  showToast('تم إضافة القسم — سيظهر على الموقع فوراً');
   resetCatModal();
 }
 
@@ -1916,7 +1912,7 @@ function editCat(id) {
 }
 function doEditCat(id) {
   const name = document.getElementById('c-name').value.trim();
-  if (!name) { showToast('⚠️ أدخل اسم القسم'); return; }
+  if (!name) { showToast('أدخل اسم القسم'); return; }
   const idx = catsData.findIndex(c=>c.id===id);
   catsData[idx] = {...catsData[idx], name,
     slug:document.getElementById('c-slug').value||name,
@@ -1927,7 +1923,7 @@ function doEditCat(id) {
   renderCats(); saveAll();
   refreshCatDropdowns();
   closeModal('cat-modal');
-  showToast('✅ تم تحديث القسم — سيظهر على الموقع فوراً');
+  showToast('تم تحديث القسم — سيظهر على الموقع فوراً');
   resetCatModal();
 }
 function resetCatModal() {
@@ -1951,21 +1947,21 @@ function renderLatest() {
   const active  = sorted.filter(l => l.status === 'نشط');
   document.getElementById('latest-count').textContent = `${latestData.length} نص — ${active.length} نشط`;
   if (!sorted.length) {
-    container.innerHTML = '<div style="padding:28px;text-align:center;color:var(--text-dim);font-size:13px">🗞️ لا توجد نصوص بعد</div>';
+    container.innerHTML = '<div style="padding:28px;text-align:center;color:var(--text-dim);font-size:13px">لا توجد نصوص بعد</div>';
     return;
   }
-  const B = 'display:inline-flex;align-items:center;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;padding:3px 10px;border:1px solid;background:none;transition:.15s;';
+  const B = 'display:inline-flex;align-items:center;border-radius:var(--radius);cursor:pointer;font-family:inherit;font-size:13px;padding:3px 10px;border:1px solid;background:none;transition:.15s;';
   container.innerHTML = sorted.map(l => {
     const on  = l.status === 'نشط';
-    const dot = `<span style="width:8px;height:8px;border-radius:50%;background:${escHtml(on ? '#3DDC84' : 'var(--text-dim)')};flex-shrink:0;display:inline-block"></span>`;
-    const togStyle = on ? `color:#FF7070;border-color:rgba(255,82,82,0.35);${B}` : `color:#3DDC84;border-color:rgba(61,220,132,0.35);${B}`;
+    const dot = `<span style="width:8px;height:8px;border-radius:50%;background:${escHtml(on ? 'var(--green)' : 'var(--text-dim)')};flex-shrink:0;display:inline-block"></span>`;
+    const togStyle = on ? `color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,transparent);${B}` : `color:var(--green);border-color:color-mix(in srgb,var(--green) 35%,transparent);${B}`;
     return `<div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border-dim)">
       ${dot}
       <span style="flex:1;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis" title="${escHtml(l.text)}">${escHtml(l.text)}</span>
       <div style="display:flex;gap:4px;flex-shrink:0">
         <button style="${escHtml(togStyle)}" onmousedown="return false;" onclick="toggleLatest(${toNum(l.id)})" title="${escHtml(on ? 'إيقاف' : 'تفعيل')}">${escHtml(on ? '⏸' : '▶')}</button>
         <button style="color:var(--text-muted);border-color:var(--border-dim);${escHtml(B)}" onmousedown="return false;" onclick="editLatest(${toNum(l.id)})" title="تعديل">✏️</button>
-        <button style="color:#FF7070;border-color:rgba(255,82,82,0.3);${escHtml(B)}" onmousedown="return false;" onclick="askDelete('latest',${toNum(l.id)},'النص')" title="حذف">🗑</button>
+        <button style="color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent);${escHtml(B)}" onmousedown="return false;" onclick="askDelete('latest',${toNum(l.id)},'النص')" title="حذف">🗑</button>
       </div>
     </div>`;
   }).join('');
@@ -1987,15 +1983,15 @@ function editLatest(id) {
 }
 function saveLatest() {
   const text = document.getElementById('l-text').value.trim();
-  if (!text) { showToast('⚠️ أدخل نص الخبر'); return; }
+  if (!text) { showToast('أدخل نص الخبر'); return; }
   const eid = document.getElementById('l-edit-id').value;
   if (eid) {
     const idx = latestData.findIndex(l=>l.id==eid);
     if (idx!==-1) { latestData[idx].text=text; latestData[idx].status=document.getElementById('l-status').value; }
-    showToast('✅ تم التحديث');
+    showToast('تم التحديث');
   } else {
     latestData.unshift({id:Date.now(), text, status:document.getElementById('l-status').value});
-    showToast('✅ تم الإضافة');
+    showToast('تم الإضافة');
   }
   renderLatest(); saveAll(); renderNewsTable(newsData);
   closeModal('latest-modal');
@@ -2007,28 +2003,28 @@ function removeFromLatestByTitle(newsId) {
   const n = newsData.find(x=>x.id===newsId); if(!n) return;
   latestData = latestData.filter(l => l.text !== n.title);
   renderLatest(); renderNewsTable(newsData); saveAll();
-  showToast('📰 تم إزالة الخبر من شريط آخر الأخبار');
+  showToast('تم إزالة الخبر من شريط آخر الأخبار');
 }
 
 function removeFromBreakingByTitle(newsId) {
   const n = newsData.find(x=>x.id===newsId); if(!n) return;
   breakingData = breakingData.filter(b => b.text !== n.title);
   renderBreaking(); renderNewsTable(newsData); saveAll();
-  showToast('⚡ تم إزالة الخبر من الشريط العاجل');
+  showToast('تم إزالة الخبر من الشريط العاجل');
 }
 
 function pinToWide(id) {
   localStorage.setItem('atq_wide_pinned', String(id));
   _fbUpdateSite({ wide_pinned: String(id) });
   renderNewsTable(newsData);
-  showToast('📌 تم تثبيت الخبر في البانر الرئيسي');
+  showToast('تم تثبيت الخبر في البانر الرئيسي');
 }
 
 function unpinWide() {
   localStorage.removeItem('atq_wide_pinned');
   _fbUpdateSite({ wide_pinned: null });
   renderNewsTable(newsData);
-  showToast('📌 تم إلغاء التثبيت — سيظهر الخبر المميز الافتراضي');
+  showToast('تم إلغاء التثبيت — سيظهر الخبر المميز الافتراضي');
 }
 
 function addToBreakingById(id) {
@@ -2040,10 +2036,10 @@ function addToLatestById(id) {
   addToLatest(b.text);
 }
 function addToLatest(text) {
-  if (latestData.find(l=>l.text===text)) { showToast('⚠️ النص موجود بالفعل'); return; }
+  if (latestData.find(l=>l.text===text)) { showToast('النص موجود بالفعل'); return; }
   latestData.push({id:Date.now(), text, status:'نشط'});
   renderLatest(); saveAll(); renderNewsTable(newsData);
-  showToast('📰 تم الإضافة لشريط آخر الأخبار');
+  showToast('تم الإضافة لشريط آخر الأخبار');
 }
 
 // ─── BREAKING NEWS ────────────────────────────────────────────
@@ -2057,11 +2053,11 @@ function renderBreaking() {
       <td>
         <div class="actions" style="justify-content:flex-start;flex-wrap:nowrap;gap:4px">
           <button class="${escHtml(b.active?'btn-del':'btn-view')}"
-            style="font-size:11px;padding:4px 8px;${escHtml(b.active?'background:rgba(255,82,82,0.1);color:#FF7070;border-color:rgba(255,82,82,0.3)':'background:rgba(61,220,132,0.1);color:#3DDC84;border-color:rgba(61,220,132,0.3)')}"
+            style="font-size:12px;padding:4px 8px;${escHtml(b.active?'background:color-mix(in srgb,var(--red) 10%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)':'background:color-mix(in srgb,var(--green) 10%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)')}"
             onclick="toggleBreakingItem(${toNum(b.id)})">${escHtml(b.active?'⏸ إيقاف':'▶ تفعيل')}</button>
-          <button class="btn-edit" style="font-size:11px;padding:4px 8px" onclick="editBreaking(${toNum(b.id)})">✏️ تعديل</button>
-          <button class="btn-view" style="font-size:11px;padding:4px 8px;background:rgba(201,168,76,0.08);color:var(--gold);border-color:rgba(201,168,76,0.2)" onclick="addToLatestById(${toNum(b.id)})">📰 آخر</button>
-          <button class="btn-del" style="font-size:11px;padding:4px 8px" onclick="askDelete('breaking',${toNum(b.id)},'الخبر العاجل')">🗑 حذف</button>
+          <button class="btn-edit" style="font-size:12px;padding:4px 8px" onclick="editBreaking(${toNum(b.id)})">تعديل</button>
+          <button class="btn-view" style="font-size:12px;padding:4px 8px;background:color-mix(in srgb,var(--brand) 8%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent)" onclick="addToLatestById(${toNum(b.id)})">آخر</button>
+          <button class="btn-del" style="font-size:12px;padding:4px 8px" onclick="askDelete('breaking',${toNum(b.id)},'الخبر العاجل')">حذف</button>
         </div>
       </td>
     </tr>`).join('') ||
@@ -2074,7 +2070,7 @@ function renderBreaking() {
   const isOn = localStorage.getItem('atq_breaking_active') === '1';
   const tog  = document.getElementById('breaking-master-toggle');
   if (tog) tog.checked = isOn;
-  document.getElementById('breaking-status-text').textContent = isOn ? '🔴 نشط على الموقع' : 'متوقف';
+  document.getElementById('breaking-status-text').textContent = isOn ? 'نشط على الموقع' : 'متوقف';
   const badge = document.getElementById('breaking-nav-badge');
   if (badge) badge.style.display = (isOn && activeB.length>0) ? 'inline' : 'none';
 }
@@ -2094,15 +2090,15 @@ function editBreaking(id) {
 }
 function saveBreaking() {
   const text = document.getElementById('b-text').value.trim();
-  if (!text) { showToast('⚠️ أدخل نص الخبر'); return; }
+  if (!text) { showToast('أدخل نص الخبر'); return; }
   const eid = document.getElementById('b-edit-id').value;
   if (eid) {
     const idx = breakingData.findIndex(b=>b.id==eid);
     if (idx!==-1) breakingData[idx].text = text;
-    showToast('✅ تم التحديث');
+    showToast('تم التحديث');
   } else {
     breakingData.push({id:Date.now(), text, active:false});
-    showToast('✅ تم الإضافة');
+    showToast('تم الإضافة');
   }
   renderBreaking(); saveAll(); renderNewsTable(newsData);
   closeModal('breaking-modal');
@@ -2111,10 +2107,10 @@ function saveBreaking() {
   document.querySelector('#breaking-modal .modal-title').textContent='⚡ إضافة خبر عاجل';
 }
 function addToBreaking(text) {
-  if (breakingData.find(b=>b.text===text)) { showToast('⚠️ الخبر موجود بالفعل'); return; }
+  if (breakingData.find(b=>b.text===text)) { showToast('الخبر موجود بالفعل'); return; }
   breakingData.push({id:Date.now(), text, active:true});
   renderBreaking(); saveAll(); renderNewsTable(newsData);
-  showToast('⚡ تم الإضافة للشريط العاجل');
+  showToast('تم الإضافة للشريط العاجل');
 }
 
 function toggleBreakingMaster() {
@@ -2124,7 +2120,7 @@ function toggleBreakingMaster() {
   if (isOn) localStorage.setItem('atq_breaking_start', String(bStart));
   else      localStorage.removeItem('atq_breaking_start');
   _fbUpdateSite({ breaking_active: isOn, breaking_start: bStart ? String(bStart) : null });
-  document.getElementById('breaking-status-text').textContent = isOn ? '🔴 نشط على الموقع' : 'متوقف';
+  document.getElementById('breaking-status-text').textContent = isOn ? 'نشط على الموقع' : 'متوقف';
   const activeB = breakingData.filter(b=>b.active);
   const badge = document.getElementById('breaking-nav-badge');
   if (badge) badge.style.display = (isOn && activeB.length>0) ? 'inline' : 'none';
@@ -2139,7 +2135,7 @@ function saveDuration() {
   _fbUpdateSite({ breaking_duration: secs });
   const label = unit===3600?'ساعة':unit===60?'دقيقة':'ثانية';
   document.getElementById('breaking-duration-hint').textContent = `سيختفي بعد ${val} ${label} من التفعيل`;
-  showToast(`✅ تم حفظ المدة: ${val} ${label}`);
+  showToast(`تم حفظ المدة: ${val} ${label}`);
 }
 
 // ─── EDITORS ──────────────────────────────────────────────────
@@ -2155,13 +2151,13 @@ function renderEditors() {
           <span class="toggle-slider"></span>
         </label>
       </div>
-      <div class="editor-avatar" style="background:${escHtml(e.color)}22;color:${escHtml(e.color)}">${escHtml(e.name[0])}</div>
+      <div class="editor-avatar" style="background:${escHtml(e.color)}22;color:var(--text)">${escHtml(e.name[0])}</div>
       <div class="editor-name">${escHtml(e.name)}</div>
-      <div class="editor-email" style="font-family:monospace;font-size:11px;margin-bottom:2px">👤 ${escHtml(e.user||'—')}</div>
+      <div class="editor-email" style="font-family:monospace;font-size:12px;margin-bottom:2px">👤 ${escHtml(e.user||'—')}</div>
       <div class="editor-email">${escHtml(e.email)}</div>
       <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
         <span class="badge ${escHtml(roleClass(e.role))}">${escHtml(e.role)}</span>
-        <span class="badge" style="background:${escHtml(e.canAddNews!==false?'rgba(61,220,132,.15)':'rgba(255,82,82,.15)')};color:${escHtml(e.canAddNews!==false?'var(--green)':'var(--red)')};border:1px solid ${escHtml(e.canAddNews!==false?'rgba(61,220,132,.3)':'rgba(255,82,82,.3)')}">
+        <span class="badge" style="background:${escHtml(e.canAddNews!==false?'color-mix(in srgb,var(--green) 15%,transparent)':'color-mix(in srgb,var(--red) 15%,transparent)')};color:${escHtml(e.canAddNews!==false?'var(--green)':'var(--red)')};border:1px solid ${escHtml(e.canAddNews!==false?'color-mix(in srgb,var(--green) 30%,transparent)':'color-mix(in srgb,var(--red) 30%,transparent)')}">
           ${escHtml(e.canAddNews!==false?'✅ يضيف أخبار':'🚫 لا يضيف')}
         </span>
       </div>
@@ -2170,11 +2166,11 @@ function renderEditors() {
         <div class="editor-stat"><strong>${escHtml(e.dept||'—')}</strong></div>
       </div>
       <div class="actions" style="justify-content:center;margin-top:8px">
-        <button class="btn-edit" onclick="editEditor(${toNum(e.id)})" style="font-size:12px">✏️ تعديل</button>
-        <button class="btn-secondary" onclick="toggleEditorNewsAccess(${toNum(e.id)})" style="font-size:11px;padding:5px 10px">
+        <button class="btn-edit" onclick="editEditor(${toNum(e.id)})" style="font-size:12px">تعديل</button>
+        <button class="btn-secondary" onclick="toggleEditorNewsAccess(${toNum(e.id)})" style="font-size:12px;padding:5px 10px">
           ${escHtml(e.canAddNews!==false?'🚫 إيقاف':'✅ تفعيل')} الأخبار
         </button>
-        <button class="btn-del" onclick="askDelete('editor',${toNum(e.id)},'${escJs(e.name)}')" style="font-size:12px">🗑 حذف</button>
+        <button class="btn-del" onclick="askDelete('editor',${toNum(e.id)},'${escJs(e.name)}')" style="font-size:12px">حذف</button>
       </div>
     </div>`).join('');
 }
@@ -2198,14 +2194,14 @@ function _renderEditorCatsList(allowed) {
     ? catsData
     : [];
   if (!cats.length) {
-    list.innerHTML = '<div style="font-size:11px;color:var(--text-dim);grid-column:1/-1">لا توجد أقسام معرفة بعد. أضف أقساماً من صفحة "الأقسام والتصنيفات" أولاً.</div>';
+    list.innerHTML = '<div style="font-size:12px;color:var(--text-dim);grid-column:1/-1">لا توجد أقسام معرفة بعد. أضف أقساماً من صفحة "الأقسام والتصنيفات" أولاً.</div>';
     return;
   }
   const set = new Set(allowed || []);
   list.innerHTML = cats.map(c => {
     const name = c.name || c;
     const checked = set.has(name) ? 'checked' : '';
-    return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-muted);padding:4px 6px;border-radius:6px" onmouseover="this.style.background=\'var(--dark-4)\'" onmouseout="this.style.background=\'\'">' +
+    return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-muted);padding:4px 6px;border-radius:var(--radius)" onmouseover="this.style.background=\'var(--dark-4)\'" onmouseout="this.style.background=\'\'">' +
       '<input type="checkbox" value="' + escHtml(name) + '" ' + escHtml(checked) + ' style="width:14px;height:14px;flex-shrink:0">' +
       '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(name) + '</span>' +
       '</label>';
@@ -2264,10 +2260,10 @@ function loadAnalytics() {
   // Editors table
   document.getElementById('an-editors-table').innerHTML = editorsData.map(e =>
     `<tr>
-      <td><strong>${escHtml(e.name)}</strong><br><span style="font-size:11px;color:var(--text-dim)">${escHtml(e.user||'')}</span></td>
+      <td><strong>${escHtml(e.name)}</strong><br><span style="font-size:12px;color:var(--text-dim)">${escHtml(e.user||'')}</span></td>
       <td>${escHtml(e.articles||0)}</td>
       <td><span class="badge ${escHtml(e.role==='مدير'?'badge-admin':e.role==='محرر'?'badge-editor':'badge-writer')}">${escHtml(e.role)}</span></td>
-      <td><span style="color:${escHtml(e.active!==false?'var(--green)':'var(--red)')}">${escHtml(e.active!==false?'✅ نشط':'🚫 موقوف')}</span></td>
+      <td><span style="color:${escHtml(e.active!==false?'var(--green)':'var(--red)')}">${escHtml(e.active!==false?'نشط':'موقوف')}</span></td>
     </tr>`
   ).join('');
 
@@ -2281,10 +2277,10 @@ function loadAnalytics() {
       const pct = Math.round(cnt/total*100);
       return `<div style="flex:1;min-width:160px">
         <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px">${escHtml(cat)}</div>
-        <div style="background:var(--dark-3);border-radius:6px;height:8px;overflow:hidden">
-          <div style="height:100%;background:var(--gold);width:${escHtml(pct)}%;border-radius:6px;transition:.5s"></div>
+        <div style="background:var(--dark-3);border-radius:var(--radius);height:8px;overflow:hidden">
+          <div style="height:100%;background:var(--brand);width:${escHtml(pct)}%;border-radius:var(--radius);transition:.5s"></div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">${escHtml(cnt)} خبر (${escHtml(pct)}%)</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">${escHtml(cnt)} خبر (${escHtml(pct)}%)</div>
       </div>`;
     }).join('');
 }
@@ -2351,17 +2347,17 @@ function askDelete(type, id, label) {
 function confirmDelete() {
   // ── RBAC security check ────────────────────────────────────
   if (_delType === 'news' && !_hasPerm('delete_articles')) {
-    showToast('🚫 ليس لديك صلاحية حذف الأخبار');
+    showToast('ليس لديك صلاحية حذف الأخبار');
     closeModal('del-modal');
     return;
   }
   if (_delType === 'cat' && !_hasPerm('manage_cats')) {
-    showToast('🚫 ليس لديك صلاحية حذف الأقسام');
+    showToast('ليس لديك صلاحية حذف الأقسام');
     closeModal('del-modal');
     return;
   }
   if (_delType === 'editor' && !_hasPerm('manage_users')) {
-    showToast('🚫 ليس لديك صلاحية إدارة المستخدمين');
+    showToast('ليس لديك صلاحية إدارة المستخدمين');
     closeModal('del-modal');
     return;
   }
@@ -2369,7 +2365,7 @@ function confirmDelete() {
   if (_delType === 'news') {
     const article = newsData.find(n => n.id === _delTarget);
     if (article && !_canEditArticle(article) && !_hasPerm('delete_articles')) {
-      showToast('🚫 لا يمكنك حذف مقالات الآخرين');
+      showToast('لا يمكنك حذف مقالات الآخرين');
       closeModal('del-modal');
       return;
     }
@@ -2381,7 +2377,7 @@ function confirmDelete() {
   if (_delType==='editor')  { closeModal('del-modal'); _openMembersPage(); return; }
   if (_delType==='latest')  { latestData  =latestData.filter(l=>l.id!==_delTarget); renderLatest(); }
   if (_delType==='breaking'){ breakingData=breakingData.filter(b=>b.id!==_delTarget); renderBreaking(); }
-  saveAll(); closeModal('del-modal'); showToast('🗑️ تم الحذف');
+  saveAll(); closeModal('del-modal'); showToast('تم الحذف');
 }
 
 // ─── PAGE CONTROLS ────────────────────────────────────────────
@@ -2390,7 +2386,7 @@ function savePageControl(key, value) {
   if (key === 'ticker-on') {
     localStorage.setItem('atq_ticker_visible', value ? '1' : '0');
     _fbUpdateSite({ ticker_visible: value });
-    showToast(value ? '✅ الشريط ظاهر' : '👁 الشريط مخفي');
+    showToast(value ? 'الشريط ظاهر' : 'الشريط مخفي');
     return;
   }
   // All other controls stored in atq_site_buttons object
@@ -2419,12 +2415,12 @@ function savePageControl(key, value) {
     localStorage.setItem('atq_site_buttons', JSON.stringify(controls));
   }
   _fbUpdateSite({ site_buttons: controls });
-  showToast(value ? '✅ تم التفعيل' : '⏸ تم الإيقاف');
+  showToast(value ? 'تم التفعيل' : 'تم الإيقاف');
 }
 
 function saveTrendingToggle(enabled) {
   _fbUpdateSite({ trending_enabled: enabled });
-  showToast(enabled ? '🔥 قسم التداول مفعّل' : '⏸ قسم التداول مخفي');
+  showToast(enabled ? 'قسم التداول مفعّل' : 'قسم التداول مخفي');
 }
 window.saveTrendingToggle = saveTrendingToggle;
 
@@ -2436,7 +2432,7 @@ function updateTickerSpeed(val) {
   const lbl = document.getElementById('speed-label');
   if (lbl) lbl.textContent = actual + 'ث';
   localStorage.setItem('atq_ticker_speed', actual);
-  showToast('✅ سرعة الشريط: ' + actual + ' ثانية');
+  showToast('سرعة الشريط: ' + actual + ' ثانية');
 }
 
 function saveSiteAppearance() {
@@ -2454,7 +2450,7 @@ function saveSiteAppearance() {
   if (nlTitle)   updates.newsletter_title = nlTitle;
   if (nlSub)     updates.newsletter_sub   = nlSub;
   if (Object.keys(updates).length) _fbUpdateSite(updates);
-  showToast('✅ تم حفظ المظهر');
+  showToast('تم حفظ المظهر');
 }
 
 
@@ -2464,7 +2460,7 @@ function saveDurationFromCtrl() {
   const secs = val * unit;
   localStorage.setItem('atq_breaking_duration', secs);
   const label = unit===3600?'ساعة':unit===60?'دقيقة':'ثانية';
-  showToast('✅ مدة الشريط العاجل: ' + val + ' ' + label);
+  showToast('مدة الشريط العاجل: ' + val + ' ' + label);
 }
 
 function setSiteTheme(theme) {
@@ -2473,7 +2469,7 @@ function setSiteTheme(theme) {
   ctrl['force-theme'] = theme;
   localStorage.setItem('atq_site_buttons', JSON.stringify(ctrl));
   _fbUpdateSite({ site_buttons: ctrl });
-  showToast(theme === 'light' ? '☀️ السمة الفاتحة مفعّلة' : '🌙 السمة الداكنة مفعّلة');
+  showToast(theme === 'light' ? 'السمة الفاتحة مفعّلة' : 'السمة الداكنة مفعّلة');
 }
 
 function setSiteLang(lang) {
@@ -2492,7 +2488,7 @@ function resetAllControls() {
   localStorage.removeItem('atq_theme');
   localStorage.removeItem('atq_lang');
   loadPageControls();
-  showToast('✅ تم إعادة ضبط جميع الإعدادات');
+  showToast('تم إعادة ضبط جميع الإعدادات');
 }
 
 function syncBreakingShortcut(val) {
@@ -2636,7 +2632,7 @@ function saveLoginScreen() {
   // Debounced toast
   if (!window._loginScrToast) window._loginScrToast = null;
   clearTimeout(window._loginScrToast);
-  window._loginScrToast = setTimeout(() => showToast('✅ تم حفظ شاشة تسجيل الدخول'), 900);
+  window._loginScrToast = setTimeout(() => showToast('تم حفظ شاشة تسجيل الدخول'), 900);
 }
 
 // Apply the stored login-screen content BEFORE any login attempt
@@ -2678,7 +2674,7 @@ function saveFooterSettings() {
     footer_twitter: twitter, footer_linkedin: linkedin,
     footer_youtube: youtube, footer_instagram: instagram });
 
-  showToast('✅ تم حفظ إعدادات الفوتر');
+  showToast('تم حفظ إعدادات الفوتر');
 }
 
 // ─── API KEY MANAGEMENT ────────────────────────────────────────
@@ -2703,14 +2699,14 @@ function renderApiKeysList() {
     return;
   }
   list.innerHTML = keys.map((k, i) => `
-    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:10px;padding:10px 12px">
+    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:10px 12px">
       <div style="flex:1">
-        <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">${escHtml(k.label || 'Anthropic API')} ${k.active?'<span style=color:var(--green)>● نشط</span>':''}</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">${escHtml(k.label || 'Anthropic API')} ${k.active?'<span style=color:var(--green)>● نشط</span>':''}</div>
         <input type="password" value="${escHtml(k.key)}" onchange="updateApiKey(${toNum(i)},'key',this.value)"
           style="background:none;border:none;outline:none;color:var(--text);font-family:monospace;font-size:12px;width:100%;border-bottom:1px solid var(--border-dim);padding-bottom:2px">
       </div>
       <input type="text" value="${escHtml(k.label||'')}" placeholder="اسم المفتاح" onchange="updateApiKey(${toNum(i)},'label',this.value)"
-        style="width:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;color:var(--text);outline:none">
+        style="width:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
       <label class="toggle-switch" style="flex-shrink:0"><input type="checkbox" ${escHtml(k.active?'checked':'')} onchange="setActiveApiKey(${toNum(i)},this.checked)"><span class="toggle-slider"></span></label>
       <button onclick="deleteApiKey(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px" title="حذف">×</button>
     </div>`).join('');
@@ -2748,19 +2744,19 @@ function toggleApiKeysPanel() {
   panel.style.display = open ? 'none' : 'block';
   if (!open) renderApiKeysList();
   const btn = document.getElementById('api-keys-toggle');
-  if (btn) btn.textContent = open ? '⚙️ إدارة المفاتيح' : '✕ إغلاق';
+  if (btn) btn.textContent = open ? 'إدارة المفاتيح' : 'إغلاق';
 }
 function _updateApiStatus() {
   const active = _getActiveApiKey();
   const ind = document.getElementById('api-status-indicator');
   const txt = document.getElementById('api-status-text');
   if (ind) ind.style.background = active ? 'var(--green)' : 'var(--text-dim)';
-  if (txt) txt.textContent = active ? `✅ مفتاح API نشط (${active.substring(0,10)}...)` : 'لم يتم تعيين مفتاح API بعد — الاستيراد غير متاح';
+  if (txt) txt.textContent = active ? `مفتاح API نشط (${active.substring(0,10)}...)` : 'لم يتم تعيين مفتاح API بعد — الاستيراد غير متاح';
 }
 async function testApiKey() {
   const key = _getActiveApiKey();
-  if (!key) { showToast('⚠️ أضف مفتاحاً أولاً'); return; }
-  showToast('🔌 جاري اختبار الاتصال...');
+  if (!key) { showToast('أضف مفتاحاً أولاً'); return; }
+  showToast('جاري اختبار الاتصال...');
   try {
     const r = await fetch('/api/anthropic', {
       method:'POST',
@@ -2768,9 +2764,9 @@ async function testApiKey() {
       body: JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:10,messages:[{role:'user',content:'hi'}]})
     });
     const d = await r.json();
-    if (d.content) showToast('✅ مفتاح API يعمل بنجاح');
-    else showToast('❌ خطأ: ' + (d.error?.message || 'رد غير متوقع'));
-  } catch(e) { showToast('❌ فشل الاتصال: ' + e.message); }
+    if (d.content) showToast('مفتاح API يعمل بنجاح');
+    else showToast('خطأ: ' + (d.error?.message || 'رد غير متوقع'));
+  } catch(e) { showToast('فشل الاتصال: ' + e.message); }
 }
 
 
@@ -2797,13 +2793,13 @@ function renderSocialMedia() {
   if (!list) return;
   const socials = _getSocialMedia();
   list.innerHTML = socials.map((s,i) => `
-    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:8px;padding:8px 10px">
+    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:8px 10px">
       <input type="text" value="${escHtml(s.icon||'')}" oninput="updateSocialMedia(${toNum(i)},'icon',this.value)"
-        style="width:40px;text-align:center;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px;font-size:14px;color:var(--text);outline:none" placeholder="أيقونة">
+        style="width:40px;text-align:center;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px;font-size:14px;color:var(--text);outline:none" placeholder="أيقونة">
       <input type="text" value="${escHtml(s.name||'')}" oninput="updateSocialMedia(${toNum(i)},'name',this.value)"
-        style="width:90px;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--text);font-family:inherit;outline:none" placeholder="الاسم">
+        style="width:90px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-size:12px;color:var(--text);font-family:inherit;outline:none" placeholder="الاسم">
       <input type="text" value="${escHtml(s.url||'')}" oninput="updateSocialMedia(${toNum(i)},'url',this.value)"
-        style="flex:1;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--text);font-family:inherit;outline:none" placeholder="https://...">
+        style="flex:1;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-size:12px;color:var(--text);font-family:inherit;outline:none" placeholder="https://...">
       <button onclick="deleteSocialMedia(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
     </div>`).join('') || '<div style="font-size:12px;color:var(--text-dim);padding:8px">لا توجد حسابات. أضف بالزر أعلاه.</div>';
 }
@@ -2836,7 +2832,7 @@ function updateSocialMedia(i, field, val) {
 }
 function _saveSocialMedia(socials) {
   _fbUpdateSite({ social_media: socials });
-  showToast('✅ تم حفظ حسابات التواصل');
+  showToast('تم حفظ حسابات التواصل');
 }
 
 function saveFooterLinks() {
@@ -2855,12 +2851,12 @@ function disableAllComments() {
   if (!confirm('إيقاف التعليقات من جميع الأخبار؟')) return;
   newsData.forEach(n => { n.commentsEnabled = false; _fbSetNews(n); });
   saveAll(); renderNewsTable(newsData);
-  showToast('🚫 تم إيقاف التعليقات من جميع الأخبار');
+  showToast('تم إيقاف التعليقات من جميع الأخبار');
 }
 function enableAllComments() {
   newsData.forEach(n => { n.commentsEnabled = true; _fbSetNews(n); });
   saveAll(); renderNewsTable(newsData);
-  showToast('✅ تم تفعيل التعليقات لجميع الأخبار');
+  showToast('تم تفعيل التعليقات لجميع الأخبار');
 }
 
 // ─── STATS BAR ────────────────────────────────────────────────────
@@ -2872,7 +2868,7 @@ function saveStatsBar() {
     stats.push({val, lbl});
   }
   _fbUpdateSite({ stats_bar: stats });
-  showToast('✅ تم حفظ الإحصائيات');
+  showToast('تم حفظ الإحصائيات');
 }
 function loadStatsBar() {
   const stats = _siteSettingsCache?.stats_bar;
@@ -2902,19 +2898,19 @@ function _getNavItems() {
 function renderNavMenuEditor() {
   const items = _getNavItems();
   const html = items.map((item, i) => `
-    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:8px;padding:8px 10px">
+    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:8px 10px">
       <span style="font-size:12px;color:var(--text-dim);min-width:20px;text-align:center">${escHtml(i+1)}</span>
       <input type="text" value="${escHtml(item.label||'')}" onchange="updateNavItem(${toNum(i)},'label',this.value)"
         style="flex:1;background:none;border:none;border-bottom:1px solid var(--border-dim);padding:4px 6px;font-family:inherit;font-size:13px;color:var(--text);outline:none" placeholder="اسم الرابط">
       <select onchange="updateNavItem(${toNum(i)},'type',this.value)"
-        style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:4px 6px;font-family:inherit;font-size:11px;color:var(--text);outline:none">
+        style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 6px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
         <option value="home" ${escHtml(item.type==='home'?'selected':'')}>الرئيسية</option>
         <option value="cat"  ${escHtml(item.type==='cat'?'selected':'')}>قسم</option>
         <option value="url"  ${escHtml(item.type==='url'?'selected':'')}>رابط خارجي</option>
         <option value="allnews" ${escHtml(item.type==='allnews'?'selected':'')}>كل الأخبار</option>
       </select>
       <input type="text" value="${escHtml(item.cat||item.url||'')}" onchange="updateNavItem(${toNum(i)},'cat',this.value)"
-        style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;color:var(--text);outline:none" placeholder="اسم القسم / رابط">
+        style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none" placeholder="اسم القسم / رابط">
       <button onclick="deleteNavItem(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
     </div>`).join('') || '<div style="color:var(--text-dim);font-size:13px;padding:8px">لا توجد روابط — أضف بالزر أعلاه.</div>';
   // Render into both legacy and new identity-page containers
@@ -2949,14 +2945,14 @@ function updateNavItem(i, field, val) {
 function saveNavMenu() {
   const items = _getNavItems();
   _fbUpdateSite({ nav_menu: items });
-  showToast('✅ تم حفظ القائمة — ستظهر على الموقع فوراً');
+  showToast('تم حفظ القائمة — ستظهر على الموقع فوراً');
 }
 function resetNavMenu() {
   if (!_siteSettingsCache) _siteSettingsCache = {};
   _siteSettingsCache.nav_menu = _defaultNavItems;
   _fbUpdateSite({ nav_menu: _defaultNavItems });
   renderNavMenuEditor();
-  showToast('↺ تم إعادة ضبط القائمة');
+  showToast('تم إعادة ضبط القائمة');
 }
 
 
@@ -2990,7 +2986,7 @@ function _refreshIdentityPreview() {
     } else {
       previewI.innerHTML = '';
       previewI.textContent = (iconEl && iconEl.value) || _IDENTITY_DEFAULTS.logoIcon;
-      previewI.style.background = 'linear-gradient(135deg,var(--gold),#a07020)';
+      previewI.style.background = 'var(--brand)';
     }
   }
   if (brandEl && previewB) previewB.textContent = brandEl.value || _IDENTITY_DEFAULTS.brandName;
@@ -3017,7 +3013,7 @@ function saveIdentitySettings() {
   // Debounced toast
   if (!window._idToastTimer) window._idToastTimer = null;
   clearTimeout(window._idToastTimer);
-  window._idToastTimer = setTimeout(() => showToast('✅ تم حفظ الهوية'), 900);
+  window._idToastTimer = setTimeout(() => showToast('تم حفظ الهوية'), 900);
 }
 
 function restoreIdentityDefaults() {
@@ -3028,7 +3024,7 @@ function restoreIdentityDefaults() {
   if (brandEl) brandEl.value = _IDENTITY_DEFAULTS.brandName;
   if (imgEl)   imgEl.value   = '';
   saveIdentitySettings();
-  showToast('↺ تم استعادة الهوية الافتراضية');
+  showToast('تم استعادة الهوية الافتراضية');
 }
 
 // Handle file upload: read image → base64 data URL → save to Firebase
@@ -3037,7 +3033,7 @@ function uploadLogoImage(input) {
   if (!file) return;
   // Size guard: 500 KB max
   if (file.size > 500 * 1024) {
-    showToast('⚠️ الصورة كبيرة جداً — الحد الأقصى 500 KB. استخدم صورة أصغر أو اضغطها أولاً.');
+    showToast('الصورة كبيرة جداً — الحد الأقصى 500 KB. استخدم صورة أصغر أو اضغطها أولاً.');
     input.value = '';
     return;
   }
@@ -3047,9 +3043,9 @@ function uploadLogoImage(input) {
     const hiddenEl = document.getElementById('id-logo-image');
     if (hiddenEl) hiddenEl.value = dataUrl;
     saveIdentitySettings();
-    showToast('✅ تم رفع الشعار');
+    showToast('تم رفع الشعار');
   };
-  reader.onerror = () => showToast('⚠️ فشل قراءة الصورة');
+  reader.onerror = () => showToast('فشل قراءة الصورة');
   reader.readAsDataURL(file);
   input.value = ''; // allow re-uploading the same file
 }
@@ -3058,7 +3054,7 @@ function removeLogoImage() {
   const hiddenEl = document.getElementById('id-logo-image');
   if (hiddenEl) hiddenEl.value = '';
   saveIdentitySettings();
-  showToast('🗑 تم إزالة الشعار — سيتم استخدام الأيقونة البديلة');
+  showToast('تم إزالة الشعار — سيتم استخدام الأيقونة البديلة');
 }
 
 // ─── LAYOUT SETTINGS (hero height + ad banner heights) ─────────────
@@ -3130,7 +3126,7 @@ function saveLayoutSettings() {
   _fbUpdateSite({ layout: payload });
   if (!window._layoutToastTimer) window._layoutToastTimer = null;
   clearTimeout(window._layoutToastTimer);
-  window._layoutToastTimer = setTimeout(() => showToast('✅ تم حفظ التخطيط'), 900);
+  window._layoutToastTimer = setTimeout(() => showToast('تم حفظ التخطيط'), 900);
 }
 
 function alignHeroHeights() {
@@ -3156,7 +3152,7 @@ function restoreHeroDefaults() {
   if (widthEl) widthEl.value = _LAYOUT_DEFAULTS.heroSideWidth;
   if (thumbEl) thumbEl.value = _LAYOUT_DEFAULTS.heroSideThumbSize;
   saveLayoutSettings();
-  showToast('↺ تم استعادة تخطيط Hero الافتراضي');
+  showToast('تم استعادة تخطيط Hero الافتراضي');
 }
 
 // ─── MAINTENANCE MODE ─────────────────────────────────────────────
@@ -3196,7 +3192,7 @@ function saveMaintenance() {
   clearTimeout(window._maintSaveTimer);
   window._maintSaveTimer = setTimeout(() => {
     _fbUpdateSite({ maintenance: payload });
-    showToast(payload.active ? '🛠️ وضع الصيانة مفعَّل' : '✅ تم الحفظ');
+    showToast(payload.active ? 'وضع الصيانة مفعَّل' : 'تم الحفظ');
   }, 600);
 }
 function handleMaintImageUpload(input) {
@@ -3236,7 +3232,7 @@ function restoreMaintDefaults() {
   if (textEl)   textEl.value = _MAINT_DEFAULTS.text;
   if (activeEl) activeEl.checked = false;
   clearMaintImage(); // resets image + triggers save
-  showToast('↺ تم استعادة القيم الافتراضية');
+  showToast('تم استعادة القيم الافتراضية');
 }
 window.saveMaintenance        = saveMaintenance;
 window.handleMaintImageUpload = handleMaintImageUpload;
@@ -3249,7 +3245,7 @@ function restoreAdHeightDefaults() {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   saveLayoutSettings();
-  showToast('↺ تم إعادة ضبط ارتفاعات البانرات');
+  showToast('تم إعادة ضبط ارتفاعات البانرات');
 }
 
 
@@ -3277,14 +3273,14 @@ function openEmailModal() {
 function sendEmailToSubs() {
   const subject = document.getElementById('email-subject')?.value.trim();
   const body    = document.getElementById('email-body')?.value.trim();
-  if (!subject || !body) { showToast('⚠️ أدخل الموضوع والرسالة'); return; }
+  if (!subject || !body) { showToast('أدخل الموضوع والرسالة'); return; }
   const targets = _selectedSubs.size > 0 ? [..._selectedSubs] : _subscribersData.map(s => s.email);
-  if (!targets.length) { showToast('⚠️ لا يوجد مشتركون'); return; }
+  if (!targets.length) { showToast('لا يوجد مشتركون'); return; }
   // Open mailto with BCC for privacy
   const bcc   = targets.slice(0, 50).join(','); // browser limit ~50
   const mailto = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   window.open(mailto);
-  if (targets.length > 50) showToast(`⚠️ تم فتح أول 50 مستقبل من ${targets.length}. أرسل دفعات متعددة.`);
+  if (targets.length > 50) showToast(`تم فتح أول 50 مستقبل من ${targets.length}. أرسل دفعات متعددة.`);
   closeModal('email-modal');
 }
 
@@ -3321,7 +3317,7 @@ async function loadSubscribers() {
     if (total) total.textContent = _subscribersData.length + ' مشترك';
   } catch(e) {
     console.error('Load subscribers error:', e);
-    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--red)">⚠️ خطأ في تحميل البيانات: ' + escHtml(e.message) + '</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--red)">خطأ في تحميل البيانات: ' + escHtml(e.message) + '</td></tr>';
   }
 }
 
@@ -3373,7 +3369,7 @@ async function loadInboxMessages() {
     _renderInbox();
   } catch(e) {
     console.error('Load inbox error:', e);
-    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">⚠️ خطأ: ' + escHtml(e.message) + '</div>';
+    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">خطأ: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -3394,7 +3390,7 @@ function _renderInbox() {
       ? new Date(m.createdAt).toLocaleString('ar-EG', { dateStyle:'medium', timeStyle:'short' })
       : '—';
     const unreadBadge = !m.read
-      ? '<span style="background:var(--red);color:white;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;letter-spacing:0.5px">جديد</span>'
+      ? '<span style="background:var(--red);color:white;font-size:12px;font-weight:700;padding:2px 8px;border-radius:var(--radius);">جديد</span>'
       : '';
     const mobileRow = m.mobile
       ? `<div style="font-size:12px;color:var(--text-dim)">📞 <a href="tel:${escHtml(m.mobile)}" style="color:var(--accent);text-decoration:none">${escHtml(m.mobile)}</a></div>`
@@ -3403,7 +3399,7 @@ function _renderInbox() {
       ? `<div style="font-size:13px;font-weight:600;color:var(--text);margin:6px 0">${escHtml(m.subject)}</div>`
       : '';
     return `
-    <div style="background:${escHtml(m.read?'var(--dark-3)':'rgba(255,82,82,0.04)')};border:1px solid ${escHtml(m.read?'var(--border-dim)':'rgba(255,82,82,0.2)')};border-radius:10px;padding:14px 16px">
+    <div style="background:${escHtml(m.read?'var(--dark-3)':'color-mix(in srgb,var(--red) 4%,transparent)')};border:1px solid ${escHtml(m.read?'var(--border-dim)':'color-mix(in srgb,var(--red) 20%,transparent)')};border-radius:var(--radius);padding:14px 16px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
@@ -3413,17 +3409,17 @@ function _renderInbox() {
           <div style="font-size:12px;color:var(--text-dim)">📧 <a href="mailto:${escHtml(encodeURIComponent(m.email))}${escHtml(m.subject?'?subject='+encodeURIComponent('رد: '+m.subject):'')}" style="color:var(--accent);text-decoration:none">${escHtml(m.email)}</a></div>
           ${mobileRow}
         </div>
-        <div style="font-size:11px;color:var(--text-dim);white-space:nowrap">${escHtml(dateStr)}</div>
+        <div style="font-size:12px;color:var(--text-dim);white-space:nowrap">${escHtml(dateStr)}</div>
       </div>
       ${subjectRow}
-      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;white-space:pre-wrap;background:var(--dark-4);border-radius:8px;padding:10px 12px;margin:8px 0">${escHtml(m.message)}</div>
+      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;white-space:pre-wrap;background:var(--dark-4);border-radius:var(--radius);padding:10px 12px;margin:8px 0">${escHtml(m.message)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${!m.read
-          ? `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', true)" style="font-size:11px;padding:5px 12px">✓ وسم كمقروء</button>`
-          : `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', false)" style="font-size:11px;padding:5px 12px">↺ وسم كغير مقروء</button>`}
-        <a href="mailto:${escHtml(encodeURIComponent(m.email))}?subject=${escHtml(encodeURIComponent('رد: '+(m.subject||'رسالتك')))}" class="btn-secondary" style="font-size:11px;padding:5px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">✉️ رد</a>
-        <button onclick="forwardInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:11px;padding:5px 12px">↗ تحويل</button>
-        <button onclick="deleteInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:11px;padding:5px 12px;color:var(--red);border-color:rgba(255,82,82,0.3);margin-right:auto">🗑 حذف</button>
+          ? `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', true)" style="font-size:12px;padding:5px 12px">وسم كمقروء</button>`
+          : `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', false)" style="font-size:12px;padding:5px 12px">وسم كغير مقروء</button>`}
+        <a href="mailto:${escHtml(encodeURIComponent(m.email))}?subject=${escHtml(encodeURIComponent('رد: '+(m.subject||'رسالتك')))}" class="btn-secondary" style="font-size:12px;padding:5px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">رد</a>
+        <button onclick="forwardInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:12px;padding:5px 12px">↗ تحويل</button>
+        <button onclick="deleteInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:12px;padding:5px 12px;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent);margin-right:auto">حذف</button>
       </div>
     </div>`;
   }).join('');
@@ -3435,8 +3431,8 @@ async function markMessageRead(id, read) {
     const m = _inboxData.find(x => x.id === id);
     if (m) m.read = !!read;
     _renderInbox();
-    showToast(read ? '✓ تم وسم الرسالة كمقروءة' : '↺ تم وسمها كغير مقروءة');
-  } catch(e) { console.error(e); showToast('⚠️ خطأ: ' + e.message); }
+    showToast(read ? 'تم وسم الرسالة كمقروءة' : 'تم وسمها كغير مقروءة');
+  } catch(e) { console.error(e); showToast('خطأ: ' + e.message); }
 }
 
 async function deleteInboxMessage(id) {
@@ -3445,8 +3441,8 @@ async function deleteInboxMessage(id) {
     await deleteDoc(doc(_db, 'contact_messages', id));
     _inboxData = _inboxData.filter(m => m.id !== id);
     _renderInbox();
-    showToast('🗑 تم الحذف');
-  } catch(e) { console.error(e); showToast('⚠️ خطأ: ' + e.message); }
+    showToast('تم الحذف');
+  } catch(e) { console.error(e); showToast('خطأ: ' + e.message); }
 }
 
 function forwardInboxMessage(id) {
@@ -3454,7 +3450,7 @@ function forwardInboxMessage(id) {
   if (!m) return;
   const fwdEmail = _inboxForward.email;
   if (!fwdEmail) {
-    showToast('⚠️ لم يتم ضبط بريد التحويل في أعلى الصفحة');
+    showToast('لم يتم ضبط بريد التحويل في أعلى الصفحة');
     return;
   }
   const subject = encodeURIComponent('تحويل: ' + (m.subject || 'رسالة من موقع الأحداث التقنية'));
@@ -3505,8 +3501,8 @@ function saveInboxForwarding() {
   window._inboxFwdTimer = setTimeout(async () => {
     try {
       await setDoc(doc(_db, 'settings', 'inbox'), { active, email });
-      showToast('✅ تم حفظ إعدادات التحويل');
-    } catch(e) { console.error(e); showToast('⚠️ خطأ: ' + e.message); }
+      showToast('تم حفظ إعدادات التحويل');
+    } catch(e) { console.error(e); showToast('خطأ: ' + e.message); }
   }, 700);
 }
 
@@ -3540,7 +3536,7 @@ function renderSubscribersTable(data) {
       <td style="font-family:monospace;font-size:13px">${escHtml(s.email)}</td>
       <td>${escHtml(s.date)}</td>
       <td><span class="badge badge-published">${escHtml(s.source)}</span></td>
-      <td><button class="btn-del" onclick="deleteSubscriber('${escJs(s.id)}')" style="font-size:11px">🗑 حذف</button></td>
+      <td><button class="btn-del" onclick="deleteSubscriber('${escJs(s.id)}')" style="font-size:12px">حذف</button></td>
     </tr>`).join('');
 }
 
@@ -3558,8 +3554,8 @@ async function deleteSubscriber(id) {
     _showSubscriberCount(_subscribersData.length);
     const total = document.getElementById('sub-total');
     if (total) total.textContent = _subscribersData.length + ' مشترك';
-    showToast('✅ تم حذف المشترك');
-  } catch(e) { showToast('⚠️ خطأ: ' + e.message); }
+    showToast('تم حذف المشترك');
+  } catch(e) { showToast('خطأ: ' + e.message); }
 }
 
 // Visitors choose these values: a leading = + - @ would run as a spreadsheet formula.
@@ -3569,7 +3565,7 @@ function _csvCell(v) {
 }
 
 function exportSubscribers() {
-  if (!_subscribersData.length) { showToast('⚠️ لا توجد بيانات للتصدير'); return; }
+  if (!_subscribersData.length) { showToast('لا توجد بيانات للتصدير'); return; }
   const csv = 'البريد الإلكتروني,تاريخ الاشتراك,المصدر\n' +
     _subscribersData.map(s => [s.email, s.date, s.source].map(_csvCell).join(',')).join('\n');
   const blob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
@@ -3577,7 +3573,7 @@ function exportSubscribers() {
   const a = document.createElement('a');
   a.href = url; a.download = 'subscribers_' + new Date().toISOString().slice(0,10) + '.csv';
   a.click(); URL.revokeObjectURL(url);
-  showToast('✅ تم تصدير ' + _subscribersData.length + ' مشترك');
+  showToast('تم تصدير ' + _subscribersData.length + ' مشترك');
 }
 
 
@@ -3609,7 +3605,7 @@ function renderFooterColEditor(col) {
   if (!el) return;
   const items = _getFooterCol(col);
   el.innerHTML = items.map((item, i) => `
-    <details style="background:var(--dark-3);border-radius:10px;margin-bottom:6px;border:1px solid var(--border-dim)">
+    <details style="background:var(--dark-3);border-radius:var(--radius);margin-bottom:6px;border:1px solid var(--border-dim)">
       <summary style="padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none;user-select:none">
         <label class="toggle-switch" style="flex-shrink:0" onclick="event.stopPropagation()">
           <input type="checkbox" ${escHtml(item.active!==false?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'active',this.checked)">
@@ -3617,31 +3613,31 @@ function renderFooterColEditor(col) {
         </label>
         <span style="font-size:16px">${escHtml(item.icon||'🔗')}</span>
         <span style="flex:1;font-size:13px;font-weight:600;color:var(--text)">${escHtml(item.label||'رابط')}</span>
-        <span style="font-size:11px;color:var(--text-dim)">تفاصيل ▾</span>
+        <span style="font-size:12px;color:var(--text-dim)">تفاصيل ▾</span>
         <button onclick="event.stopPropagation();deleteFooterLink('${escJs(col)}',${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
       </summary>
       <div style="padding:12px;border-top:1px solid var(--border-dim);display:flex;flex-direction:column;gap:10px">
         <div style="display:grid;grid-template-columns:60px 1fr 1fr;gap:8px">
           <div>
-            <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">أيقونة</div>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">أيقونة</div>
             <input type="text" value="${escHtml(item.icon||'')}" placeholder="🔗" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'icon',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px;text-align:center;font-size:16px;color:var(--text);outline:none">
+              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px;text-align:center;font-size:16px;color:var(--text);outline:none">
           </div>
           <div>
-            <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">الاسم *</div>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">الاسم *</div>
             <input type="text" value="${escHtml(item.label||'')}" placeholder="اسم الرابط" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'label',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:13px;color:var(--text);outline:none">
+              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 8px;font-family:inherit;font-size:13px;color:var(--text);outline:none">
           </div>
           <div>
-            <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">رابط خارجي (اختياري)</div>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">رابط خارجي (اختياري)</div>
             <input type="text" value="${escHtml(item.url||'')}" placeholder="https://..." oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'url',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
+              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
           </div>
         </div>
         <div>
-          <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">المحتوى (يظهر عند فتح الرابط داخل الموقع)</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">المحتوى (يظهر عند فتح الرابط داخل الموقع)</div>
           <!-- Mini RTE toolbar -->
-          <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:8px 8px 0 0;padding:6px 8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+          <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 8px 0 0;padding:6px 8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
             <button type="button" class="rte-btn" title="عريض" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'bold')"><b>B</b></button>
             <button type="button" class="rte-btn" title="مائل" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'italic')"><i>I</i></button>
             <button type="button" class="rte-btn" title="تسطير" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'underline')"><u>U</u></button>
@@ -3681,7 +3677,7 @@ function renderFooterColEditor(col) {
           <input type="checkbox" ${escHtml(item.commentsEnabled?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'commentsEnabled',this.checked)">
           تفعيل التعليقات على هذه الصفحة
         </label>
-        <button onclick="saveFooterCol('${escJs(col)}')" class="btn-primary" style="font-size:12px;align-self:flex-end">💾 حفظ</button>
+        <button onclick="saveFooterCol('${escJs(col)}')" class="btn-primary" style="font-size:12px;align-self:flex-end">حفظ</button>
       </div>
     </details>`).join('');
 }
@@ -3707,8 +3703,8 @@ function updateFooterLink(col, i, field, val) {
     const key = col === 'company' ? 'footer_company' : 'footer_more';
     _fbUpdateSite({[key]: items});
     showToast(field === 'active'
-      ? (val ? '✅ تم تفعيل الرابط' : '⏸ تم إيقاف الرابط')
-      : (val ? '💬 تعليقات مفعّلة' : '💬 تعليقات مغلقة'));
+      ? (val ? 'تم تفعيل الرابط' : 'تم إيقاف الرابط')
+      : (val ? 'تعليقات مفعّلة' : 'تعليقات مغلقة'));
     return;
   }
   // Debounce auto-save for text inputs (icon/label/url/content/descStyle) so user doesn't need to click save
@@ -3735,7 +3731,7 @@ function saveFooterCol(col) {
   const items = _getFooterCol(col);
   const key   = col === 'company' ? 'footer_company' : 'footer_more';
   _fbUpdateSite({[key]: items});
-  showToast('✅ تم حفظ الروابط');
+  showToast('تم حفظ الروابط');
 }
 
 // Load footer editors when page opens
@@ -3762,50 +3758,50 @@ function renderAdsManager() {
       <div class="card-head">
         <div>
           <div class="card-head-title">${escHtml(cfg.label)}</div>
-          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${escHtml(cfg.desc)}</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px">${escHtml(cfg.desc)}</div>
         </div>
         <label class="toggle-switch"><input type="checkbox" id="ad-${escHtml(slot)}-active" ${escHtml(d.active?'checked':'')} onchange="saveAdBanner('${escJs(slot)}')"><span class="toggle-slider"></span></label>
       </div>
       <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="form-group" style="margin:0">
-            <label class="form-label" style="font-size:11px">العرض (px أو %)</label>
+            <label class="form-label" style="font-size:12px">العرض (px أو %)</label>
             <div style="display:flex;gap:6px;align-items:center">
               <input class="form-input" id="ad-${escHtml(slot)}-width" value="${escHtml(d.width||'100%')}" placeholder="100%" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-width').value='100%';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <button onclick="document.getElementById('ad-${slot}-width').value='100%';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;cursor:pointer;font-size:12px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
           <div class="form-group" style="margin:0">
-            <label class="form-label" style="font-size:11px">الارتفاع (px أو auto)</label>
+            <label class="form-label" style="font-size:12px">الارتفاع (px أو auto)</label>
             <div style="display:flex;gap:6px;align-items:center">
               <input class="form-input" id="ad-${escHtml(slot)}-height" value="${escHtml(d.height||'auto')}" placeholder="auto" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-height').value='auto';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <button onclick="document.getElementById('ad-${slot}-height').value='auto';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;cursor:pointer;font-size:12px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="form-group" style="margin:0">
-            <label class="form-label" style="font-size:11px">المسافة من الأعلى (px)</label>
+            <label class="form-label" style="font-size:12px">المسافة من الأعلى (px)</label>
             <div style="display:flex;gap:6px;align-items:center">
               <input class="form-input" id="ad-${escHtml(slot)}-mtop" type="number" min="0" value="${escHtml(d.marginTop!==undefined?d.marginTop:'')}" placeholder="0" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-mtop').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <button onclick="document.getElementById('ad-${slot}-mtop').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;cursor:pointer;font-size:12px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
           <div class="form-group" style="margin:0">
-            <label class="form-label" style="font-size:11px">المسافة من الأسفل (px)</label>
+            <label class="form-label" style="font-size:12px">المسافة من الأسفل (px)</label>
             <div style="display:flex;gap:6px;align-items:center">
               <input class="form-input" id="ad-${escHtml(slot)}-mbot" type="number" min="0" value="${escHtml(d.marginBottom!==undefined?d.marginBottom:'')}" placeholder="0" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-mbot').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <button onclick="document.getElementById('ad-${slot}-mbot').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;cursor:pointer;font-size:12px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
         </div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">نص الإعلان</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-text" style="min-height:50px" placeholder="نص البانر..." oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.text||'')}</textarea></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط صورة / GIF</label><input class="form-input" id="ad-${escHtml(slot)}-image" value="${escHtml(d.imageUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط فيديو (mp4)</label><input class="form-input" id="ad-${escHtml(slot)}-video" value="${escHtml(d.videoUrl||'')}" placeholder="https://...mp4" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط الإعلان</label><input class="form-input" id="ad-${escHtml(slot)}-link" value="${escHtml(d.linkUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">HTML مخصص</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-html" style="min-height:50px;font-size:11px;font-family:monospace" placeholder="<div>...</div>" oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.html||'')}</textarea></div>
-        <div style="background:var(--dark-3);border-radius:8px;min-height:44px;padding:8px;display:flex;align-items:center;justify-content:center" id="ad-${escHtml(slot)}-preview">
-          <span style="font-size:11px;color:var(--text-dim)">معاينة البانر</span>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:12px">نص الإعلان</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-text" style="min-height:50px" placeholder="نص البانر..." oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.text||'')}</textarea></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:12px">رابط صورة / GIF</label><input class="form-input" id="ad-${escHtml(slot)}-image" value="${escHtml(d.imageUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:12px">رابط فيديو (mp4)</label><input class="form-input" id="ad-${escHtml(slot)}-video" value="${escHtml(d.videoUrl||'')}" placeholder="https://...mp4" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:12px">رابط الإعلان</label><input class="form-input" id="ad-${escHtml(slot)}-link" value="${escHtml(d.linkUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:12px">HTML مخصص</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-html" style="min-height:50px;font-size:12px;font-family:monospace" placeholder="<div>...</div>" oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.html||'')}</textarea></div>
+        <div style="background:var(--dark-3);border-radius:var(--radius);min-height:44px;padding:8px;display:flex;align-items:center;justify-content:center" id="ad-${escHtml(slot)}-preview">
+          <span style="font-size:12px;color:var(--text-dim)">معاينة البانر</span>
         </div>
       </div>
     </div>`;
@@ -3821,15 +3817,15 @@ function _previewAdBanner(slot) {
   const previewEl = document.getElementById('ad-' + slot + '-preview');
   if (!previewEl) return;
   if (data.videoUrl) {
-    previewEl.innerHTML = `<video src="${escHtml(data.videoUrl)}" autoplay muted loop playsinline style="width:100%;max-height:120px;object-fit:cover;border-radius:8px"></video>`;
+    previewEl.innerHTML = `<video src="${escHtml(data.videoUrl)}" autoplay muted loop playsinline style="width:100%;max-height:120px;object-fit:cover;border-radius:var(--radius)"></video>`;
   } else if (data.imageUrl) {
-    previewEl.innerHTML = `<img src="${escHtml(data.imageUrl)}" alt="" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px">`;
+    previewEl.innerHTML = `<img src="${escHtml(data.imageUrl)}" alt="" style="width:100%;max-height:120px;object-fit:cover;border-radius:var(--radius)">`;
   } else if (data.html) {
-    previewEl.innerHTML = `<div style="padding:8px;font-size:11px;color:var(--text-dim);border-radius:8px;background:var(--dark-4)">${escHtml(data.html.substring(0,80))}...</div>`;
+    previewEl.innerHTML = `<div style="padding:8px;font-size:12px;color:var(--text-dim);border-radius:var(--radius);background:var(--dark-4)">${escHtml(data.html.substring(0,80))}...</div>`;
   } else if (data.text) {
     previewEl.innerHTML = `<div style="padding:12px;text-align:center;font-size:13px;color:var(--text)">${escHtml(data.text)}</div>`;
   } else {
-    previewEl.innerHTML = '<span style="font-size:11px;color:var(--text-dim)">معاينة البانر</span>';
+    previewEl.innerHTML = '<span style="font-size:12px;color:var(--text-dim)">معاينة البانر</span>';
   }
 }
 
@@ -3838,7 +3834,7 @@ function _previewAdBanner(slot) {
 
 function saveCommentsControl(enabled) {
   _fbUpdateSite({ comments_enabled: enabled });
-  showToast(enabled ? '💬 تعليقات مفعّلة للموقع' : '💬 تعليقات موقوفة للموقع');
+  showToast(enabled ? 'تعليقات مفعّلة للموقع' : 'تعليقات موقوفة للموقع');
 }
 function loadCommentsControl() {
   const el = document.getElementById('ctrl-comments-global');
@@ -3849,15 +3845,15 @@ window.loadCommentsControl = loadCommentsControl;
 // ─── ARTICLE INTERACTIONS (like/share/facebook/...) ────────────────
 const _INTERACTION_KEYS = ['share','facebook','twitter','whatsapp','copy','print','bookmark','like','related'];
 const _INTERACTION_DEFAULTS = {
-  share:    { label: '🔗 مشاركة',    desc: 'زر مشاركة عام (قائمة النظام)' },
+  share:    { label: 'مشاركة',    desc: 'زر مشاركة عام (قائمة النظام)' },
   facebook: { label: '📘 Facebook',  desc: 'مشاركة على فيسبوك' },
   twitter:  { label: '𝕏 X',         desc: 'مشاركة على X (تويتر)' },
   whatsapp: { label: '💬 WhatsApp',  desc: 'مشاركة على واتساب' },
-  copy:     { label: '📎 نسخ الرابط', desc: 'نسخ رابط الخبر' },
-  print:    { label: '🖨️ طباعة',     desc: 'طباعة المقال' },
-  bookmark: { label: '🔖 حفظ',       desc: 'حفظ للقراءة لاحقاً' },
-  like:     { label: '👍 إعجاب',     desc: 'زر الإعجاب مع العداد' },
-  related:  { label: '📰 أخبار ذات صلة', desc: 'قسم الأخبار المقترحة أسفل المقال' },
+  copy:     { label: 'نسخ الرابط', desc: 'نسخ رابط الخبر' },
+  print:    { label: 'طباعة',     desc: 'طباعة المقال' },
+  bookmark: { label: 'حفظ',       desc: 'حفظ للقراءة لاحقاً' },
+  like:     { label: 'إعجاب',     desc: 'زر الإعجاب مع العداد' },
+  related:  { label: 'أخبار ذات صلة', desc: 'قسم الأخبار المقترحة أسفل المقال' },
 };
 
 function _renderInteractionsEditor() {
@@ -3872,7 +3868,7 @@ function _renderInteractionsEditor() {
     const active = (s[k] !== false);
     const customLabel = (labels[k] != null ? labels[k] : def.label);
     return `
-    <div style="display:grid;grid-template-columns:auto 1fr 1.5fr;gap:10px;align-items:center;background:var(--dark-3);padding:10px 14px;border-radius:8px;border:1px solid var(--border-dim)">
+    <div style="display:grid;grid-template-columns:auto 1fr 1.5fr;gap:10px;align-items:center;background:var(--dark-3);padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border-dim)">
       <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:22px;flex-shrink:0;cursor:pointer">
         <input type="checkbox" ${escHtml(active?'checked':'')} onchange="updateInteractionToggle('${escJs(k)}', this.checked)" style="opacity:0;width:0;height:0">
         <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(active?'var(--green)':'var(--dark-4)')};border-radius:22px;transition:.3s">
@@ -3892,7 +3888,7 @@ function updateInteractionToggle(key, enabled) {
   _fbUpdateSite({ interactions: _siteSettingsCache.interactions });
   _renderInteractionsEditor(); // refresh to update switch color
   clearTimeout(window._intTogToast);
-  window._intTogToast = setTimeout(() => showToast('✅ تم الحفظ'), 400);
+  window._intTogToast = setTimeout(() => showToast('تم الحفظ'), 400);
 }
 
 function updateInteractionLabel(key, val) {
@@ -3902,7 +3898,7 @@ function updateInteractionLabel(key, val) {
   clearTimeout(window._intLabelTimer);
   window._intLabelTimer = setTimeout(() => {
     _fbUpdateSite({ interaction_labels: _siteSettingsCache.interaction_labels });
-    showToast('✅ تم الحفظ');
+    showToast('تم الحفظ');
   }, 700);
 }
 
@@ -3919,7 +3915,7 @@ function saveInteractionToggles() {
     related_count: Math.max(1, Math.min(20, countV)),
   });
   clearTimeout(window._intTogToast);
-  window._intTogToast = setTimeout(() => showToast('✅ تم الحفظ'), 500);
+  window._intTogToast = setTimeout(() => showToast('تم الحفظ'), 500);
 }
 
 function loadInteractionToggles() {
@@ -3943,7 +3939,7 @@ function restoreInteractionDefaults() {
     related_count:      8,
   });
   loadInteractionToggles();
-  showToast('↺ تم إعادة الضبط');
+  showToast('تم إعادة الضبط');
 }
 
 window.saveInteractionToggles     = saveInteractionToggles;
@@ -3976,8 +3972,8 @@ function saveAdBanner(slot) {
   const prev = document.getElementById('ad-' + slot + '-preview');
   if (prev) {
     if (!active) { prev.innerHTML = '<span style="color:var(--text-dim);font-size:12px">البانر مخفي</span>'; return; }
-    if (videoUrl) prev.innerHTML = `<video src="${escHtml(videoUrl)}" muted autoplay loop style="max-height:80px;border-radius:6px"></video>`;
-    else if (imageUrl) prev.innerHTML = `<img src="${escHtml(imageUrl)}" style="max-height:80px;border-radius:6px;max-width:100%">`;
+    if (videoUrl) prev.innerHTML = `<video src="${escHtml(videoUrl)}" muted autoplay loop style="max-height:80px;border-radius:var(--radius)"></video>`;
+    else if (imageUrl) prev.innerHTML = `<img src="${escHtml(imageUrl)}" style="max-height:80px;border-radius:var(--radius);max-width:100%">`;
     else if (html) prev.innerHTML = cleanHtml(html);
     else if (text) prev.innerHTML = `<span style="font-size:13px;color:var(--text)">${escHtml(text)}</span>`;
     else prev.innerHTML = '<span style="color:var(--text-dim);font-size:12px">معاينة البانر</span>';
@@ -3985,7 +3981,7 @@ function saveAdBanner(slot) {
   // Debounce toast to avoid spam while typing
   if (!window._adBannerToastTimer) window._adBannerToastTimer = {};
   clearTimeout(window._adBannerToastTimer[slot]);
-  window._adBannerToastTimer[slot] = setTimeout(() => showToast('✅ تم حفظ البانر'), 900);
+  window._adBannerToastTimer[slot] = setTimeout(() => showToast('تم حفظ البانر'), 900);
 }
 
 function loadAdBanners() {
@@ -4072,9 +4068,9 @@ function renderCustomBanners() {
             </span>
           </label>
           <div style="font-size:13px;font-weight:600;color:var(--text)">بانر مخصص #${escHtml(i+1)}</div>
-          <div style="font-size:11px;color:var(--text-dim)">${escHtml(_CUSTOM_BANNER_LOCATIONS.find(o=>o.value===b.slot)?.label || '')}</div>
+          <div style="font-size:12px;color:var(--text-dim)">${escHtml(_CUSTOM_BANNER_LOCATIONS.find(o=>o.value===b.slot)?.label || '')}</div>
         </div>
-        <button onclick="deleteCustomBanner(${toNum(i)})" title="حذف" style="background:none;border:1px solid rgba(255,82,82,.3);color:var(--red);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">🗑 حذف</button>
+        <button onclick="deleteCustomBanner(${toNum(i)})" title="حذف" style="background:none;border:1px solid color-mix(in srgb,var(--red) 30%,transparent);color:var(--red);padding:4px 10px;border-radius:var(--radius);cursor:pointer;font-size:12px">حذف</button>
       </div>
       <div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="form-group" style="margin:0">
@@ -4133,7 +4129,7 @@ function addCustomBanner() {
   });
   _saveCustomBanners(list);
   renderCustomBanners();
-  showToast('✅ تم إضافة بانر جديد — عدّل التفاصيل أدناه');
+  showToast('تم إضافة بانر جديد — عدّل التفاصيل أدناه');
 }
 
 function updateCustomBanner(idx, field, val) {
@@ -4144,10 +4140,10 @@ function updateCustomBanner(idx, field, val) {
   // Debounced toast for text/URL fields; immediate for toggles/selects
   if (field === 'active' || field === 'slot' || field === 'stackMode') {
     renderCustomBanners(); // re-render so the color swatch / location label updates
-    showToast('✅ تم الحفظ');
+    showToast('تم الحفظ');
   } else {
     clearTimeout(window._customBanTimer);
-    window._customBanTimer = setTimeout(() => showToast('✅ تم الحفظ'), 800);
+    window._customBanTimer = setTimeout(() => showToast('تم الحفظ'), 800);
   }
 }
 
@@ -4157,7 +4153,7 @@ function deleteCustomBanner(idx) {
   list.splice(idx, 1);
   _saveCustomBanners(list);
   renderCustomBanners();
-  showToast('🗑 تم الحذف');
+  showToast('تم الحذف');
 }
 
 
@@ -4166,7 +4162,7 @@ function toggleAdminTheme() {
   document.body.classList.toggle('light');
   const isLight = document.body.classList.contains('light');
   const btn = document.getElementById('admin-theme-btn');
-  if (btn) btn.textContent = isLight ? '🌙 داكن' : '🌙 فاتح';
+  if (btn) btn.textContent = isLight ? 'داكن' : 'فاتح';
   localStorage.setItem('atq_admin_theme', isLight?'light':'dark');
 }
 
@@ -4210,8 +4206,8 @@ function buildChart() {
     const h = Math.round((dayCounts[i]/max)*120);
     const isMax = dayCounts[i] === max && dayCounts[i] > 0;
     return `<div class="bar-wrap" title="${escHtml(dayLabels[i])}: ${escHtml(dayCounts[i])} خبر">
-      <div style="font-size:10px;color:${escHtml(isMax?'var(--gold)':'var(--text-dim)')};text-align:center;margin-bottom:4px;font-weight:${escHtml(isMax?700:400)}">${escHtml(dayCounts[i]||'')}</div>
-      <div class="bar" style="height:${escHtml(Math.max(h,2))}px;background:${escHtml(isMax?'var(--gold)':'rgba(201,168,76,0.25)')}"></div>
+      <div style="font-size:12px;color:${escHtml(isMax?'var(--brand)':'var(--text-dim)')};text-align:center;margin-bottom:4px;font-weight:${escHtml(isMax?700:400)}">${escHtml(dayCounts[i]||'')}</div>
+      <div class="bar" style="height:${escHtml(Math.max(h,2))}px;background:${escHtml(isMax?'var(--brand)':'color-mix(in srgb,var(--brand) 25%,transparent)')}"></div>
       <span class="bar-lbl">${escHtml(dayLabels[i].substring(0,3))}</span>
     </div>`;
   }).join('');
@@ -4221,7 +4217,7 @@ function buildChart() {
 function checkPw(v) {
   const bar = document.getElementById('pw-bar'); if(!bar) return;
   const s = v.length>10&&/[A-Z]/.test(v)&&/[0-9]/.test(v)?3:v.length>6?2:v.length>0?1:0;
-  bar.style.background = ['transparent','#FF5252','#FF9A3C','#3DDC84'][s];
+  bar.style.background = ['transparent','var(--red)','var(--orange)','var(--green)'][s];
   bar.style.width      = ['0%','33%','66%','100%'][s];
   bar.style.height     = v.length > 0 ? '4px' : '0';
   bar.style.borderRadius = '2px';
@@ -4247,7 +4243,7 @@ async function changeAdminPassword() {
   if (newPw !== confirm) { show(errEl, '❌ كلمة المرور الجديدة غير متطابقة'); return; }
 
   try { await changeOwnPassword(current, newPw); }
-  catch(e) { show(errEl, isBadCredentials(e) ? '❌ كلمة المرور الحالية غير صحيحة' : authMessage(e)); return; }
+  catch(e) { show(errEl, isBadCredentials(e) ? 'كلمة المرور الحالية غير صحيحة' : authMessage(e)); return; }
 
   // Clear fields
   ['pw-current','pw-new','pw-confirm'].forEach(id => {
@@ -4257,7 +4253,7 @@ async function changeAdminPassword() {
   if (bar) { bar.style.width='0'; bar.style.height='0'; }
 
   show(okEl, '✅ تم تحديث كلمة المرور بنجاح! استخدمها في تسجيل الدخول القادم.');
-  showToast('✅ تم تحديث كلمة المرور');
+  showToast('تم تحديث كلمة المرور');
 }
 
 // ─── RICH TEXT EDITOR ─────────────────────────────────────────
@@ -4293,11 +4289,11 @@ function rteHandleImage(input) {
 function rteInsertVideo() {
   const url=prompt('رابط يوتيوب:'); if(!url) return;
   const m=url.match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if(!m){showToast('⚠️ رابط غير صحيح');return;}
+  if(!m){showToast('رابط غير صحيح');return;}
   document.getElementById('rte-editor').focus();
   document.execCommand('insertHTML',false,
-    `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;margin:12px 0">
-      <iframe src="https://www.youtube.com/embed/${escHtml(m[1])}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:10px" allowfullscreen></iframe>
+    `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:var(--radius);margin:12px 0">
+      <iframe src="https://www.youtube.com/embed/${escHtml(m[1])}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:var(--radius)" allowfullscreen></iframe>
     </div>`);
 }
 
@@ -4307,10 +4303,9 @@ function rteInsertChart() {
   if (!t || !types[t]) return;
   const id = 'chart_' + Date.now();
   // Simple SVG bar chart placeholder
-  const chartHtml = `<div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:10px;padding:20px;margin:12px 0;text-align:center;min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">
-    <div style="font-size:28px">📊</div>
+  const chartHtml = `<div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:20px;margin:12px 0;text-align:center;min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">
     <div style="font-size:13px;color:var(--text-muted)">رسم بياني من نوع: ${escHtml(types[t])}</div>
-    <div style="font-size:11px;color:var(--text-dim)">[سيظهر الرسم البياني هنا عند النشر]</div>
+    <div style="font-size:12px;color:var(--text-dim)">[سيظهر الرسم البياني هنا عند النشر]</div>
   </div>`;
   document.getElementById('rte-editor').focus();
   document.execCommand('insertHTML', false, chartHtml);
@@ -4329,10 +4324,10 @@ function toggleAIContent(id) {
   if (!el) return;
   if (el.style.display === 'none') {
     el.style.display = 'block';
-    if (btn) btn.textContent = '📖 إخفاء المحتوى';
+    if (btn) btn.textContent = 'إخفاء المحتوى';
   } else {
     el.style.display = 'none';
-    if (btn) btn.textContent = '📖 عرض المحتوى الكامل';
+    if (btn) btn.textContent = 'عرض المحتوى الكامل';
   }
 }
 
@@ -4378,7 +4373,7 @@ function renderAINews() {
             '<span>📁 ' + escHtml(n.cat) + '</span>' +
             '<span>📅 ' + escHtml(n.date) + '</span>' +
             '<span>✍️ ' + (escHtml(n.author||'فريق التحرير')) + '</span>' +
-            '<span style="opacity:0.4;font-size:10px">🤖 AI</span>' +
+            '<span style="opacity:0.4;font-size:12px">AI</span>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -4388,18 +4383,18 @@ function renderAINews() {
           '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
         '</div>' +
         '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleAIContent(' + toNum(n.id) + ')" id="ai-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى الكامل</button>' +
+          '<button onclick="toggleAIContent(' + toNum(n.id) + ')" id="ai-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">عرض المحتوى الكامل</button>' +
         '</div>'
       ) : '') +
       '<div class="ai-card-foot">' +
         (n.aiStatus==='pending' ?
-          '<button class="btn-approve" onclick="approveAI(' + toNum(n.id) + ')">✅ موافقة ونشر</button>' +
-          '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editAIandApprove(' + toNum(n.id) + ')">✏️ تعديل ونشر</button>' +
-          '<button class="btn-reject" onclick="rejectAI(' + toNum(n.id) + ')">🗑 رفض</button>'
+          '<button class="btn-approve" onclick="approveAI(' + toNum(n.id) + ')">موافقة ونشر</button>' +
+          '<button class="btn-approve" style="background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="editAIandApprove(' + toNum(n.id) + ')">تعديل ونشر</button>' +
+          '<button class="btn-reject" onclick="rejectAI(' + toNum(n.id) + ')">رفض</button>'
         : n.aiStatus==='approved' ?
-          '<span style="font-size:12px;color:var(--green)">✅ تم نشره في الأخبار</span>' +
+          '<span style="font-size:12px;color:var(--green)">تم نشره في الأخبار</span>' +
           '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + toNum(n.id) + ')">↩ إلغاء النشر</button>' +
-          ('<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(String(n.id) === localStorage.getItem('atq_wide_pinned') ? '📌 مثبت في البانر' : '📌 تثبيت في البانر')) + '</button>')
+          ('<button class="btn-view" style="font-size:12px;padding:5px 12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'مثبت في البانر' : 'تثبيت في البانر')) + '</button>')
         :
           '<span style="font-size:12px;color:var(--text-dim)">تم رفض هذا الخبر</span>' +
           '<button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-right:auto" onclick="restoreAI(' + toNum(n.id) + ')">↩ استعادة</button>'
@@ -4468,7 +4463,7 @@ function genRichContent(title, cat, excerpt, company, topic) {
 
 function generateAINews() {
   const list = document.getElementById('ai-news-list');
-  if(list) list.innerHTML = `<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">🤖 جاري توليد الأخبار بالذكاء الاصطناعي...</div></div>`;
+  if(list) list.innerHTML = `<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">جاري توليد الأخبار بالذكاء الاصطناعي...</div></div>`;
   document.getElementById('ai-empty-state').style.display = 'none';
 
   setTimeout(() => {
@@ -4506,7 +4501,7 @@ function generateAINews() {
     aiNewsData = [...newItems, ...aiNewsData.filter(n=>n.aiStatus!=='pending')];
     saveAINews();
     renderAINews();
-    showToast(`🤖 تم توليد ${newItems.length} أخبار جديدة — راجعها وانشرها`);
+    showToast(`تم توليد ${newItems.length} أخبار جديدة — راجعها وانشرها`);
   }, 1800);
 }
 
@@ -4539,7 +4534,7 @@ function approveAI(id) {
     renderNewsTable(newsData);
   }
   saveAINews(); renderAINews();
-  showToast('✅ تم نشر الخبر في الموقع');
+  showToast('تم نشر الخبر في الموقع');
 }
 
 function editAIandApprove(id) {
@@ -4556,11 +4551,11 @@ function editAIandApprove(id) {
   rteSetContent(n.content || n.excerpt || '');
   document.getElementById('n-thumbnail').value = n.thumbnail || '';
   if (n.thumbnail) {
-    document.getElementById('n-thumb-preview').innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+    document.getElementById('n-thumb-preview').innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
   } else {
     document.getElementById('n-thumb-preview').innerHTML = '🖼';
   }
-  document.getElementById('news-modal-title').textContent = '✏️ تعديل خبر الذكاء الاصطناعي قبل النشر';
+  document.getElementById('news-modal-title').textContent = 'تعديل خبر الذكاء الاصطناعي قبل النشر';
   // Mark for rejection after edit
   n._editApprove = true;
   openModal('news-modal');
@@ -4574,7 +4569,7 @@ function editAIandApprove(id) {
     if (nn) { nn.aiStatus = 'approved'; nn.status = 'منشور'; }
     saveAINews(); renderAINews();
     closeModal('news-modal');
-    showToast('✅ تم تعديل الخبر ونشره');
+    showToast('تم تعديل الخبر ونشره');
   };
 }
 
@@ -4582,7 +4577,7 @@ function rejectAI(id) {
   const n = aiNewsData.find(x=>x.id===id); if(!n) return;
   n.aiStatus = 'rejected';
   saveAINews(); renderAINews();
-  showToast('🗑 تم رفض الخبر');
+  showToast('تم رفض الخبر');
 }
 
 function undoApproveAI(id) {
@@ -4609,11 +4604,11 @@ function restoreAI(id) {
 function approveAllAI() {
   // ── RBAC check ─────────────────────────────────────────────
   if (!_hasPerm('approve_articles')) {
-    showToast('🚫 ليس لديك صلاحية اعتماد الأخبار'); return;
+    showToast('ليس لديك صلاحية اعتماد الأخبار'); return;
   }
   loadAINews();
   const pending = aiNewsData.filter(n=>n.aiStatus==='pending');
-  if (!pending.length) { showToast('⚠️ لا توجد أخبار بانتظار الموافقة'); return; }
+  if (!pending.length) { showToast('لا توجد أخبار بانتظار الموافقة'); return; }
   pending.forEach(n => {
     n.aiStatus = 'approved';
     n.status   = 'منشور';
@@ -4629,7 +4624,7 @@ function approveAllAI() {
   });
   saveAll(); saveAINews();
   renderNewsTable(newsData); renderAINews();
-  showToast(`✅ تم نشر ${pending.length} خبر دفعة واحدة`);
+  showToast(`تم نشر ${pending.length} خبر دفعة واحدة`);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4667,13 +4662,13 @@ function renderFetchedNews() {
     var isPinned = String(n.id) === localStorage.getItem('atq_wide_pinned');
     var foot = '';
     if (n.fetchStatus === 'pending') {
-      foot = '<button class="btn-approve" onclick="approveFetched(' + toNum(n.id) + ')">✅ نشر</button>' +
-             '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editFetchedAndApprove(' + toNum(n.id) + ')">✏️ تعديل ونشر</button>' +
-             '<button class="btn-reject" onclick="rejectFetched(' + toNum(n.id) + ')">🗑 رفض</button>';
+      foot = '<button class="btn-approve" onclick="approveFetched(' + toNum(n.id) + ')">نشر</button>' +
+             '<button class="btn-approve" style="background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="editFetchedAndApprove(' + toNum(n.id) + ')">تعديل ونشر</button>' +
+             '<button class="btn-reject" onclick="rejectFetched(' + toNum(n.id) + ')">رفض</button>';
     } else if (n.fetchStatus === 'approved') {
-      foot = '<span style="font-size:12px;color:var(--green)">✅ منشور</span>' +
+      foot = '<span style="font-size:12px;color:var(--green)">منشور</span>' +
              '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + toNum(n.id) + ')">↩ إلغاء</button>' +
-             '<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (isPinned ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(isPinned ? '📌 مثبت' : '📌 بانر')) + '</button>';
+             '<button class="btn-view" style="font-size:12px;padding:5px 12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="' + (isPinned ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(isPinned ? 'مثبت' : 'بانر')) + '</button>';
     } else {
       foot = '<span style="font-size:12px;color:var(--text-dim)">مرفوض</span>' +
              '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="restoreFetched(' + toNum(n.id) + ')">↩ استعادة</button>';
@@ -4702,7 +4697,7 @@ function renderFetchedNews() {
           '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
         '</div>' +
         '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleFetchContent(' + toNum(n.id) + ')" id="fetch-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى</button>' +
+          '<button onclick="toggleFetchContent(' + toNum(n.id) + ')" id="fetch-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">عرض المحتوى</button>' +
         '</div>'
       : '') +
       '<div class="ai-card-foot">' + foot + '</div>' +
@@ -4715,20 +4710,20 @@ function toggleFetchContent(id) {
   var btn = document.getElementById('fetch-expand-' + id);
   if (!el) return;
   el.style.display = el.style.display === 'none' ? 'block' : 'none';
-  if (btn) btn.textContent = el.style.display === 'block' ? '📖 إخفاء' : '📖 عرض المحتوى';
+  if (btn) btn.textContent = el.style.display === 'block' ? 'إخفاء' : 'عرض المحتوى';
 }
 
 async function searchInternetNews() {
   var query = document.getElementById('fetch-query').value.trim();
-  if (!query) { showToast('⚠️ أدخل موضوع البحث'); return; }
+  if (!query) { showToast('أدخل موضوع البحث'); return; }
 
   var btn = document.getElementById('fetch-search-btn');
   var list = document.getElementById('fetch-news-list');
   var empty = document.getElementById('fetch-news-empty');
 
   btn.disabled = true;
-  btn.textContent = '⏳ جاري البحث...';
-  if (list) list.innerHTML = '<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">🔍 جاري البحث في الإنترنت عن: ' + escHtml(query) + '</div></div>';
+  btn.textContent = 'جاري البحث...';
+  if (list) list.innerHTML = '<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">جاري البحث في الإنترنت عن: ' + escHtml(query) + '</div></div>';
   if (empty) empty.style.display = 'none';
 
   var today = new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'});
@@ -4750,8 +4745,8 @@ async function searchInternetNews() {
   if (!activeKey) {
     if (list) list.innerHTML = '';
     if (empty) { empty.style.display = 'block'; empty.querySelector && (empty.innerHTML = '<div style="font-size:40px;margin-bottom:12px">🔑</div><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px">مفتاح API مطلوب</div><div style="font-size:13px;color:var(--text-muted)">أضف مفتاح API من أيقونة الإعدادات أعلاه للبدء في الاستيراد</div>'); }
-    btn.disabled = false; btn.textContent = '🔍 بحث';
-    showToast('⚠️ أضف مفتاح Anthropic API أولاً من إعدادات API');
+    btn.disabled = false; btn.textContent = 'بحث';
+    showToast('أضف مفتاح Anthropic API أولاً من إعدادات API');
     return;
   }
 
@@ -4807,17 +4802,17 @@ async function searchInternetNews() {
     });
     saveFetchedNews();
     renderFetchedNews();
-    showToast('✅ تم العثور على ' + items.length + ' أخبار جديدة');
+    showToast('تم العثور على ' + items.length + ' أخبار جديدة');
 
   } catch(err) {
     console.error('Fetch news error:', err);
     if (list) list.innerHTML = '';
     if (empty) empty.style.display = 'block';
-    showToast('⚠️ خطأ في البحث: ' + err.message);
+    showToast('خطأ في البحث: ' + err.message);
   }
 
   btn.disabled = false;
-  btn.textContent = '🔍 بحث';
+  btn.textContent = 'بحث';
 }
 
 function approveFetched(id) {
@@ -4835,7 +4830,7 @@ function approveFetched(id) {
     renderNewsTable(newsData);
   }
   saveFetchedNews(); renderFetchedNews();
-  showToast('✅ تم نشر الخبر');
+  showToast('تم نشر الخبر');
 }
 
 function editFetchedAndApprove(id) {
@@ -4871,7 +4866,7 @@ function rejectFetched(id) {
   if (!n) return;
   n.fetchStatus = 'rejected';
   saveFetchedNews(); renderFetchedNews();
-  showToast('🗑 تم رفض الخبر');
+  showToast('تم رفض الخبر');
 }
 
 function undoFetched(id) {
@@ -4889,7 +4884,7 @@ function undoFetched(id) {
 function approveAllFetched() {
   loadFetchedNews();
   var pending = fetchedNewsData.filter(function(n){ return n.fetchStatus === 'pending'; });
-  if (!pending.length) { showToast('⚠️ لا توجد أخبار بانتظار الموافقة'); return; }
+  if (!pending.length) { showToast('لا توجد أخبار بانتظار الموافقة'); return; }
   pending.forEach(function(n) {
     n.fetchStatus = 'approved';
     n.status = 'منشور';
@@ -4903,7 +4898,7 @@ function approveAllFetched() {
   });
   saveAll(); saveFetchedNews();
   renderNewsTable(newsData); renderFetchedNews();
-  showToast('✅ تم نشر ' + pending.length + ' خبر');
+  showToast('تم نشر ' + pending.length + ' خبر');
 }
 
 function restoreFetched(id) {
@@ -5172,7 +5167,7 @@ function _checkScheduledArticles() {
   if (changed) {
     saveAll();
     renderNewsTable(newsData);
-    showToast('🗓 تم النشر التلقائي للمقال المجدول');
+    showToast('تم النشر التلقائي للمقال المجدول');
   }
 }
 
@@ -5233,7 +5228,7 @@ function _startActivityTracker() {
       if (!stored) return;
       const sess = JSON.parse(stored);
       if (!_isSessionValid(sess)) {
-        showToast('⏰ انتهت جلسة العمل — سيتم تسجيل الخروج');
+        showToast('انتهت جلسة العمل — سيتم تسجيل الخروج');
         setTimeout(doLogout, 2000);
       }
     } catch(_) { /* silent */ }

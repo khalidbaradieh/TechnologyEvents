@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>لوحة التحكم — الأحداث التقنية</title>
 
+<link rel="stylesheet" href="/assets/css/tokens.css">
 <link rel="stylesheet" href="/assets/css/admin.css">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 
 </head>
 <body>
@@ -24,7 +24,7 @@
     </div>
     <p class="login-title" id="login-title-text">تسجيل الدخول إلى لوحة التحكم</p>
 
-    <div class="login-error" id="login-error">❌ البريد الإلكتروني أو كلمة المرور غير صحيحة</div>
+    <div class="login-error" id="login-error">البريد الإلكتروني أو كلمة المرور غير صحيحة</div>
 
     <div class="form-group">
       <label class="form-label" id="login-user-label">البريد الإلكتروني</label>
@@ -63,75 +63,75 @@
         <div class="nav-section-title">الرئيسية</div>
         <!-- Fix: analytics is now the default first page; overview removed -->
         <a class="nav-item active" onclick="showPage('analytics', this)" data-page="analytics">
-          <span class="nav-icon">📊</span> إحصائيات المحتوى
+          إحصائيات المحتوى
         </a>
 
         <div class="nav-section-title">المحتوى</div>
         <a class="nav-item" onclick="showPage('news', this)" data-page="news">
-          <span class="nav-icon">📰</span> إدارة الأخبار
+          إدارة الأخبار
           <span class="nav-badge" id="news-pending-badge" style="display:none">!</span>
         </a>
         <!-- Approval Queue — visible to supervisor, editor, admin, manager -->
         <a class="nav-item" onclick="showPage('approval-queue', this)" data-page="approval-queue" data-perm="review_articles">
-          <span class="nav-icon">📬</span> قائمة الاعتماد
+          قائمة الاعتماد
           <span class="nav-badge" id="approval-queue-badge" style="display:none;background:var(--orange)">0</span>
         </a>
         <a class="nav-item" onclick="showPage('categories', this)" data-page="categories">
-          <span class="nav-icon">🏷️</span> الأقسام والتصنيفات
+          الأقسام والتصنيفات
         </a>
         <!-- Fix: Custom Sections moved to الموقع section, below الهوية والتخطيط -->
-        <a class="nav-item" onclick="showPage('latest', this)" data-page="latest">
-          <span class="nav-icon">🗞️</span> شريط آخر الأخبار
+        <a hidden class="nav-item" onclick="showPage('latest', this)" data-page="latest">
+          شريط آخر الأخبار
         </a>
         <a class="nav-item" onclick="showPage('breaking', this)" data-page="breaking">
-          <span class="nav-icon">⚡</span> شريط الأخبار العاجلة
+          شريط الأخبار العاجلة
           <span class="nav-badge nav-badge-green" id="breaking-nav-badge" style="display:none">نشط</span>
         </a>
 
         <div class="nav-section-title">الموقع</div>
         <a class="nav-item" onclick="showPage('identity', this)" data-page="identity">
-          <span class="nav-icon">🎨</span> الهوية والتخطيط
+          الهوية والتخطيط
         </a>
         <a class="nav-item" onclick="showPage('custom-sections', this)" data-page="custom-sections" data-perm="manage_sections">
-          <span class="nav-icon">🗂️</span> أقسام الأخبار
+          أقسام الأخبار
         </a>
         <a class="nav-item" onclick="showPage('pagecontrols', this)" data-page="pagecontrols">
-          <span class="nav-icon">🎛️</span> تحكم في الصفحة
+          تحكم في الصفحة
         </a>
         <a class="nav-item" onclick="showPage('general-settings', this)" data-page="general-settings">
-          <span class="nav-icon">💬</span> التعليقات والتفاعل
+          التعليقات والتفاعل
         </a>
         <a class="nav-item" onclick="showPage('footer-control', this)" data-page="footer-control">
-          <span class="nav-icon">🔗</span> إدارة الفوتر
+          إدارة الفوتر
         </a>
         <a class="nav-item" onclick="showPage('ads-manager', this)" data-page="ads-manager">
-          <span class="nav-icon">📢</span> إدارة الإعلانات
+          إدارة الإعلانات
         </a>
         <a class="nav-item" onclick="showPage('nav-links-manager', this)" data-page="nav-links-manager">
-          <span class="nav-icon">🗂️</span> روابط القائمة
+          روابط القائمة
         </a>
         <a class="nav-item" onclick="showPage('settings', this)" data-page="settings">
-          <span class="nav-icon">⚙️</span> إعدادات النظام
+          إعدادات النظام
         </a>
 
         <div class="nav-section-title">التحليلات والجمهور</div>
         <a class="nav-item" onclick="showPage('subscribers', this)" data-page="subscribers">
-          <span class="nav-icon">📧</span> المشتركون
+          المشتركون
           <span class="nav-badge nav-badge-green" id="subscribers-count-badge" style="display:none">0</span>
         </a>
         <a class="nav-item" onclick="showPage('inbox', this)" data-page="inbox">
-          <span class="nav-icon">📬</span> صندوق الرسائل
+          صندوق الرسائل
           <span class="nav-badge" id="inbox-unread-badge" style="display:none;background:var(--red);color:white">0</span>
         </a>
 
         <div class="nav-section-title">الإدارة</div>
         <a class="nav-item" href="/rbac.html" target="_blank" rel="noopener" data-page="editors">
-          <span class="nav-icon">👥</span> إدارة المستخدمين
+          إدارة المستخدمين
         </a>
 
         <div class="divider"></div>
         <a class="nav-item" href="/index.html" target="_blank" rel="noopener" style="color:var(--text-dim)">
-          <span class="nav-icon">🌐</span> معاينة الموقع
+          معاينة الموقع
         </a>
       </nav>
 
@@ -157,12 +157,12 @@
           <div class="topbar-sub" id="topbar-sub">مرحباً بك في لوحة تحكم الأحداث التقنية</div>
         </div>
         <div class="topbar-actions">
-          <button class="btn-secondary" id="admin-theme-btn" onclick="toggleAdminTheme()" style="padding:6px 12px;font-size:12px">🌙 فاتح</button>
+          <button class="btn-secondary" id="admin-theme-btn" onclick="toggleAdminTheme()" style="padding:6px 12px;font-size:12px">فاتح</button>
           <button class="btn-secondary" data-perm="add_articles" onclick="showPage('news', document.querySelector('.nav-item[data-page=news]'))">
             ＋ خبر جديد
           </button>
           <button class="btn-primary" data-perm="add_articles" onclick="resetNewsForm();openModal('news-modal')">
-            ✦ إضافة سريعة
+            إضافة سريعة
           </button>
         </div>
       </div>
@@ -175,7 +175,7 @@
           <div class="stats-row">
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(201,168,76,0.1)">📰</div>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--brand) 10%,transparent)">📰</div>
                 <span class="stat-trend trend-up">إجمالي</span>
               </div>
               <div class="stat-val" id="ov-stat-total">—</div>
@@ -183,7 +183,7 @@
             </div>
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(61,220,132,0.1)">🌐</div>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--green) 10%,transparent)">🌐</div>
                 <span class="stat-trend trend-up">منشور</span>
               </div>
               <div class="stat-val" id="ov-stat-published">—</div>
@@ -191,7 +191,7 @@
             </div>
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(255,154,60,0.1)">📨</div>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--orange) 10%,transparent)">📨</div>
                 <span class="stat-trend" style="color:var(--orange)">مراجعة</span>
               </div>
               <div class="stat-val" id="ov-stat-pending">—</div>
@@ -199,15 +199,15 @@
             </div>
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(64,200,240,0.1)">🗓</div>
-                <span class="stat-trend" style="color:#40C8F0">مجدول</span>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">🗓</div>
+                <span class="stat-trend" style="color:var(--accent)">مجدول</span>
               </div>
               <div class="stat-val" id="ov-stat-scheduled">—</div>
               <div class="stat-lbl">مجدول للنشر</div>
             </div>
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(74,158,255,0.1)">👥</div>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">👥</div>
                 <span class="stat-trend trend-up">فريق</span>
               </div>
               <div class="stat-val" id="ov-stat-editors">—</div>
@@ -215,7 +215,7 @@
             </div>
             <div class="stat-box">
               <div class="stat-row">
-                <div class="stat-ico" style="background:rgba(160,120,255,0.1)">📝</div>
+                <div class="stat-ico" style="background:color-mix(in srgb,var(--purple) 10%,transparent)">📝</div>
                 <span class="stat-trend" style="color:var(--purple)">مسودة</span>
               </div>
               <div class="stat-val" id="ov-stat-drafts">—</div>
@@ -269,13 +269,13 @@
           <!-- ── NEWS ROLE BADGE ─────────────────────────────────────
                Shows current user's access level at the top of the section.
                Updated by applyRolePermissions() on every login/role change. -->
-          <div id="news-role-banner" style="display:none;align-items:center;gap:12px;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:12px;padding:10px 16px;margin-bottom:20px">
+          <div id="news-role-banner" style="display:none;align-items:center;gap:12px;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px 16px;margin-bottom:20px">
             <div id="news-role-icon" style="font-size:22px"></div>
             <div>
               <div id="news-role-label" style="font-size:13px;font-weight:700;color:var(--text)"></div>
-              <div id="news-role-desc" style="font-size:11px;color:var(--text-dim);margin-top:2px"></div>
+              <div id="news-role-desc" style="font-size:12px;color:var(--text-dim);margin-top:2px"></div>
             </div>
-            <div id="news-role-badge-el" style="margin-right:auto;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid currentColor"></div>
+            <div id="news-role-badge-el" style="margin-right:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);border:1px solid currentColor"></div>
           </div>
 
           <!-- ── SUB-TAB NAVIGATION ──────────────────────────────────
@@ -284,17 +284,17 @@
           <div style="display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--border-dim);padding-bottom:12px;flex-wrap:wrap;align-items:center">
             <!-- Always visible: all roles with any news access see the list -->
             <button id="ntab-main" class="btn-primary" onclick="showNewsSubTab('main')" style="font-size:13px;padding:7px 16px">
-              📰 قائمة الأخبار
+              قائمة الأخبار
             </button>
             <!-- ai_generate OR approve_articles permission required -->
             <button id="ntab-ai-news" class="btn-secondary" data-perm="ai_generate" onclick="showNewsSubTab('ai-news')" style="font-size:13px;padding:7px 16px">
-              🤖 أخبار الذكاء الاصطناعي
-              <span id="ai-pending-count-tab" style="display:none;background:var(--red);color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-right:6px"></span>
+              أخبار الذكاء الاصطناعي
+              <span id="ai-pending-count-tab" style="display:none;background:var(--red);color:#fff;font-size:12px;padding:2px 6px;border-radius:var(--radius);margin-right:6px"></span>
             </button>
             <!-- import_articles permission required (admin+ only) -->
             <button id="ntab-fetch-news" class="btn-secondary" data-perm="import_articles" onclick="showNewsSubTab('fetch-news')" style="font-size:13px;padding:7px 16px">
-              🌐 استيراد من الإنترنت
-              <span id="fetch-pending-count-tab" style="display:none;background:var(--accent);color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-right:6px"></span>
+              استيراد من الإنترنت
+              <span id="fetch-pending-count-tab" style="display:none;background:var(--accent);color:#fff;font-size:12px;padding:2px 6px;border-radius:var(--radius);margin-right:6px"></span>
             </button>
           </div>
 
@@ -332,13 +332,13 @@
                   <span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-right:8px" id="news-count"></span>
                 </div>
                 <!-- Writer info banner: shown only when user cannot publish -->
-                <div id="news-writer-info" style="display:none;font-size:11px;color:var(--orange);background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.2);border-radius:6px;padding:4px 10px">
-                  ✏️ أنت في وضع الكتابة — المقالات تُحفظ كمسودة حتى يوافق عليها المحرر
+                <div id="news-writer-info" style="display:none;font-size:12px;color:var(--orange);background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 20%,transparent);border-radius:var(--radius);padding:4px 10px">
+                  أنت في وضع الكتابة — المقالات تُحفظ كمسودة حتى يوافق عليها المحرر
                 </div>
                 <!-- Bulk actions: approve_articles or delete_articles -->
                 <div id="news-bulk-actions" style="display:none;gap:8px">
                   <span id="news-selected-count" style="font-size:12px;color:var(--text-dim)"></span>
-                  <button class="btn-secondary" data-perm="delete_articles" onclick="bulkDeleteNews()" style="font-size:12px;padding:5px 12px;color:var(--red);border-color:rgba(255,82,82,0.3)">🗑 حذف المحدد</button>
+                  <button class="btn-secondary" data-perm="delete_articles" onclick="bulkDeleteNews()" style="font-size:12px;padding:5px 12px;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)">حذف المحدد</button>
                 </div>
               </div>
 
@@ -383,18 +383,18 @@
             <!-- Header row -->
             <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
               <div>
-                <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">🤖 أخبار مقترحة بالذكاء الاصطناعي</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">أخبار مقترحة بالذكاء الاصطناعي</div>
                 <div style="font-size:12px;color:var(--text-muted)">يتم توليد أخبار مقترحة يومياً بواسطة الذكاء الاصطناعي. راجعها ووافق على نشرها أو احذفها.</div>
                 <!-- Viewer-only note when user can review but not generate -->
-                <div id="ai-reviewer-note" style="display:none;margin-top:6px;font-size:11px;color:var(--orange);background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.2);border-radius:6px;padding:4px 10px;display:inline-block">
-                  ✔️ صلاحيتك: مراجعة وموافقة فقط — لا يمكنك توليد أخبار جديدة
+                <div id="ai-reviewer-note" style="display:none;margin-top:6px;font-size:12px;color:var(--orange);background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 20%,transparent);border-radius:var(--radius);padding:4px 10px;display:inline-block">
+                  صلاحيتك: مراجعة وموافقة فقط — لا يمكنك توليد أخبار جديدة
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-shrink:0">
                 <!-- ai_generate permission required -->
-                <button class="btn-secondary" data-perm="ai_generate" onclick="generateAINews()">🔄 توليد أخبار جديدة</button>
+                <button class="btn-secondary" data-perm="ai_generate" onclick="generateAINews()">توليد أخبار جديدة</button>
                 <!-- approve_articles permission required -->
-                <button class="btn-primary" data-perm="approve_articles" onclick="approveAllAI()">✅ الموافقة على الكل</button>
+                <button class="btn-primary" data-perm="approve_articles" onclick="approveAllAI()">الموافقة على الكل</button>
               </div>
             </div>
 
@@ -402,7 +402,7 @@
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
               <div class="stat-box" style="padding:16px">
                 <div style="display:flex;align-items:center;gap:10px">
-                  <div style="width:36px;height:36px;border-radius:10px;background:rgba(201,168,76,0.1);display:flex;align-items:center;justify-content:center;font-size:18px">⏳</div>
+                  <div style="width:36px;height:36px;border-radius:var(--radius);background:color-mix(in srgb,var(--brand) 10%,transparent);display:flex;align-items:center;justify-content:center;font-size:18px">⏳</div>
                   <div>
                     <div class="stat-val" id="ai-pending-count" style="font-size:22px">0</div>
                     <div class="stat-lbl">بانتظار الموافقة</div>
@@ -411,7 +411,7 @@
               </div>
               <div class="stat-box" style="padding:16px">
                 <div style="display:flex;align-items:center;gap:10px">
-                  <div style="width:36px;height:36px;border-radius:10px;background:rgba(61,220,132,0.1);display:flex;align-items:center;justify-content:center;font-size:18px">✅</div>
+                  <div style="width:36px;height:36px;border-radius:var(--radius);background:color-mix(in srgb,var(--green) 10%,transparent);display:flex;align-items:center;justify-content:center;font-size:18px">✅</div>
                   <div>
                     <div class="stat-val" id="ai-approved-count" style="font-size:22px">0</div>
                     <div class="stat-lbl">تمت الموافقة</div>
@@ -420,7 +420,7 @@
               </div>
               <div class="stat-box" style="padding:16px">
                 <div style="display:flex;align-items:center;gap:10px">
-                  <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,82,82,0.1);display:flex;align-items:center;justify-content:center;font-size:18px">🗑</div>
+                  <div style="width:36px;height:36px;border-radius:var(--radius);background:color-mix(in srgb,var(--red) 10%,transparent);display:flex;align-items:center;justify-content:center;font-size:18px">🗑</div>
                   <div>
                     <div class="stat-val" id="ai-rejected-count" style="font-size:22px">0</div>
                     <div class="stat-lbl">مرفوضة</div>
@@ -438,7 +438,7 @@
               <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px">لا توجد أخبار مقترحة حالياً</div>
               <div style="font-size:13px;color:var(--text-muted);margin-bottom:20px">اضغط على "توليد أخبار جديدة" لإنشاء مقترحات بالذكاء الاصطناعي</div>
               <!-- Only shown to users with ai_generate -->
-              <button class="btn-primary" data-perm="ai_generate" style="font-size:15px;padding:12px 28px" onclick="generateAINews()">🤖 توليد الآن</button>
+              <button class="btn-primary" data-perm="ai_generate" style="font-size:15px;padding:12px 28px" onclick="generateAINews()">توليد الآن</button>
             </div>
 
           </div><!-- /news-sub-ai-news -->
@@ -452,44 +452,44 @@
           <div id="news-sub-fetch-news" style="display:none">
 
             <!-- API Keys Configuration (admin+ only since this whole tab is import_articles) -->
-            <div class="card" style="margin-bottom:16px;border-color:rgba(201,168,76,0.2)">
+            <div class="card" style="margin-bottom:16px;border-color:color-mix(in srgb,var(--brand) 20%,transparent)">
               <div class="card-head">
-                <div class="card-head-title">🔑 إعداد مفاتيح API</div>
-                <button class="btn-secondary" onclick="toggleApiKeysPanel()" id="api-keys-toggle" style="font-size:12px;padding:5px 12px">⚙️ إدارة المفاتيح</button>
+                <div class="card-head-title">إعداد مفاتيح API</div>
+                <button class="btn-secondary" onclick="toggleApiKeysPanel()" id="api-keys-toggle" style="font-size:12px;padding:5px 12px">إدارة المفاتيح</button>
               </div>
               <div id="api-keys-panel" style="display:none;padding:16px;border-top:1px solid var(--border-dim)">
                 <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">أضف مفاتيح API لتفعيل الاستيراد من الإنترنت. المفاتيح محفوظة في متصفحك فقط.</div>
                 <div id="api-keys-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px"></div>
                 <button class="btn-secondary" onclick="addApiKeyRow()" style="font-size:12px;padding:6px 14px">＋ إضافة مفتاح API</button>
-                <div style="margin-top:12px;font-size:11px;color:var(--text-dim)">
-                  📌 للحصول على مفتاح Anthropic: <a href="https://console.anthropic.com" target="_blank" style="color:var(--gold)">console.anthropic.com</a>
+                <div style="margin-top:12px;font-size:12px;color:var(--text-dim)">
+                  للحصول على مفتاح Anthropic: <a href="https://console.anthropic.com" target="_blank" style="color:var(--brand)">console.anthropic.com</a>
                 </div>
               </div>
               <div style="padding:10px 16px;display:flex;align-items:center;gap:10px">
                 <div id="api-status-indicator" style="width:8px;height:8px;border-radius:50%;background:var(--text-dim);flex-shrink:0"></div>
                 <span id="api-status-text" style="font-size:12px;color:var(--text-muted)">لم يتم تعيين مفتاح API بعد — الاستيراد غير متاح</span>
-                <button class="btn-secondary" onclick="testApiKey()" style="font-size:11px;padding:4px 10px;margin-right:auto">🔌 اختبار الاتصال</button>
+                <button class="btn-secondary" onclick="testApiKey()" style="font-size:12px;padding:4px 10px;margin-right:auto">اختبار الاتصال</button>
               </div>
             </div>
 
             <!-- Search Bar -->
             <div class="card" style="margin-bottom:20px">
-              <div class="card-head"><div class="card-head-title">🌐 البحث عن أخبار من الإنترنت</div></div>
+              <div class="card-head"><div class="card-head-title">البحث عن أخبار من الإنترنت</div></div>
               <div style="padding:20px">
                 <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
                   ابحث عن أي موضوع تقني، سيقوم النظام بإيجاد الأخبار الحديثة من الإنترنت وكتابتها بأسلوب صحفي عربي احترافي جاهز للنشر.
                 </div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap">
                   <input class="form-input" id="fetch-query" placeholder="مثال: أخبار الذكاء الاصطناعي اليوم، تحديثات آبل، أخبار SpaceX..." style="flex:1;min-width:260px" onkeydown="if(event.key==='Enter')searchInternetNews()">
-                  <button class="btn-primary" id="fetch-search-btn" onclick="searchInternetNews()" style="white-space:nowrap;padding:10px 24px;font-size:14px">🔍 بحث</button>
+                  <button class="btn-primary" id="fetch-search-btn" onclick="searchInternetNews()" style="white-space:nowrap;padding:10px 24px;font-size:14px">بحث</button>
                 </div>
                 <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
                   <span style="font-size:12px;color:var(--text-dim)">بحث سريع:</span>
-                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الذكاء الاصطناعي اليوم';searchInternetNews()" style="font-size:12px;padding:4px 12px">🤖 ذكاء اصطناعي</button>
-                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='تحديثات آبل وسامسونج الجديدة';searchInternetNews()" style="font-size:12px;padding:4px 12px">📱 هواتف</button>
-                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الفضاء والمهمات الفضائية';searchInternetNews()" style="font-size:12px;padding:4px 12px">🚀 فضاء</button>
-                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الأمن السيبراني والهجمات الإلكترونية';searchInternetNews()" style="font-size:12px;padding:4px 12px">🛡️ أمن</button>
-                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار تقنية اليوم';searchInternetNews()" style="font-size:12px;padding:4px 12px">📰 عام</button>
+                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الذكاء الاصطناعي اليوم';searchInternetNews()" style="font-size:12px;padding:4px 12px">ذكاء اصطناعي</button>
+                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='تحديثات آبل وسامسونج الجديدة';searchInternetNews()" style="font-size:12px;padding:4px 12px">هواتف</button>
+                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الفضاء والمهمات الفضائية';searchInternetNews()" style="font-size:12px;padding:4px 12px">فضاء</button>
+                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار الأمن السيبراني والهجمات الإلكترونية';searchInternetNews()" style="font-size:12px;padding:4px 12px">أمن</button>
+                  <button class="btn-secondary" onclick="document.getElementById('fetch-query').value='أخبار تقنية اليوم';searchInternetNews()" style="font-size:12px;padding:4px 12px">عام</button>
                 </div>
               </div>
             </div>
@@ -498,9 +498,9 @@
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
               <span style="font-size:13px;color:var(--text-muted)" id="fetch-news-stats">لا توجد أخبار مستوردة بعد</span>
               <div style="display:flex;gap:8px">
-                <button class="btn-secondary" onclick="loadFetchedNews();renderFetchedNews()" style="font-size:12px;padding:6px 14px">🔄 تحديث</button>
+                <button class="btn-secondary" onclick="loadFetchedNews();renderFetchedNews()" style="font-size:12px;padding:6px 14px">تحديث</button>
                 <!-- approve_articles permission required -->
-                <button class="btn-primary" data-perm="approve_articles" onclick="approveAllFetched()" style="font-size:12px;padding:6px 14px">✅ نشر الكل</button>
+                <button class="btn-primary" data-perm="approve_articles" onclick="approveAllFetched()" style="font-size:12px;padding:6px 14px">نشر الكل</button>
               </div>
             </div>
 
@@ -524,7 +524,7 @@
         <div id="page-custom-sections" class="page">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
             <div>
-              <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:4px">🗂️ أقسام الأخبار المخصصة</div>
+              <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">أقسام الأخبار المخصصة</div>
               <div style="font-size:13px;color:var(--text-muted)">أنشئ أقساماً جديدة تظهر على الموقع وتتحكم في طريقة عرضها وترتيبها وموقعها</div>
             </div>
             <button class="btn-primary" onclick="addSection()" style="font-size:13px;padding:9px 20px">
@@ -533,7 +533,7 @@
           </div>
 
           <!-- Info box -->
-          <div style="background:rgba(201,168,76,0.07);border:1px solid rgba(201,168,76,0.2);border-radius:12px;padding:14px 18px;margin-bottom:24px;font-size:13px;color:var(--text-muted);display:flex;gap:12px;align-items:flex-start">
+          <div style="background:color-mix(in srgb,var(--brand) 7%,transparent);border:1px solid color-mix(in srgb,var(--brand) 20%,transparent);border-radius:var(--radius);padding:14px 18px;margin-bottom:24px;font-size:13px;color:var(--text-muted);display:flex;gap:12px;align-items:flex-start">
             <span style="font-size:20px;flex-shrink:0">ℹ️</span>
             <div>
               <strong style="color:var(--text)">كيف تعمل أقسام الأخبار المخصصة؟</strong><br>
@@ -545,9 +545,9 @@
 
           <!-- Built-in sections (الأقسام المدمجة) -->
           <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px">
-            <span style="display:block;width:4px;height:18px;background:var(--gold);border-radius:2px"></span>
+            <span style="display:block;width:4px;height:18px;background:var(--brand);border-radius:2px"></span>
             الأقسام المدمجة
-            <span style="font-size:11px;font-weight:400;color:var(--text-dim);margin-right:4px">— أقسام الموقع الأساسية غير القابلة للحذف</span>
+            <span style="font-size:12px;font-weight:400;color:var(--text-dim);margin-right:4px">— أقسام الموقع الأساسية غير القابلة للحذف</span>
           </div>
           <div id="builtin-sections-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px"></div>
 
@@ -557,7 +557,7 @@
             <div style="font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;white-space:nowrap">
               <span style="display:block;width:4px;height:18px;background:var(--accent);border-radius:2px"></span>
               الأقسام المخصصة
-              <span style="font-size:11px;font-weight:400;color:var(--text-dim)">— أقسام تنشئها أنت</span>
+              <span style="font-size:12px;font-weight:400;color:var(--text-dim)">— أقسام تنشئها أنت</span>
             </div>
             <div style="flex:1;height:1px;background:var(--border-dim)"></div>
           </div>
@@ -571,43 +571,43 @@
           <!-- Header -->
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
             <div>
-              <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:4px">📬 قائمة الاعتماد</div>
+              <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">قائمة الاعتماد</div>
               <div style="font-size:13px;color:var(--text-muted)">إدارة مسار المراجعة والنشر لجميع المقالات</div>
             </div>
-            <button class="btn-secondary" onclick="renderApprovalQueue()" style="font-size:12px;padding:7px 14px">🔄 تحديث</button>
+            <button class="btn-secondary" onclick="renderApprovalQueue()" style="font-size:12px;padding:7px 14px">تحديث</button>
           </div>
 
           <!-- Stats row -->
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px">
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('pending')">
-              <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">📨 بانتظار المراجعة</div>
-              <div style="font-size:22px;font-weight:800;color:var(--orange)" id="aq-count-submitted">0</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">بانتظار المراجعة</div>
+              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-submitted">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('approved')">
-              <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">✅ معتمد</div>
-              <div style="font-size:22px;font-weight:800;color:var(--purple)" id="aq-count-approved">0</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">معتمد</div>
+              <div style="font-size:22px;font-weight:700;color:var(--purple)" id="aq-count-approved">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('rejected')">
-              <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">❌ مرفوض</div>
-              <div style="font-size:22px;font-weight:800;color:var(--red)" id="aq-count-rejected">0</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مرفوض</div>
+              <div style="font-size:22px;font-weight:700;color:var(--red)" id="aq-count-rejected">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('archived')">
-              <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">📦 مؤرشف</div>
-              <div style="font-size:22px;font-weight:800;color:var(--text-dim)" id="aq-count-archived">0</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مؤرشف</div>
+              <div style="font-size:22px;font-weight:700;color:var(--text-dim)" id="aq-count-archived">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('log')">
-              <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">📋 سجل الأنشطة</div>
-              <div style="font-size:22px;font-weight:800;color:var(--gold)" id="aq-count-log">0</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">سجل الأنشطة</div>
+              <div style="font-size:22px;font-weight:700;color:var(--brand)" id="aq-count-log">0</div>
             </div>
           </div>
 
           <!-- Tabs -->
           <div id="aq-tabs" style="display:flex;gap:4px;border-bottom:2px solid var(--border-dim);margin-bottom:20px;overflow-x:auto">
-            <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--gold);color:var(--gold);cursor:pointer;white-space:nowrap;margin-bottom:-2px">📨 بانتظار المراجعة</button>
-            <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">✅ معتمد</button>
-            <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">❌ مرفوض</button>
-            <button id="aq-tab-archived" onclick="aqSetTab('archived')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">📦 مؤرشف</button>
-            <button id="aq-tab-log"      onclick="aqSetTab('log')"      class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">📋 سجل الأنشطة</button>
+            <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--brand);color:var(--brand);cursor:pointer;white-space:nowrap;margin-bottom:-2px">بانتظار المراجعة</button>
+            <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد</button>
+            <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مرفوض</button>
+            <button id="aq-tab-archived" onclick="aqSetTab('archived')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مؤرشف</button>
+            <button id="aq-tab-log"      onclick="aqSetTab('log')"      class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">سجل الأنشطة</button>
           </div>
 
           <!-- Queue list -->
@@ -622,9 +622,9 @@
 
           <!-- Article History Modal -->
           <div id="aq-history-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9000;align-items:center;justify-content:center;padding:20px">
-            <div style="background:var(--dark-2);border:1px solid var(--border-dim);border-radius:16px;max-width:520px;width:100%;max-height:80vh;overflow-y:auto">
+            <div style="background:var(--dark-2);border:1px solid var(--border-dim);border-radius:var(--radius);max-width:520px;width:100%;max-height:80vh;overflow-y:auto">
               <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border-dim)">
-                <div style="font-size:15px;font-weight:800;color:var(--text)">📋 سجل المقال</div>
+                <div style="font-size:15px;font-weight:700;color:var(--text)">سجل المقال</div>
                 <button onclick="document.getElementById('aq-history-modal').style.display='none'" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-dim)">✕</button>
               </div>
               <div id="aq-history-content" style="padding:20px;display:flex;flex-direction:column;gap:10px"></div>
@@ -639,14 +639,14 @@
           <div class="filter-bar">
             <input class="search-input" type="text" id="sub-search" placeholder="🔍 ابحث بالبريد الإلكتروني..." oninput="filterSubscribers(this.value)" style="max-width:360px">
             <span id="sub-total" style="font-size:13px;color:var(--text-dim);margin-right:auto"></span>
-            <button class="btn-secondary" onclick="openEmailModal()" style="font-size:13px;color:var(--accent);border-color:rgba(74,158,255,.3)">📤 إرسال بريد</button>
-            <button class="btn-secondary" onclick="exportSubscribers()" style="font-size:13px">📥 تصدير CSV</button>
-            <button class="btn-secondary" onclick="loadSubscribers()" style="font-size:13px">🔄 تحديث</button>
+            <button class="btn-secondary" onclick="openEmailModal()" style="font-size:13px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)">إرسال بريد</button>
+            <button class="btn-secondary" onclick="exportSubscribers()" style="font-size:13px">تصدير CSV</button>
+            <button class="btn-secondary" onclick="loadSubscribers()" style="font-size:13px">تحديث</button>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <div class="card-head-title">📧 قائمة المشتركين</div>
+              <div class="card-head-title">قائمة المشتركين</div>
               <span id="sub-count-label" style="font-size:12px;color:var(--text-dim)"></span>
             </div>
             <table id="sub-table">
@@ -670,17 +670,16 @@
 
         <!-- ══ PAGE: INBOX (Contact Us messages) ══ -->
         <div id="page-inbox" class="page">
-          <div style="background:linear-gradient(135deg,rgba(201,168,76,0.1),rgba(201,168,76,0.05));border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px">
-            <div style="font-size:24px">📬</div>
+          <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px">
             <div>
               <div style="font-size:14px;font-weight:700;color:var(--text)">الرسائل الواردة من نموذج «تواصل معنا»</div>
               <div style="font-size:12px;color:var(--text-dim);margin-top:2px">رسائل الزوار تظهر هنا. يمكنك الرد عبر البريد مباشرة.</div>
             </div>
-            <button class="btn-secondary" onclick="loadInboxMessages()" style="margin-right:auto;font-size:13px">🔄 تحديث</button>
+            <button class="btn-secondary" onclick="loadInboxMessages()" style="margin-right:auto;font-size:13px">تحديث</button>
           </div>
 
           <!-- Email forwarding setting -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">تحويل الرسائل بالبريد (اختياري)</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">تحويل الرسائل بالبريد (اختياري)</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center">
               <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:22px">
@@ -690,17 +689,17 @@
                 </span>
               </label>
               <input class="form-input" id="inbox-fwd-email" type="email" placeholder="your@email.com" oninput="saveInboxForwarding()" dir="ltr" style="font-size:13px">
-              <button class="btn-secondary" onclick="openInboxFwdInfo()" style="font-size:11px;padding:8px 12px;white-space:nowrap">ℹ️ كيف يعمل؟</button>
+              <button class="btn-secondary" onclick="openInboxFwdInfo()" style="font-size:12px;padding:8px 12px;white-space:nowrap">كيف يعمل؟</button>
             </div>
-            <div style="padding:0 16px 14px;font-size:11px;color:var(--text-dim)">
-              💡 عند التفعيل، يُستخدم رابط <code>mailto:</code> مع الرسالة الأخيرة لفتح بريدك. للإرسال الفوري عبر SMTP تحتاج ربطاً بخدمة مثل SendGrid أو Firebase Functions.
+            <div style="padding:0 16px 14px;font-size:12px;color:var(--text-dim)">
+              عند التفعيل، يُستخدم رابط <code>mailto:</code> مع الرسالة الأخيرة لفتح بريدك. للإرسال الفوري عبر SMTP تحتاج ربطاً بخدمة مثل SendGrid أو Firebase Functions.
             </div>
           </div>
 
           <!-- Messages list -->
           <div class="card">
             <div class="card-head">
-              <div class="card-head-title">📨 الرسائل</div>
+              <div class="card-head-title">الرسائل</div>
               <span id="inbox-count-label" style="font-size:12px;color:var(--text-dim)"></span>
             </div>
             <div id="inbox-list" style="display:flex;flex-direction:column;gap:10px;padding:12px">
@@ -717,22 +716,22 @@
         <div id="page-footer-control" class="page">
 
           <!-- Social Media -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">وسائل التواصل الاجتماعي</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">وسائل التواصل الاجتماعي</div>
           <div class="card" style="margin-bottom:24px">
             <div class="card-head">
-              <div class="card-head-title">📱 حسابات التواصل الاجتماعي</div>
+              <div class="card-head-title">حسابات التواصل الاجتماعي</div>
               <button class="btn-secondary" onclick="addSocialMedia()" style="font-size:12px;padding:5px 12px">＋ إضافة حساب</button>
             </div>
             <div id="social-media-list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
             <div style="padding:8px 16px 14px;display:flex;gap:8px">
-              <button class="btn-primary" onclick="_saveSocialMedia(_getSocialMedia())" style="font-size:12px">💾 حفظ الكل</button>
+              <button class="btn-primary" onclick="_saveSocialMedia(_getSocialMedia())" style="font-size:12px">حفظ الكل</button>
             </div>
           </div>
 
           <!-- Footer Description + Copyright -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">هوية الفوتر</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">هوية الفوتر</div>
           <div class="card" style="margin-bottom:24px">
-            <div class="card-head"><div class="card-head-title">✏️ وصف الموقع ونص حقوق النشر</div></div>
+            <div class="card-head"><div class="card-head-title">وصف الموقع ونص حقوق النشر</div></div>
             <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
               <div class="form-group" style="margin:0">
                 <label class="form-label">وصف الموقع في الفوتر</label>
@@ -742,33 +741,33 @@
                 <label class="form-label">نص حقوق النشر</label>
                 <input class="form-input" id="ctrl-footer-copy" placeholder="© ٢٠٢٥ الأحداث التقنية" oninput="saveFooterSettings()">
               </div>
-              <button class="btn-primary" onclick="saveFooterSettings()" style="font-size:13px;align-self:flex-end">💾 حفظ</button>
+              <button class="btn-primary" onclick="saveFooterSettings()" style="font-size:13px;align-self:flex-end">حفظ</button>
             </div>
           </div>
 
           <!-- Company Links -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">روابط قسم "الشركة"</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">روابط قسم "الشركة"</div>
           <div class="card" style="margin-bottom:24px">
             <div class="card-head">
-              <div class="card-head-title">🏢 روابط الشركة</div>
+              <div class="card-head-title">روابط الشركة</div>
               <button class="btn-secondary" onclick="addFooterLink('company')" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
             </div>
             <div id="footer-company-editor" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
             <div style="padding:0 16px 14px">
-              <button class="btn-primary" onclick="saveFooterCol('company')" style="font-size:12px">💾 حفظ روابط الشركة</button>
+              <button class="btn-primary" onclick="saveFooterCol('company')" style="font-size:12px">حفظ روابط الشركة</button>
             </div>
           </div>
 
           <!-- More Links -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">روابط قسم "المزيد"</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">روابط قسم "المزيد"</div>
           <div class="card" style="margin-bottom:24px">
             <div class="card-head">
-              <div class="card-head-title">➕ روابط المزيد</div>
+              <div class="card-head-title">روابط المزيد</div>
               <button class="btn-secondary" onclick="addFooterLink('more')" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
             </div>
             <div id="footer-more-editor" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
             <div style="padding:0 16px 14px">
-              <button class="btn-primary" onclick="saveFooterCol('more')" style="font-size:12px">💾 حفظ روابط المزيد</button>
+              <button class="btn-primary" onclick="saveFooterCol('more')" style="font-size:12px">حفظ روابط المزيد</button>
             </div>
           </div>
 
@@ -779,44 +778,44 @@
           <div style="font-size:13px;color:var(--text-muted);margin-bottom:20px">تحكم في جميع البانرات الإعلانية في الموقع. يمكنك تخصيص الحجم والمحتوى لكل موضع.</div>
 
           <!-- ── Global Ad Banner Heights ── -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">ارتفاعات البانرات (عام)</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">ارتفاعات البانرات (عام)</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
               <div class="form-group" style="margin:0">
-                <label class="form-label">📢 بانر أعلى الأخبار (px)</label>
+                <label class="form-label">بانر أعلى الأخبار (px)</label>
                 <input class="form-input" id="id-ad-top-h" type="number" min="40" max="400" step="10" placeholder="تلقائي" oninput="saveLayoutSettings()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">📢 بانر أسفل الأخبار (px)</label>
+                <label class="form-label">بانر أسفل الأخبار (px)</label>
                 <input class="form-input" id="id-ad-bottom-h" type="number" min="40" max="400" step="10" placeholder="تلقائي" oninput="saveLayoutSettings()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">📋 بانر القائمة (px)</label>
+                <label class="form-label">بانر القائمة (px)</label>
                 <input class="form-input" id="id-ad-grid-h" type="number" min="40" max="400" step="10" placeholder="تلقائي" oninput="saveLayoutSettings()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">📰 بانر داخل الخبر (px)</label>
+                <label class="form-label">بانر داخل الخبر (px)</label>
                 <input class="form-input" id="id-ad-article-h" type="number" min="40" max="400" step="10" placeholder="تلقائي" oninput="saveLayoutSettings()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">🗞️ بانر صفحة كل الأخبار (px)</label>
+                <label class="form-label">بانر صفحة كل الأخبار (px)</label>
                 <input class="form-input" id="id-ad-allnews-h" type="number" min="40" max="400" step="10" placeholder="تلقائي" oninput="saveLayoutSettings()">
               </div>
               <div style="display:flex;align-items:flex-end">
-                <button class="btn-secondary" onclick="restoreAdHeightDefaults()" style="font-size:11px;padding:8px 14px;width:100%">↺ إعادة ضبط الكل</button>
+                <button class="btn-secondary" onclick="restoreAdHeightDefaults()" style="font-size:12px;padding:8px 14px;width:100%">إعادة ضبط الكل</button>
               </div>
-              <div style="grid-column:1/-1;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text-muted)">
-                💡 اترك الحقل فارغاً لاستخدام الارتفاع التلقائي. لضبط الارتفاع بدقة أدخِل رقماً بالبكسل.
+              <div style="grid-column:1/-1;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text-muted)">
+                اترك الحقل فارغاً لاستخدام الارتفاع التلقائي. لضبط الارتفاع بدقة أدخِل رقماً بالبكسل.
               </div>
             </div>
           </div>
 
           <!-- Per-slot banner editor cards (populated by renderAdsManager) -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">بانرات الإعلانات</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">بانرات الإعلانات</div>
           <div id="ads-manager-list" style="display:flex;flex-direction:column;gap:20px"></div>
 
           <!-- ── Custom Ad Banners (add your own at any location) ── -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin:28px 0 12px">بانرات مخصصة إضافية</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin:28px 0 12px">بانرات مخصصة إضافية</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-dim)">
               <div style="font-size:12px;color:var(--text-dim)">أضف بانرات جديدة في أي موقع على الموقع. إذا كان هناك بانر بالفعل في الموقع المختار يمكنك اختيار كيفية عرض البانرات (بالتتالي أو جنباً إلى جنب).</div>
@@ -836,23 +835,23 @@
 
           <div class="card" style="margin-bottom:20px">
             <div class="card-head">
-              <div class="card-head-title">🔗 روابط القائمة الرئيسية</div>
+              <div class="card-head-title">روابط القائمة الرئيسية</div>
               <button class="btn-secondary" onclick="addNavMenuItem()" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
             </div>
             <div id="nav-menu-editor" style="padding:16px;display:flex;flex-direction:column;gap:8px"></div>
             <div style="padding:0 16px 14px;display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn-primary"   onclick="saveNavMenu()"  style="font-size:12px;padding:7px 16px">💾 حفظ القائمة</button>
-              <button class="btn-secondary" onclick="resetNavMenu()" style="font-size:12px;padding:7px 14px">↺ إعادة الضبط</button>
+              <button class="btn-primary"   onclick="saveNavMenu()"  style="font-size:12px;padding:7px 16px">حفظ القائمة</button>
+              <button class="btn-secondary" onclick="resetNavMenu()" style="font-size:12px;padding:7px 14px">إعادة الضبط</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-head"><div class="card-head-title">ℹ️ أنواع الروابط</div></div>
+            <div class="card-head"><div class="card-head-title">أنواع الروابط</div></div>
             <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:var(--text-muted)">
-              <div><strong style="color:var(--text)">🏠 الرئيسية</strong> — يعود للصفحة الرئيسية</div>
-              <div><strong style="color:var(--text)">🗂️ قسم</strong> — يفلتر أخبار القسم المحدد</div>
-              <div><strong style="color:var(--text)">📋 كل الأخبار</strong> — يفتح صفحة جميع الأخبار</div>
-              <div><strong style="color:var(--text)">🔗 رابط خارجي</strong> — يفتح URL في نافذة جديدة</div>
+              <div><strong style="color:var(--text)">الرئيسية</strong> — يعود للصفحة الرئيسية</div>
+              <div><strong style="color:var(--text)">قسم</strong> — يفلتر أخبار القسم المحدد</div>
+              <div><strong style="color:var(--text)">كل الأخبار</strong> — يفتح صفحة جميع الأخبار</div>
+              <div><strong style="color:var(--text)">رابط خارجي</strong> — يفتح URL في نافذة جديدة</div>
             </div>
           </div>
         </div>
@@ -874,7 +873,7 @@
 
           <div class="card" style="margin-bottom:20px">
             <div class="card-head">
-              <div class="card-head-title">📰 نصوص شريط آخر الأخبار</div>
+              <div class="card-head-title">نصوص شريط آخر الأخبار</div>
               <span style="font-size:12px;color:var(--text-dim)" id="latest-count"></span>
             </div>
             <div id="latest-list" style="padding:0 4px 4px"></div>
@@ -884,22 +883,22 @@
 
           <!-- Ticker Speed Control -->
           <div class="card" style="margin-top:20px">
-            <div class="card-head"><div class="card-head-title">⚡ سرعة الشريط المتحرك</div></div>
+            <div class="card-head"><div class="card-head-title">سرعة الشريط المتحرك</div></div>
             <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;align-items:center;justify-content:space-between">
                 <div>
                   <div style="font-size:13px;font-weight:600;color:var(--text)">إظهار الشريط</div>
-                  <div style="font-size:11px;color:var(--text-dim)">الشريط الذهبي المتحرك</div>
+                  <div style="font-size:12px;color:var(--text-dim)">الشريط الذهبي المتحرك</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-ticker-on" checked onchange="savePageControl('ticker-on',this.checked)"><span class="toggle-slider"></span></label>
               </div>
               <div>
                 <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:8px">سرعة الحركة</div>
                 <div style="display:flex;align-items:center;gap:10px">
-                  <span style="font-size:11px;color:var(--text-dim)">بطيء</span>
+                  <span style="font-size:12px;color:var(--text-dim)">بطيء</span>
                   <input type="range" id="ctrl-ticker-speed" min="1" max="100" value="35" style="flex:1" oninput="updateTickerSpeed(this.value)">
-                  <span style="font-size:11px;color:var(--text-dim)">سريع</span>
-                  <span style="font-size:13px;font-weight:700;color:var(--gold);min-width:36px;text-align:center" id="speed-label">20ث</span>
+                  <span style="font-size:12px;color:var(--text-dim)">سريع</span>
+                  <span style="font-size:13px;font-weight:700;color:var(--brand);min-width:36px;text-align:center" id="speed-label">20ث</span>
                 </div>
               </div>
             </div>
@@ -911,12 +910,12 @@
 
           <!-- STATUS CARD -->
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-            <div class="card" style="border-color:rgba(255,82,82,0.2)">
+            <div class="card" style="border-color:color-mix(in srgb,var(--red) 20%,transparent)">
               <div style="padding:20px;display:flex;align-items:center;gap:16px">
-                <div style="width:48px;height:48px;border-radius:14px;background:rgba(255,82,82,0.1);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">⚡</div>
+                <div style="width:48px;height:48px;border-radius:var(--radius);background:color-mix(in srgb,var(--red) 10%,transparent);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">⚡</div>
                 <div>
                   <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">حالة الشريط العاجل</div>
-                  <div style="font-size:18px;font-weight:800;color:var(--text)" id="breaking-status-text">متوقف</div>
+                  <div style="font-size:18px;font-weight:700;color:var(--text)" id="breaking-status-text">متوقف</div>
                 </div>
                 <div style="margin-right:auto">
                   <div class="toggle-wrap">
@@ -947,7 +946,7 @@
 
           <div class="card" style="margin-bottom:20px">
             <div class="card-head">
-              <div class="card-head-title">⚡ نصوص الشريط العاجل</div>
+              <div class="card-head-title">نصوص الشريط العاجل</div>
               <button class="btn-primary" onclick="openModal('breaking-modal')">＋ إضافة خبر عاجل</button>
             </div>
             <table>
@@ -959,8 +958,8 @@
           <div class="card">
             <div class="card-head"><div class="card-head-title">معاينة الشريط العاجل</div></div>
             <div style="padding:16px">
-              <div style="background:#FF5252;border-radius:10px;padding:9px 0;overflow:hidden;display:flex;align-items:center" id="breaking-preview-bar">
-                <div style="background:rgba(0,0,0,0.3);color:white;font-size:12px;font-weight:800;padding:4px 16px;white-space:nowrap;flex-shrink:0;letter-spacing:1px">⚡ عاجل</div>
+              <div style="background:var(--red);border-radius:var(--radius);padding:9px 0;overflow:hidden;display:flex;align-items:center" id="breaking-preview-bar">
+                <div style="background:rgba(0,0,0,0.3);color:white;font-size:12px;font-weight:700;padding:4px 16px;white-space:nowrap;flex-shrink:0;">عاجل</div>
                 <div style="overflow:hidden;flex:1">
                   <div id="breaking-preview" style="font-size:13px;font-weight:700;color:white;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">لا توجد أخبار عاجلة نشطة</div>
                 </div>
@@ -972,17 +971,16 @@
         <!-- ══ PAGE: IDENTITY & LAYOUT ══ -->
         <div id="page-identity" class="page">
 
-          <div style="background:linear-gradient(135deg,rgba(201,168,76,0.1),rgba(201,168,76,0.05));border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
-            <div style="font-size:24px">🎨</div>
+          <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
             <div>
               <div style="font-size:14px;font-weight:700;color:var(--text)">هوية الموقع وتخطيط الصفحة الرئيسية</div>
               <div style="font-size:12px;color:var(--text-dim);margin-top:2px">شعار الموقع، اسمه، وأبعاد الخبر الرئيسي</div>
             </div>
-            <a class="btn-secondary" href="/index.html" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">🌐 فتح الموقع</a>
+            <a class="btn-secondary" href="/index.html" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">فتح الموقع</a>
           </div>
 
           <!-- ── Logo & Brand ── -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">الشعار واسم الموقع</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">الشعار واسم الموقع</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 2fr;gap:16px;align-items:start">
 
@@ -990,14 +988,14 @@
               <div class="form-group" style="margin:0;grid-column:1/-1">
                 <label class="form-label">شعار مخصص (اختياري — يحل محل الأيقونة عند رفعه)</label>
                 <div style="display:flex;gap:10px;align-items:flex-start">
-                  <div id="id-logo-img-preview" style="width:72px;height:72px;border-radius:14px;border:1px dashed var(--border-dim);display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--dark-3);flex-shrink:0;overflow:hidden">🖼</div>
+                  <div id="id-logo-img-preview" style="width:72px;height:72px;border-radius:var(--radius);border:1px dashed var(--border-dim);display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--dark-3);flex-shrink:0;overflow:hidden">🖼</div>
                   <div style="flex:1;display:flex;flex-direction:column;gap:6px">
                     <input type="file" id="id-logo-img-file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" style="display:none" onchange="uploadLogoImage(this)">
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
-                      <button type="button" class="btn-secondary" onclick="document.getElementById('id-logo-img-file').click()" style="font-size:12px;padding:6px 12px">📁 اختر صورة</button>
-                      <button type="button" class="btn-secondary" onclick="removeLogoImage()" style="font-size:12px;padding:6px 12px;color:var(--red);border-color:rgba(255,82,82,0.3)">🗑 إزالة الصورة</button>
+                      <button type="button" class="btn-secondary" onclick="document.getElementById('id-logo-img-file').click()" style="font-size:12px;padding:6px 12px">اختر صورة</button>
+                      <button type="button" class="btn-secondary" onclick="removeLogoImage()" style="font-size:12px;padding:6px 12px;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)">إزالة الصورة</button>
                     </div>
-                    <div style="font-size:11px;color:var(--text-dim)">الصيغ المدعومة: PNG, JPG, SVG, WEBP, GIF. الحجم الأقصى 500 KB. للحصول على أفضل نتيجة استخدم صورة مربعة شفافة.</div>
+                    <div style="font-size:12px;color:var(--text-dim)">الصيغ المدعومة: PNG, JPG, SVG, WEBP, GIF. الحجم الأقصى 500 KB. للحصول على أفضل نتيجة استخدم صورة مربعة شفافة.</div>
                   </div>
                 </div>
                 <input type="hidden" id="id-logo-image">
@@ -1006,61 +1004,61 @@
               <div class="form-group" style="margin:0">
                 <label class="form-label">أيقونة بديلة (حرف أو إيموجي)</label>
                 <input class="form-input" id="id-logo-icon" placeholder="ت" maxlength="3" oninput="saveIdentitySettings()" style="text-align:center;font-size:22px">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">تُستخدم إذا لم يُرفع شعار مخصص</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">تُستخدم إذا لم يُرفع شعار مخصص</div>
               </div>
               <div class="form-group" style="margin:0">
                 <label class="form-label">اسم الموقع</label>
                 <input class="form-input" id="id-brand-name" placeholder="الأحداث التقنية" oninput="saveIdentitySettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">يظهر بجانب الشعار وفي عنوان التبويب</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يظهر بجانب الشعار وفي عنوان التبويب</div>
               </div>
-              <div style="grid-column:1/-1;background:var(--dark-3);border-radius:10px;padding:14px;display:flex;align-items:center;gap:12px;border:1px solid var(--border-dim)">
-                <div style="font-size:11px;font-weight:600;color:var(--text-dim);letter-spacing:1px">معاينة</div>
-                <div style="display:flex;align-items:center;gap:10px;background:var(--dark);padding:10px 14px;border-radius:10px;flex:1">
-                  <div id="id-preview-icon" style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--gold),#a07020);color:#0D0D0F;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;overflow:hidden">ت</div>
-                  <span id="id-preview-brand" style="font-size:18px;font-weight:800;color:var(--text)">الأحداث التقنية</span>
+              <div style="grid-column:1/-1;background:var(--dark-3);border-radius:var(--radius);padding:14px;display:flex;align-items:center;gap:12px;border:1px solid var(--border-dim)">
+                <div style="font-size:12px;font-weight:600;color:var(--text-dim);">معاينة</div>
+                <div style="display:flex;align-items:center;gap:10px;background:var(--dark);padding:10px 14px;border-radius:var(--radius);flex:1">
+                  <div id="id-preview-icon" style="width:36px;height:36px;border-radius:var(--radius);background:var(--brand);color:var(--dark);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;overflow:hidden">ت</div>
+                  <span id="id-preview-brand" style="font-size:18px;font-weight:700;color:var(--text)">الأحداث التقنية</span>
                 </div>
-                <button class="btn-secondary" onclick="restoreIdentityDefaults()" style="font-size:11px;padding:6px 12px;white-space:nowrap">↺ القيم الافتراضية</button>
+                <button class="btn-secondary" onclick="restoreIdentityDefaults()" style="font-size:12px;padding:6px 12px;white-space:nowrap">القيم الافتراضية</button>
               </div>
             </div>
           </div>
 
           <!-- ── Hero Layout (heights + align button) ── -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">أبعاد الخبر الرئيسي (Hero)</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أبعاد الخبر الرئيسي (Hero)</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end">
               <div class="form-group" style="margin:0">
                 <label class="form-label">ارتفاع الخبر الرئيسي (px)</label>
                 <input class="form-input" id="id-hero-main-h" type="number" min="300" max="900" step="10" value="500" oninput="saveLayoutSettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">الارتفاع الإجمالي للصورة الرئيسية على اليمين</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">أقصى ارتفاع لصورة الخبر الرئيسي</div>
               </div>
-              <div class="form-group" style="margin:0">
+              <div hidden class="form-group" style="margin:0">
                 <label class="form-label">ارتفاع الشريط الجانبي (px)</label>
                 <input class="form-input" id="id-hero-side-h" type="number" min="300" max="900" step="10" value="500" oninput="saveLayoutSettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">الارتفاع الإجمالي للأخبار الأربعة على اليسار</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">الارتفاع الإجمالي للأخبار الأربعة على اليسار</div>
               </div>
               <div style="display:flex;flex-direction:column;gap:6px">
-                <button class="btn-primary" onclick="alignHeroHeights()" style="font-size:12px;white-space:nowrap;padding:9px 14px">⇅ محاذاة</button>
-                <button class="btn-secondary" onclick="restoreHeroDefaults()" style="font-size:11px;white-space:nowrap;padding:7px 10px">↺ افتراضي</button>
+                <button hidden class="btn-primary" onclick="alignHeroHeights()" style="font-size:12px;white-space:nowrap;padding:9px 14px">⇅ محاذاة</button>
+                <button class="btn-secondary" onclick="restoreHeroDefaults()" style="font-size:12px;white-space:nowrap;padding:7px 10px">افتراضي</button>
               </div>
-              <div class="form-group" style="margin:0">
+              <div hidden class="form-group" style="margin:0">
                 <label class="form-label">عدد أخبار الشريط الجانبي</label>
                 <input class="form-input" id="id-hero-side-count" type="number" min="1" max="6" step="1" value="4" oninput="saveLayoutSettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">من 1 إلى 6 أخبار (افتراضي 4)</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">من 1 إلى 6 أخبار (افتراضي 4)</div>
               </div>
-              <div class="form-group" style="margin:0">
+              <div hidden class="form-group" style="margin:0">
                 <label class="form-label">عرض الشريط الجانبي (px)</label>
                 <input class="form-input" id="id-hero-side-w" type="number" min="240" max="500" step="10" value="340" oninput="saveLayoutSettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">عرض العمود على اليسار (افتراضي 340px)</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">عرض العمود على اليسار (افتراضي 340px)</div>
               </div>
-              <div class="form-group" style="margin:0">
+              <div hidden class="form-group" style="margin:0">
                 <label class="form-label">حجم صورة الخبر الجانبي (px)</label>
                 <input class="form-input" id="id-hero-side-thumb" type="number" min="48" max="140" step="4" value="88" oninput="saveLayoutSettings()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">حجم الصورة المصغرة داخل البطاقة الجانبية (افتراضي 88px)</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">حجم الصورة المصغرة داخل البطاقة الجانبية (افتراضي 88px)</div>
               </div>
-              <div class="form-group" style="margin:0;grid-column:1/-1;background:var(--dark-3);padding:12px;border-radius:8px;border:1px solid var(--border-dim)">
+              <div hidden class="form-group" style="margin:0;grid-column:1/-1;background:var(--dark-3);padding:12px;border-radius:var(--radius);border:1px solid var(--border-dim)">
                 <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;margin-bottom:10px">
                   <input type="checkbox" id="id-sidebar-cat-colored" checked onchange="saveLayoutSettings()" style="width:16px;height:16px">
-                  <span>🎨 خلفية ملونة لاسم القسم في البطاقة الجانبية (لكل قسم لونه)</span>
+                  <span>خلفية ملونة لاسم القسم في البطاقة الجانبية (لكل قسم لونه)</span>
                 </label>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                   <span style="font-size:12px;color:var(--text-dim)">الشكل:</span>
@@ -1078,18 +1076,17 @@
                   </label>
                 </div>
               </div>
-              <div style="grid-column:1/-1;background:rgba(74,158,255,.08);border:1px solid rgba(74,158,255,.2);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text-muted)">
-                💡 زر «محاذاة» يجعل الشريط الجانبي يطابق ارتفاع الخبر الرئيسي تماماً — أفضل مظهر احترافي.
+              <div hidden style="grid-column:1/-1;background:color-mix(in srgb,var(--accent) 8%,transparent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text-muted)">
+                زر «محاذاة» يجعل الشريط الجانبي يطابق ارتفاع الخبر الرئيسي تماماً — أفضل مظهر احترافي.
               </div>
             </div>
           </div>
 
           <!-- Maintenance Mode -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px;margin-top:24px">🛠️ وضع الصيانة</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px;margin-top:24px">وضع الصيانة</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:18px;display:flex;flex-direction:column;gap:14px">
-              <div style="display:flex;align-items:center;gap:14px;padding:14px;background:var(--dark-3);border-radius:10px;border:1px solid var(--border-dim)">
-                <div style="font-size:28px">🛠️</div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
                 <div style="flex:1">
                   <div style="font-size:14px;font-weight:700;color:var(--text)">تفعيل وضع الصيانة</div>
                   <div style="font-size:12px;color:var(--text-dim);margin-top:3px">عند التفعيل، يُخفى كل محتوى الموقع ويظهر نص وصورة الصيانة فقط. يبقى زر «تواصل معنا» مرئياً.</div>
@@ -1108,20 +1105,20 @@
               <div class="form-group" style="margin:0">
                 <label class="form-label">صورة الصيانة</label>
                 <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-                  <div id="maint-image-preview" style="width:120px;height:120px;border-radius:10px;border:1px dashed var(--border);background:var(--dark-3) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--text-dim);flex-shrink:0">🛠️</div>
+                  <div id="maint-image-preview" style="width:120px;height:120px;border-radius:var(--radius);border:1px dashed var(--border);background:var(--dark-3) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--text-dim);flex-shrink:0">🛠️</div>
                   <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px">
                     <input type="file" id="maint-image-input" accept="image/*" onchange="handleMaintImageUpload(this)" style="font-size:12px;color:var(--text-dim)">
                     <div style="display:flex;gap:6px;flex-wrap:wrap">
-                      <button class="btn-secondary" onclick="clearMaintImage()" style="font-size:11px;padding:6px 10px">🗑 إزالة الصورة</button>
-                      <button class="btn-secondary" onclick="restoreMaintDefaults()" style="font-size:11px;padding:6px 10px">↺ القيم الافتراضية</button>
+                      <button class="btn-secondary" onclick="clearMaintImage()" style="font-size:12px;padding:6px 10px">إزالة الصورة</button>
+                      <button class="btn-secondary" onclick="restoreMaintDefaults()" style="font-size:12px;padding:6px 10px">القيم الافتراضية</button>
                     </div>
-                    <div style="font-size:11px;color:var(--text-dim)">PNG / JPG / SVG — الحد الأقصى 500KB. تُعرض بحجم كبير في وسط الصفحة.</div>
+                    <div style="font-size:12px;color:var(--text-dim)">PNG / JPG / SVG — الحد الأقصى 500KB. تُعرض بحجم كبير في وسط الصفحة.</div>
                   </div>
                 </div>
               </div>
 
-              <div style="background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.25);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text-muted)">
-                ⚠️ وضع الصيانة يؤثر على جميع الزوار فوراً بمجرد التفعيل.
+              <div style="background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 25%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text-muted)">
+                وضع الصيانة يؤثر على جميع الزوار فوراً بمجرد التفعيل.
               </div>
             </div>
           </div>
@@ -1132,25 +1129,24 @@
         <div id="page-pagecontrols" class="page">
 
           <!-- Live Status Banner -->
-          <div style="background:linear-gradient(135deg,rgba(201,168,76,0.1),rgba(201,168,76,0.05));border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
-            <div style="width:10px;height:10px;border-radius:50%;background:#3DDC84;box-shadow:0 0 8px #3DDC84;flex-shrink:0"></div>
+          <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
+            <div style="width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex-shrink:0"></div>
             <div>
               <div style="font-size:14px;font-weight:700;color:var(--text)">التغييرات تُطبَّق تلقائياً على الموقع كل 3 ثوانٍ</div>
               <div style="font-size:12px;color:var(--text-dim);margin-top:2px">افتح الموقع في تبويب منفصل لرؤية التغييرات فوراً</div>
             </div>
-            <a class="btn-secondary" id="ctrl-preview-site" href="/index.html" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">🌐 فتح الموقع</a>
+            <a class="btn-secondary" id="ctrl-preview-site" href="/index.html" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">فتح الموقع</a>
           </div>
 
           <!-- Section 1: Navigation Bar Controls -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px;margin-top:4px">شريط التنقل العلوي</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px;margin-top:4px">شريط التنقل العلوي</div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🔍</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">شريط البحث</div>
-                  <div style="font-size:11px;color:var(--text-dim)">بحث في الأخبار</div>
+                  <div style="font-size:12px;color:var(--text-dim)">بحث في الأخبار</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-search" checked onchange="savePageControl('search',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1158,10 +1154,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🌐</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">زر اللغة</div>
-                  <div style="font-size:11px;color:var(--text-dim)">EN / ع</div>
+                  <div style="font-size:12px;color:var(--text-dim)">EN / ع</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-lang" checked onchange="savePageControl('lang',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1169,10 +1164,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🌙</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">زر السمة</div>
-                  <div style="font-size:11px;color:var(--text-dim)">داكن / فاتح</div>
+                  <div style="font-size:12px;color:var(--text-dim)">داكن / فاتح</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-theme" checked onchange="savePageControl('theme',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1180,10 +1174,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">📧</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">زر الاشتراك</div>
-                  <div style="font-size:11px;color:var(--text-dim)">اشترك مجاناً</div>
+                  <div style="font-size:12px;color:var(--text-dim)">اشترك مجاناً</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-subscribe" checked onchange="savePageControl('subscribe',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1201,28 +1194,28 @@
           </div>
 
           <!-- Trending Section Control -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px;margin-top:4px">قسم أخبار "الأكثر تداولاً"</div>
+          <div hidden>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px;margin-top:4px">قسم أخبار "الأكثر تداولاً"</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:14px 16px;display:flex;align-items:center;gap:12px">
-              <div style="font-size:22px">🔥</div>
               <div style="flex:1">
                 <div style="font-size:13px;font-weight:600;color:var(--text)">قسم الأكثر تداولاً</div>
-                <div style="font-size:11px;color:var(--text-dim)">يظهر أسفل الخبر الرئيسي — يشمل الأخبار التي تم ضبط أهميتها إلى "trending" من نموذج الخبر</div>
+                <div style="font-size:12px;color:var(--text-dim)">يظهر أسفل الخبر الرئيسي — يشمل الأخبار التي تم ضبط أهميتها إلى "trending" من نموذج الخبر</div>
               </div>
               <label class="toggle-switch"><input type="checkbox" id="ctrl-trending-on" checked onchange="saveTrendingToggle(this.checked)"><span class="toggle-slider"></span></label>
             </div>
           </div>
+          </div>
 
           <!-- Section 3: Page Sections -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">أقسام الصفحة</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أقسام الصفحة</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px">
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🦸</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">الخبر الرئيسي</div>
-                  <div style="font-size:11px;color:var(--text-dim)">قسم الهيرو الكبير</div>
+                  <div style="font-size:12px;color:var(--text-dim)">قسم الهيرو الكبير</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-hero" checked onchange="savePageControl('hero',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1230,21 +1223,19 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🏷️</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">شريط التصنيفات</div>
-                  <div style="font-size:11px;color:var(--text-dim)">فلترة بالأقسام</div>
+                  <div style="font-size:12px;color:var(--text-dim)">فلترة بالأقسام</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-cats" checked onchange="savePageControl('cats',this.checked)"><span class="toggle-slider"></span></label>
               </div>
             </div>
 
-            <div class="card">
+            <div hidden class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">📊</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">شريط الإحصائيات</div>
-                  <div style="font-size:11px;color:var(--text-dim)">المقالات / القراء</div>
+                  <div style="font-size:12px;color:var(--text-dim)">المقالات / القراء</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-statsbar" checked onchange="savePageControl('statsbar',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1252,10 +1243,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">📰</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">النشرة البريدية</div>
-                  <div style="font-size:11px;color:var(--text-dim)">قسم الاشتراك</div>
+                  <div style="font-size:12px;color:var(--text-dim)">قسم الاشتراك</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-newsletter" checked onchange="savePageControl('newsletter',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1263,10 +1253,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">⬆️</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">زر العودة للأعلى</div>
-                  <div style="font-size:11px;color:var(--text-dim)">الزر الذهبي</div>
+                  <div style="font-size:12px;color:var(--text-dim)">يظهر عند النزول في الصفحة</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-scrolltop" checked onchange="savePageControl('scrolltop',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1274,10 +1263,9 @@
 
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">🦶</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">الفوتر</div>
-                  <div style="font-size:11px;color:var(--text-dim)">أسفل الصفحة</div>
+                  <div style="font-size:12px;color:var(--text-dim)">أسفل الصفحة</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-footer" checked onchange="savePageControl('footer',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1286,7 +1274,7 @@
           </div>
 
           <!-- Section 4: Site Appearance -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">هوية الموقع</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">هوية الموقع</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
               <div class="form-group" style="margin:0">
@@ -1299,8 +1287,8 @@
               <div class="form-group" style="margin:0">
                 <label class="form-label">لون السمة الافتراضية</label>
                 <div style="display:flex;gap:8px">
-                  <button class="btn-secondary" onclick="setSiteTheme('dark')" id="theme-dark-btn" style="flex:1;font-size:12px">🌙 داكن</button>
-                  <button class="btn-secondary" onclick="setSiteTheme('light')" id="theme-light-btn" style="flex:1;font-size:12px">☀️ فاتح</button>
+                  <button class="btn-secondary" onclick="setSiteTheme('dark')" id="theme-dark-btn" style="flex:1;font-size:12px">داكن</button>
+                  <button class="btn-secondary" onclick="setSiteTheme('light')" id="theme-light-btn" style="flex:1;font-size:12px">فاتح</button>
                 </div>
               </div>
               <div class="form-group" style="margin:0">
@@ -1329,7 +1317,7 @@
           </div>
 
           <!-- Section 4b: Login Screen Customization -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">شاشة تسجيل الدخول</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">شاشة تسجيل الدخول</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
               <div class="form-group" style="margin:0">
@@ -1364,53 +1352,55 @@
                 <label class="form-label">نص التلميح أسفل الزر (اتركه فارغاً للإخفاء)</label>
                 <input class="form-input" id="ctrl-login-hint" placeholder="نص اختياري. لا تكتب بيانات دخول هنا" oninput="saveLoginScreen()">
               </div>
-              <div style="grid-column:1/-1;background:rgba(74,158,255,.08);border:1px solid rgba(74,158,255,.2);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text-muted)">
-                💡 التغييرات تُحفظ تلقائياً وتظهر فوراً على شاشة تسجيل الدخول في المرة القادمة.
+              <div style="grid-column:1/-1;background:color-mix(in srgb,var(--accent) 8%,transparent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text-muted)">
+                التغييرات تُحفظ تلقائياً وتظهر فوراً على شاشة تسجيل الدخول في المرة القادمة.
               </div>
             </div>
           </div>
 
           <!-- Section 5a: Stats Bar Control -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">شريط الإحصائيات</div>
+          <div hidden>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">شريط الإحصائيات</div>
           <div class="card" style="margin-bottom:24px">
-            <div class="card-head"><div class="card-head-title">📊 تحرير قيم الإحصائيات</div></div>
+            <div class="card-head"><div class="card-head-title">تحرير قيم الإحصائيات</div></div>
             <div id="stats-editor" style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div class="form-group" style="margin:0">
-                <label class="form-label">📰 القيمة (مقال اليوم)</label>
+                <label class="form-label">القيمة (مقال اليوم)</label>
                 <input class="form-input" id="stat-val-1" placeholder="١٢٤+" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">📰 التسمية</label>
+                <label class="form-label">التسمية</label>
                 <input class="form-input" id="stat-lbl-1" placeholder="مقال اليوم" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">👥 القيمة (القراء)</label>
+                <label class="form-label">القيمة (القراء)</label>
                 <input class="form-input" id="stat-val-2" placeholder="٢.٣م" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">👥 التسمية</label>
+                <label class="form-label">التسمية</label>
                 <input class="form-input" id="stat-lbl-2" placeholder="قارئ نشط" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">✍️ القيمة (المحررون)</label>
+                <label class="form-label">القيمة (المحررون)</label>
                 <input class="form-input" id="stat-val-3" placeholder="٤٨" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">✍️ التسمية</label>
+                <label class="form-label">التسمية</label>
                 <input class="form-input" id="stat-lbl-3" placeholder="محرر متخصص" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">🏆 القيمة (الجوائز)</label>
+                <label class="form-label">القيمة (الجوائز)</label>
                 <input class="form-input" id="stat-val-4" placeholder="٦" oninput="saveStatsBar()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">🏆 التسمية</label>
+                <label class="form-label">التسمية</label>
                 <input class="form-input" id="stat-lbl-4" placeholder="جوائز إعلامية" oninput="saveStatsBar()">
               </div>
             </div>
             <div style="padding:0 16px 14px">
-              <button class="btn-primary" onclick="saveStatsBar()" style="font-size:13px">💾 حفظ الإحصائيات</button>
+              <button class="btn-primary" onclick="saveStatsBar()" style="font-size:13px">حفظ الإحصائيات</button>
             </div>
+          </div>
           </div>
 
         </div>
@@ -1419,39 +1409,38 @@
         <div id="page-general-settings" class="page">
 
           <!-- Comments Control -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">التعليقات</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">التعليقات</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;align-items:center;gap:12px">
-                <div style="font-size:22px">💬</div>
                 <div style="flex:1">
                   <div style="font-size:13px;font-weight:600;color:var(--text)">تعليقات المستخدمين</div>
-                  <div style="font-size:11px;color:var(--text-dim)">تفعيل / إيقاف التعليقات لكل الموقع</div>
+                  <div style="font-size:12px;color:var(--text-dim)">تفعيل / إيقاف التعليقات لكل الموقع</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-comments-global" checked onchange="saveCommentsControl(this.checked)"><span class="toggle-slider"></span></label>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn-secondary" onclick="disableAllComments()" style="font-size:12px;padding:6px 14px;color:var(--red);border-color:rgba(255,82,82,0.3)">🚫 إيقاف تعليقات جميع الأخبار</button>
-                <button class="btn-secondary" onclick="enableAllComments()"  style="font-size:12px;padding:6px 14px;color:var(--green);border-color:rgba(61,220,132,0.3)">✅ تفعيل تعليقات جميع الأخبار</button>
+                <button class="btn-secondary" onclick="disableAllComments()" style="font-size:12px;padding:6px 14px;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)">إيقاف تعليقات جميع الأخبار</button>
+                <button class="btn-secondary" onclick="enableAllComments()"  style="font-size:12px;padding:6px 14px;color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)">تفعيل تعليقات جميع الأخبار</button>
               </div>
             </div>
           </div>
 
           <!-- Article interactions (like, share buttons) -->
-          <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1px;margin-bottom:12px">أزرار التفاعل في صفحة الخبر</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أزرار التفاعل في صفحة الخبر</div>
           <div class="card" style="margin-bottom:24px">
             <div id="interactions-editor" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"></div>
             <div style="border-top:1px solid var(--border-dim);padding:14px 16px;display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end;background:var(--dark-3)">
               <div class="form-group" style="margin:0">
                 <label class="form-label">عدد الأخبار ذات الصلة المعروضة</label>
                 <input class="form-input" id="ctrl-related-count" type="number" min="1" max="20" step="1" value="8" oninput="saveInteractionToggles()">
-                <div style="font-size:11px;color:var(--text-dim);margin-top:4px">من 1 إلى 20 خبر (الافتراضي 8). يظهر بنفس شكل الأكثر تداولاً.</div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">من 1 إلى 20 خبر (الافتراضي 8).</div>
               </div>
               <div class="form-group" style="margin:0;display:flex;align-items:center;gap:10px;padding-bottom:4px">
                 <input type="checkbox" id="ctrl-int-related" checked onchange="saveInteractionToggles()" style="width:16px;height:16px">
                 <span style="font-size:12px">تفعيل قسم الأخبار ذات الصلة</span>
               </div>
-              <button class="btn-secondary" onclick="restoreInteractionDefaults()" style="font-size:11px;padding:9px 14px;white-space:nowrap">↺ القيم الافتراضية</button>
+              <button class="btn-secondary" onclick="restoreInteractionDefaults()" style="font-size:12px;padding:9px 14px;white-space:nowrap">القيم الافتراضية</button>
             </div>
           </div>
 
@@ -1463,23 +1452,23 @@
 
           <!-- Top stat row — identical IDs kept for JS backward compat -->
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px">
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(201,168,76,.1)">📰</div></div><div class="stat-val" id="an-total-news">—</div><div class="stat-lbl">إجمالي الأخبار</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(61,220,132,.1)">🌐</div></div><div class="stat-val" id="an-pub-news">—</div><div class="stat-lbl">منشورة</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(255,154,60,.1)">📨</div></div><div class="stat-val" id="an-pending-news">—</div><div class="stat-lbl">قيد المراجعة</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(64,200,240,.1)">🗓</div></div><div class="stat-val" id="an-scheduled-news">—</div><div class="stat-lbl">مجدول</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(160,120,255,.1)">📝</div></div><div class="stat-val" id="an-drafts-news">—</div><div class="stat-lbl">مسودات</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(74,158,255,.1)">📧</div></div><div class="stat-val" id="an-subs">—</div><div class="stat-lbl">مشتركو البريد</div></div>
-            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:rgba(61,220,132,.1)">✍️</div></div><div class="stat-val" id="an-editors">—</div><div class="stat-lbl">المحررون</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--brand) 10%,transparent)">📰</div></div><div class="stat-val" id="an-total-news">—</div><div class="stat-lbl">إجمالي الأخبار</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--green) 10%,transparent)">🌐</div></div><div class="stat-val" id="an-pub-news">—</div><div class="stat-lbl">منشورة</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--orange) 10%,transparent)">📨</div></div><div class="stat-val" id="an-pending-news">—</div><div class="stat-lbl">قيد المراجعة</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">🗓</div></div><div class="stat-val" id="an-scheduled-news">—</div><div class="stat-lbl">مجدول</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--purple) 10%,transparent)">📝</div></div><div class="stat-val" id="an-drafts-news">—</div><div class="stat-lbl">مسودات</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">📧</div></div><div class="stat-val" id="an-subs">—</div><div class="stat-lbl">مشتركو البريد</div></div>
+            <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--green) 10%,transparent)">✍️</div></div><div class="stat-val" id="an-editors">—</div><div class="stat-lbl">المحررون</div></div>
           </div>
 
           <!-- Chart + activity row -->
           <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;margin-bottom:20px">
             <div class="card">
-              <div class="card-head"><div class="card-head-title">📊 توزيع النشر حسب اليوم (آخر 7 أيام)</div></div>
+              <div class="card-head"><div class="card-head-title">توزيع النشر حسب اليوم (آخر 7 أيام)</div></div>
               <div style="padding:20px"><div class="chart-area" id="chart-area"></div></div>
             </div>
             <div class="card">
-              <div class="card-head"><div class="card-head-title">⚡ آخر الأنشطة</div></div>
+              <div class="card-head"><div class="card-head-title">آخر الأنشطة</div></div>
               <div id="ov-activity-list" style="display:flex;flex-direction:column;gap:0">
                 <div class="activity-item"><div class="activity-dot" style="background:var(--text-dim)"></div>
                   <div><div class="activity-text" style="color:var(--text-dim)">جاري التحميل...</div></div>
@@ -1492,14 +1481,14 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
             <div class="card">
               <div class="card-head">
-                <div class="card-head-title">🏆 أكثر الأخبار مشاهدةً</div>
+                <div class="card-head-title">أكثر الأخبار مشاهدةً</div>
                 <a class="btn-secondary" onclick="showPage('news',document.querySelectorAll('.nav-item')[1])" style="font-size:12px;padding:5px 12px">عرض الكل</a>
               </div>
               <table><thead><tr><th>#</th><th>العنوان</th><th>القسم</th><th>المشاهدات</th></tr></thead>
               <tbody id="an-top-news"></tbody></table>
             </div>
             <div class="card">
-              <div class="card-head"><div class="card-head-title">✍️ نشاط المحررين</div></div>
+              <div class="card-head"><div class="card-head-title">نشاط المحررين</div></div>
               <table><thead><tr><th>المحرر</th><th>الأخبار</th><th>الصلاحية</th><th>الحالة</th></tr></thead>
               <tbody id="an-editors-table"></tbody></table>
             </div>
@@ -1507,7 +1496,7 @@
 
           <!-- Category chart -->
           <div class="card">
-            <div class="card-head"><div class="card-head-title">📂 توزيع الأخبار حسب القسم</div></div>
+            <div class="card-head"><div class="card-head-title">توزيع الأخبار حسب القسم</div></div>
             <div id="an-cats-chart" style="padding:20px;display:flex;flex-wrap:wrap;gap:12px"></div>
           </div>
         </div>
@@ -1515,7 +1504,7 @@
         <!-- ══ PAGE: EDITORS ══ -->
         <div id="page-editors" class="page" style="padding:0;overflow:hidden">
           <div style="padding:10px 16px;background:var(--dark-2);border-bottom:1px solid var(--border-dim);display:flex;align-items:center;justify-content:space-between">
-            <span style="font-size:13px;font-weight:700;color:var(--text)">🔐 إدارة المستخدمين والصلاحيات — RBAC</span>
+            <span style="font-size:13px;font-weight:700;color:var(--text)">إدارة المستخدمين والصلاحيات — RBAC</span>
             <a class="btn-secondary" href="/rbac.html" target="_blank" rel="noopener" style="font-size:12px;padding:5px 14px">↗ فتح في تبويب جديد</a>
           </div>
           <iframe id="rbac-iframe" src="rbac.html" style="width:100%;height:calc(100vh - 115px);border:none;display:block"></iframe>
@@ -1557,10 +1546,10 @@
           </div>
 
           <div class="card" style="max-width:640px;margin-top:20px">
-            <div class="card-head"><div class="card-head-title">🔑 تغيير كلمة المرور</div></div>
+            <div class="card-head"><div class="card-head-title">تغيير كلمة المرور</div></div>
             <div class="modal-body">
-              <div id="pw-change-error" style="display:none;background:rgba(255,82,82,0.1);border:1px solid rgba(255,82,82,0.2);border-radius:10px;padding:10px 14px;font-size:13px;color:#FF7070;margin-bottom:14px"></div>
-              <div id="pw-change-success" style="display:none;background:rgba(61,220,132,0.1);border:1px solid rgba(61,220,132,0.2);border-radius:10px;padding:10px 14px;font-size:13px;color:#3DDC84;margin-bottom:14px"></div>
+              <div id="pw-change-error" style="display:none;background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:14px"></div>
+              <div id="pw-change-success" style="display:none;background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--green);margin-bottom:14px"></div>
               <div class="form-group">
                 <label class="form-label">كلمة المرور الحالية</label>
                 <input class="form-input" type="password" id="pw-current" placeholder="••••••••">
@@ -1605,7 +1594,7 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">التصنيف * <span style="font-size:10px;color:var(--text-dim)">(يظهر في الفلتر)</span></label>
+          <label class="form-label">التصنيف * <span style="font-size:12px;color:var(--text-dim)">(يظهر في الفلتر)</span></label>
           <select class="form-select" id="n-cat"><option value="">اختر القسم</option></select>
         </div>
         <div class="form-group">
@@ -1617,10 +1606,10 @@
       <div class="form-group">
         <label class="form-label">صورة الخبر الرئيسية</label>
         <div style="display:flex;gap:10px;align-items:flex-start">
-          <div id="n-thumb-preview" style="width:120px;height:80px;border-radius:10px;border:1px dashed var(--border-dim);display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--dark-3);flex-shrink:0;overflow:hidden">🖼</div>
+          <div id="n-thumb-preview" style="width:120px;height:80px;border-radius:var(--radius);border:1px dashed var(--border-dim);display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--dark-3);flex-shrink:0;overflow:hidden">🖼</div>
           <div style="flex:1">
             <input type="file" id="n-photo-file" accept="image/*" style="display:none" onchange="previewNewsThumb(this)">
-            <button type="button" class="btn-secondary" onclick="document.getElementById('n-photo-file').click()" style="width:100%;margin-bottom:8px">📁 اختر صورة من الجهاز</button>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('n-photo-file').click()" style="width:100%;margin-bottom:8px">اختر صورة من الجهاز</button>
             <input class="form-input" id="n-photo-url" placeholder="أو أدخل رابط URL للصورة..." oninput="previewNewsThumbUrl(this.value)" style="font-size:12px">
           </div>
         </div>
@@ -1628,12 +1617,12 @@
       </div>
       <div class="form-group">
         <label class="form-label">ملخص الخبر</label>
-        <div id="excerpt-rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:10px 10px 0 0;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+        <div id="excerpt-rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
           <button type="button" class="rte-btn" onclick="excerptRteCmd('bold')" title="عريض"><b>B</b></button>
           <button type="button" class="rte-btn" onclick="excerptRteCmd('italic')" title="مائل"><i>I</i></button>
           <button type="button" class="rte-btn" onclick="excerptRteCmd('underline')" title="تسطير"><u>U</u></button>
           <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
-          <select onchange="excerptRteCmd('foreColor',this.value);this.value=''" class="rte-select" title="لون النص" style="font-size:11px">
+          <select onchange="excerptRteCmd('foreColor',this.value);this.value=''" class="rte-select" title="لون النص" style="font-size:12px">
             <option value="">لون</option>
             <option value="#F0EDE6">أبيض</option><option value="#000000">أسود</option>
             <option value="#C9A84C">ذهبي</option>
@@ -1659,7 +1648,7 @@
       <div class="form-group">
         <label class="form-label">محتوى الخبر</label>
         <!-- Rich Text Toolbar -->
-        <div id="rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:10px 10px 0 0;padding:8px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+        <div id="rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:8px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
           <button type="button" class="rte-btn" onclick="rteCmd('bold')" title="عريض"><b>B</b></button>
           <button type="button" class="rte-btn" onclick="rteCmd('italic')" title="مائل"><i>I</i></button>
           <button type="button" class="rte-btn" onclick="rteCmd('underline')" title="تسطير"><u>U</u></button>
@@ -1711,19 +1700,19 @@
           <label class="form-label">الحالة</label>
           <select class="form-select" id="n-status">
             <!-- Options filtered by _getAllowedStatuses() when modal opens -->
-            <option value="مسودة">📝 مسودة</option>
-            <option value="مقدم">📨 مقدم للمراجعة</option>
-            <option value="قيد المراجعة">🔍 قيد المراجعة</option>
+            <option value="مسودة">مسودة</option>
+            <option value="مقدم">مقدم للمراجعة</option>
+            <option value="قيد المراجعة">قيد المراجعة</option>
             <option value="يحتاج تعديل">↩️ يحتاج تعديل</option>
-            <option value="معتمد">✅ معتمد</option>
-            <option value="مجدول">🗓 مجدول</option>
-            <option value="منشور">🌐 منشور</option>
-            <option value="مرفوض">❌ مرفوض</option>
-            <option value="مؤرشف">🗃 مؤرشف</option>
+            <option value="معتمد">معتمد</option>
+            <option value="مجدول">مجدول</option>
+            <option value="منشور">منشور</option>
+            <option value="مرفوض">مرفوض</option>
+            <option value="مؤرشف">مؤرشف</option>
           </select>
           <!-- Shown to writers who cannot publish directly -->
-          <div id="n-status-writer-note" style="display:none;font-size:11px;color:var(--orange);margin-top:4px">
-            ⚠️ ليس لديك صلاحية النشر المباشر — قدّم للمراجعة وسيوافق عليها المحرر
+          <div id="n-status-writer-note" style="display:none;font-size:12px;color:var(--orange);margin-top:4px">
+            ليس لديك صلاحية النشر المباشر — قدّم للمراجعة وسيوافق عليها المحرر
           </div>
         </div>
         <div class="form-group">
@@ -1733,7 +1722,7 @@
             <option value="مميز">مميز</option>
             <option value="عاجل">عاجل</option>
             <option value="ابرز المقالات">ابرز المقالات</option>
-            <option value="trending">🔥 Trending (الأكثر تداولاً)</option>
+            <option value="trending">Trending (الأكثر تداولاً)</option>
           </select>
         </div>
       </div>
@@ -1746,24 +1735,24 @@
 
       <!-- Scheduled publish date — shown when status is مجدول -->
       <div class="form-group" id="n-schedule-group" style="display:none" data-perm="schedule_articles">
-        <label class="form-label">🗓 تاريخ ووقت النشر المجدول</label>
+        <label class="form-label">تاريخ ووقت النشر المجدول</label>
         <input class="form-input" id="n-schedule-date" type="datetime-local">
       </div>
 
       <!-- Extra sections (checkboxes) — publish_articles required to appear in homepage sections -->
       <div class="form-group" data-perm="publish_articles">
         <label class="form-label">إظهار أيضاً في أقسام إضافية</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:10px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-also-trending" style="width:14px;height:14px">
-            <span>🔥 الأكثر تداولاً</span>
+            <span>الأكثر تداولاً</span>
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-also-featured" style="width:14px;height:14px">
-            <span>⭐ ابرز المقالات</span>
+            <span>ابرز المقالات</span>
           </label>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">يمكن أن يظهر الخبر في أكثر من قسم في نفس الوقت (مثلاً: Hero + Trending).</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يمكن أن يظهر الخبر في أكثر من قسم في نفس الوقت (مثلاً: Hero + Trending).</div>
       </div>
 
       <!-- Dynamic custom sections checkboxes — injected by admin-sections.js -->
@@ -1774,28 +1763,28 @@
       <!-- Metadata visibility toggles -->
       <div class="form-group">
         <label class="form-label">إظهار/إخفاء تفاصيل هذا الخبر</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:10px;padding:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-show-author" checked style="width:14px;height:14px">
-            <span>✍️ اسم الكاتب</span>
+            <span>اسم الكاتب</span>
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-show-date" checked style="width:14px;height:14px">
-            <span>🕒 التاريخ</span>
+            <span>التاريخ</span>
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-show-views" checked style="width:14px;height:14px">
-            <span>👁 عدد المشاهدات</span>
+            <span>عدد المشاهدات</span>
           </label>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">خيارات العرض تنطبق على البطاقة في الصفحة الرئيسية وعلى صفحة الخبر المفتوحة.</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">خيارات العرض تنطبق على البطاقة في الصفحة الرئيسية وعلى صفحة الخبر المفتوحة.</div>
       </div>
 
     </div>
     <div class="modal-foot">
       <!-- Status is controlled by الحاله dropdown above — save always respects it -->
       <button class="btn-secondary" onclick="closeModal('news-modal')">إلغاء</button>
-      <button class="btn-primary" id="n-save-btn" onclick="saveNews()">💾 حفظ الخبر</button>
+      <button class="btn-primary" id="n-save-btn" onclick="saveNews()">حفظ الخبر</button>
     </div>
   </div>
 </div>
@@ -1825,13 +1814,13 @@
       <div class="form-group">
         <label class="form-label">لون القسم</label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#4A9EFF;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#4A9EFF')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#3DDC84;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#3DDC84')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#FF5252;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#FF5252')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#C9A84C;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#C9A84C')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#A078FF;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#A078FF')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#FF9A3C;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#FF9A3C')"></div>
-          <div class="color-opt" style="width:28px;height:28px;border-radius:8px;background:#40C8F0;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#40C8F0')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#4A9EFF;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#4A9EFF')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#3DDC84;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#3DDC84')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#FF5252;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#FF5252')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#C9A84C;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#C9A84C')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#A078FF;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#A078FF')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#FF9A3C;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#FF9A3C')"></div>
+          <div class="color-opt" style="width:28px;height:28px;border-radius:var(--radius);background:#40C8F0;cursor:pointer;border:2px solid transparent" onclick="selectColor(this,'#40C8F0')"></div>
         </div>
         <input type="hidden" id="c-color" value="#4A9EFF">
       </div>
@@ -1851,7 +1840,7 @@
 <div class="modal-overlay" id="latest-modal">
   <div class="modal" style="max-width:480px">
     <div class="modal-head">
-      <div class="modal-title">📰 إضافة نص لشريط آخر الأخبار</div>
+      <div class="modal-title">إضافة نص لشريط آخر الأخبار</div>
       <button class="modal-close" onclick="closeModal('latest-modal')">✕</button>
     </div>
     <div class="modal-body">
@@ -1879,7 +1868,7 @@
 <div class="modal-overlay" id="breaking-modal">
   <div class="modal" style="max-width:480px">
     <div class="modal-head">
-      <div class="modal-title" id="breaking-modal-title">⚡ إضافة خبر عاجل</div>
+      <div class="modal-title" id="breaking-modal-title">إضافة خبر عاجل</div>
       <button class="modal-close" onclick="closeModal('breaking-modal')">✕</button>
     </div>
     <div class="modal-body">
@@ -1888,13 +1877,13 @@
         <label class="form-label">نص الخبر العاجل *</label>
         <textarea class="form-textarea" id="b-text" placeholder="أدخل نص الخبر العاجل الذي سيظهر في الشريط الأحمر..." style="min-height:90px"></textarea>
       </div>
-      <div style="background:rgba(255,82,82,0.08);border:1px solid rgba(255,82,82,0.15);border-radius:10px;padding:10px 14px;font-size:12px;color:#FF7070;margin-top:4px">
-        ⚡ لتفعيل الشريط العاجل على الموقع، استخدم مفتاح التشغيل في صفحة الشريط العاجل
+      <div style="background:color-mix(in srgb,var(--red) 8%,transparent);border:1px solid color-mix(in srgb,var(--red) 15%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--red);margin-top:4px">
+        لتفعيل الشريط العاجل على الموقع، استخدم مفتاح التشغيل في صفحة الشريط العاجل
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn-secondary" onclick="closeModal('breaking-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="saveBreaking()">💾 حفظ</button>
+      <button class="btn-primary" onclick="saveBreaking()">حفظ</button>
     </div>
   </div>
 </div>
@@ -1957,12 +1946,12 @@
       <!-- Per-editor section access (allowedCats) -->
       <div class="form-group" style="margin-top:14px">
         <label class="form-label">الأقسام المسموح بها (إن لم تُحدد أي قسم → جميع الأقسام)</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:8px;padding:10px;max-height:160px;overflow-y:auto">
+        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px;max-height:160px;overflow-y:auto">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border-dim)">
-            <span style="font-size:11px;color:var(--text-dim)">حدد الأقسام التي يستطيع المحرر الوصول إليها</span>
+            <span style="font-size:12px;color:var(--text-dim)">حدد الأقسام التي يستطيع المحرر الوصول إليها</span>
             <div style="display:flex;gap:4px">
-              <button type="button" onclick="document.querySelectorAll('#e-cats-list input').forEach(c=>c.checked=true)" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:10px;color:var(--text-dim)">تحديد الكل</button>
-              <button type="button" onclick="document.querySelectorAll('#e-cats-list input').forEach(c=>c.checked=false)" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:10px;color:var(--text-dim)">إلغاء الكل</button>
+              <button type="button" onclick="document.querySelectorAll('#e-cats-list input').forEach(c=>c.checked=true)" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:3px 8px;cursor:pointer;font-size:12px;color:var(--text-dim)">تحديد الكل</button>
+              <button type="button" onclick="document.querySelectorAll('#e-cats-list input').forEach(c=>c.checked=false)" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:3px 8px;cursor:pointer;font-size:12px;color:var(--text-dim)">إلغاء الكل</button>
             </div>
           </div>
           <div id="e-cats-list" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>
@@ -1971,7 +1960,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn-secondary" onclick="closeModal('editor-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="saveEditor()">💾 حفظ</button>
+      <button class="btn-primary" onclick="saveEditor()">حفظ</button>
     </div>
   </div>
 </div>
@@ -1981,13 +1970,13 @@
 <div class="modal-overlay" id="email-modal">
   <div class="modal" style="max-width:560px">
     <div class="modal-head">
-      <div class="modal-title">📤 إرسال بريد للمشتركين</div>
+      <div class="modal-title">إرسال بريد للمشتركين</div>
       <button class="modal-close" onclick="closeModal('email-modal')">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
         <label class="form-label">المستقبلون</label>
-        <div id="email-recipients-info" style="background:var(--dark-3);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text-muted)">جاري التحديد...</div>
+        <div id="email-recipients-info" style="background:var(--dark-3);border-radius:var(--radius);padding:10px 12px;font-size:13px;color:var(--text-muted)">جاري التحديد...</div>
       </div>
       <div class="form-group">
         <label class="form-label">الموضوع *</label>
@@ -1997,13 +1986,13 @@
         <label class="form-label">نص الرسالة *</label>
         <textarea class="form-textarea" id="email-body" style="min-height:120px" placeholder="محتوى الرسالة..."></textarea>
       </div>
-      <div style="background:rgba(74,158,255,.08);border:1px solid rgba(74,158,255,.2);border-radius:8px;padding:12px;font-size:12px;color:var(--text-dim);margin-top:8px">
-        💡 سيتم فتح تطبيق البريد الإلكتروني الخاص بك مع جميع عناوين المستقبلين جاهزة. للإرسال الفعلي عبر API، ادمج مع خدمة مثل SendGrid أو Mailchimp.
+      <div style="background:color-mix(in srgb,var(--accent) 8%,transparent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:var(--radius);padding:12px;font-size:12px;color:var(--text-dim);margin-top:8px">
+        سيتم فتح تطبيق البريد الإلكتروني الخاص بك مع جميع عناوين المستقبلين جاهزة. للإرسال الفعلي عبر API، ادمج مع خدمة مثل SendGrid أو Mailchimp.
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn-secondary" onclick="closeModal('email-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="sendEmailToSubs()">📤 إرسال عبر تطبيق البريد</button>
+      <button class="btn-primary" onclick="sendEmailToSubs()">إرسال عبر تطبيق البريد</button>
     </div>
   </div>
 </div>
@@ -2012,7 +2001,7 @@
 <div class="modal-overlay" id="del-modal">
   <div class="modal" style="max-width:400px">
     <div class="modal-head">
-      <div class="modal-title">⚠️ تأكيد الحذف</div>
+      <div class="modal-title">تأكيد الحذف</div>
       <button class="modal-close" onclick="closeModal('del-modal')">✕</button>
     </div>
     <div class="modal-body" style="text-align:center;padding:32px 24px">
@@ -2022,7 +2011,7 @@
     </div>
     <div class="modal-foot" style="justify-content:center;gap:12px">
       <button class="btn-secondary" onclick="closeModal('del-modal')">إلغاء</button>
-      <button style="background:var(--red);color:white;border:none;padding:8px 20px;border-radius:10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer" onclick="confirmDelete()">نعم، احذف</button>
+      <button style="background:var(--red);color:white;border:none;padding:8px 20px;border-radius:var(--radius);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer" onclick="confirmDelete()">نعم، احذف</button>
     </div>
   </div>
 </div>

@@ -5,7 +5,7 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
-import { catMeta }                  from '/assets/js/site-cats.js';
+import { storyCard }                from '/assets/js/site-cards.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
 import { calcReadTime, showToast,
          toArabicDigits, parseCount,
@@ -13,7 +13,7 @@ import { calcReadTime, showToast,
 import { getBookmarks, saveBookmarks,
          getLikedByMe,  saveLikedByMe } from '/modules/storage.js';
 import { db }                       from '/modules/firebase.js';
-import { escHtml, toNum, cleanHtml } from '/modules/sanitize.js';
+import { escHtml, cleanHtml } from '/modules/sanitize.js';
 import { doc, getDoc, setDoc, increment }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -29,6 +29,8 @@ export function _updateProgress() {
   const pct = max > 0 ? page.scrollTop / max : 0;
   prog.style.transform = `scaleX(${pct})`;
 }
+
+const _viewsText = v => `${v} مشاهدة`;
 
 // ─── VIEW COUNTER ────────────────────────────────────────────────
 export function _incrementArticleViews(article) {
@@ -47,7 +49,7 @@ export function _incrementArticleViews(article) {
 
   // Update visible views pill in the article page
   const viewsPill = document.querySelector('#article-meta .views-pill');
-  if (viewsPill) viewsPill.textContent = '👁 ' + article.views;
+  if (viewsPill) viewsPill.textContent = _viewsText(article.views);
 
   // Persist locally so trending section reflects real readership
   try {
@@ -119,12 +121,7 @@ export function _applyInteractionToggles() {
 // ─── ARTICLE BODY BUILDER ─────────────────────────────────────────
 export function buildArticleBody(a) {
   if (a.content && a.content.trim() && a.content.trim() !== '<br>') return cleanHtml(a.content);
-  return `<p>${cleanHtml(a.excerpt) || escHtml(a.title)}</p>
-    <p>تُعدّ هذه التطورات من أبرز ما شهده قطاع التكنولوجيا خلال الفترة الأخيرة، إذ تفتح آفاقاً جديدة أمام الباحثين والمطورين.</p>
-    <h2>التفاصيل الكاملة</h2>
-    <p>تشير التقارير إلى أن هذا الإنجاز جاء بعد شهور من العمل المتواصل مع استثمارات ضخمة في البنية التحتية.</p>
-    <blockquote>"هذا التطور يمثل نقلة نوعية حقيقية في مسيرة الابتكار التقني."</blockquote>
-    <p>ويرى المحللون أن التداعيات ستكون واسعة النطاق على مستوى الصناعة العالمية.</p>`;
+  return ''; // the summary above already says all there is; never pad a story with invented text
 }
 
 // ─── OPEN ARTICLE ─────────────────────────────────────────────────
@@ -137,7 +134,6 @@ export function openArticle(article) {
     document.body.style.overflow = '';
   }
 
-  const m = catMeta(article.cat);
   document.getElementById('article-cat').textContent          = article.cat || '';
   document.getElementById('article-title').textContent        = article.title || '';
   document.getElementById('article-topbar-title').textContent = article.title || '';
@@ -163,21 +159,15 @@ export function openArticle(article) {
   const showViews  = article.showViews  !== false;
 
   document.getElementById('article-meta').innerHTML =
-    `${showAuthor ? `<span>✍️ ${escHtml(article.author || '')}</span>` : ''}
-     ${showDate   ? `<span>🕐 ${escHtml(article.date   || '')}</span>` : ''}
-     ${showViews  ? `<span class="views-pill">👁 ${escHtml(views)}</span>` : ''}
-     <span class="read-time">⏱ ${escHtml(readTime)}</span>`;
+    `${showAuthor && article.author ? `<span class="by">${escHtml(article.author)}</span>` : ''}
+     ${showDate   && article.date   ? `<span>${escHtml(article.date)}</span>` : ''}
+     ${article.isFooterPage ? '' : `<span>${escHtml(readTime)}</span>`}
+     ${showViews && !article.isFooterPage ? `<span class="views-pill">${escHtml(_viewsText(views))}</span>` : ''}`;
 
   // Hero image
   const img = document.getElementById('article-hero-img');
-  if (article.thumbnail) {
-    img.style.background = 'none';
-    img.innerHTML = `<img src="${escHtml(article.thumbnail)}" alt="${escHtml(article.title)}"
-      style="width:100%;height:100%;object-fit:cover">`;
-  } else {
-    img.style.background = m.bg;
-    img.innerHTML = `<span style="font-size:80px">${escHtml(m.icon)}</span>`;
-  }
+  img.hidden = !article.thumbnail;
+  img.innerHTML = article.thumbnail ? `<img src="${escHtml(article.thumbnail)}" alt="">` : '';
 
   document.getElementById('article-body').innerHTML = buildArticleBody(article);
 
@@ -205,6 +195,7 @@ export function openArticle(article) {
   page.style.display = 'block';
   page.scrollTop     = 0;
   document.body.style.overflow = 'hidden';
+  page.focus({ preventScroll: true });
 
   // Reading progress bar
   const prog = document.getElementById('reading-progress');
@@ -244,7 +235,7 @@ export function closeArticle() {
   page.removeEventListener('scroll', _updateProgress);
   history.replaceState(null, '', location.pathname);
   _resetArticleMetaTags();
-  window.scrollTo({ top: window._scrollPos || 0, behavior: 'smooth' });
+  window.scrollTo({ top: window._scrollPos || 0 });
 }
 
 // ─── OPEN BY ID (from any card onclick) ──────────────────────────
@@ -254,37 +245,6 @@ export function openById(id) {
   const all   = getNewsData();
   const found = all.find(x => String(x.id) === String(id));
   if (found) openArticle(found);
-}
-
-// ─── OPEN FROM HERO / WIDE CARD (fallbacks before Firebase loads) ──
-export function openArticleFromEl(el) {
-  const pub     = getNewsData().filter(n => n.status === 'منشور');
-  const article = pub.find(n => n.priority === 'عاجل') || pub[0];
-  if (article) { openArticle(article); return; }
-  openArticle({
-    cat:     el.querySelector('.hero-category')?.textContent || 'تقنية',
-    title:   el.querySelector('.hero-title')?.textContent    || '',
-    author:  (el.querySelectorAll('.hero-meta span')[0]?.textContent || '').replace('✍️ ', ''),
-    date: '', views: '٠',
-    excerpt: el.querySelector('.hero-excerpt')?.textContent  || '',
-  });
-}
-
-export function openArticleFromWide(el) {
-  const pub      = getNewsData().filter(n => n.status === 'منشور');
-  if (!pub.length) return;
-  const pinnedId = (_fb.site && _fb.site.wide_pinned) || localStorage.getItem('atq_wide_pinned');
-  const hero     = pub.find(n => n.priority === 'عاجل') || pub[0];
-  const feat     = (pinnedId ? pub.find(n => String(n.id) === pinnedId) : null)
-                || pub.find(n => n.priority === 'مميز' && n !== hero)
-                || null;
-  if (feat) { openArticle(feat); return; }
-  openArticle({
-    cat:     el.querySelector('.card-tags span')?.textContent  || 'تقنية',
-    title:   el.querySelector('.wide-title')?.textContent      || '',
-    author: '', date: '', views: '٠',
-    excerpt: el.querySelector('.wide-excerpt')?.textContent    || '',
-  });
 }
 
 // ─── SHARE ───────────────────────────────────────────────────────
@@ -301,7 +261,7 @@ export function shareArticle(platform) {
   if (platform === 'copy') {
     navigator.clipboard?.writeText(location.href).then(() => {
       const btn = document.getElementById('copy-link-btn');
-      if (btn) { btn.textContent = '✅ تم النسخ'; setTimeout(() => btn.textContent = '📎 نسخ الرابط', 2000); }
+      if (btn) { btn.textContent = 'تم النسخ'; setTimeout(() => btn.textContent = 'نسخ الرابط', 2000); }
     });
     return;
   }
@@ -341,11 +301,9 @@ function _refreshLikeUI(count) {
   const n     = count !== undefined ? count : (_likesCache[key] || 0);
   const liked = !!mine[key];
   const lc    = document.getElementById('like-count');
-  const heart = document.getElementById('like-heart');
   const btn   = document.getElementById('like-btn');
   if (lc)    lc.textContent    = toArabicDigits(n > 0 ? formatCount(n) : '٠');
-  if (heart) heart.textContent  = '👍'; // hand emoji always shown, liked state shown via btn.classList
-  if (btn)   btn.classList.toggle('liked', liked);
+  if (btn) { btn.classList.toggle('liked', liked); btn.setAttribute('aria-pressed', String(liked)); }
 }
 
 export async function loadLikeCountForArticle(article) {
@@ -369,12 +327,6 @@ export async function toggleArticleLike() {
   saveLikedByMe(mine);
   _refreshLikeUI(next);
 
-  // Animate heart on like
-  if (!liked) {
-    const heart = document.getElementById('like-heart');
-    if (heart) { heart.style.transform = 'scale(1.3)'; setTimeout(() => heart.style.transform = '', 180); }
-  }
-
   // Persist to Firebase
   try {
     await setDoc(doc(db, _LIKES_COL, key), { count: increment(liked ? -1 : 1) }, { merge: true });
@@ -389,7 +341,7 @@ export function _updateBookmarkBtn(article) {
   const btn = document.getElementById('bookmark-btn');
   if (!btn) return;
   const saved = getBookmarks();
-  btn.textContent = saved.find(x => String(x.id) === String(article.id)) ? '✅ محفوظ' : '🔖 حفظ';
+  btn.textContent = saved.find(x => String(x.id) === String(article.id)) ? 'محفوظ' : 'حفظ';
 }
 
 export function toggleBookmark() {
@@ -400,13 +352,13 @@ export function toggleBookmark() {
   const btn    = document.getElementById('bookmark-btn');
   if (exists) {
     saved = saved.filter(x => String(x.id) !== String(art.id));
-    if (btn) btn.textContent = '🔖 حفظ';
+    if (btn) btn.textContent = 'حفظ';
     showToast('تم إزالة الخبر من المحفوظات');
   } else {
     saved.unshift({ id: art.id, title: art.title, cat: art.cat, date: art.date, thumbnail: art.thumbnail || '' });
     if (saved.length > 50) saved = saved.slice(0, 50);
-    if (btn) btn.textContent = '✅ محفوظ';
-    showToast('✅ تم حفظ الخبر — اقرأه لاحقاً');
+    if (btn) btn.textContent = 'محفوظ';
+    showToast('تم حفظ الخبر — اقرأه لاحقاً');
   }
   saveBookmarks(saved);
 }
@@ -417,9 +369,8 @@ export function submitComment() {
   const list = document.getElementById('comments-list');
   if (!inp || !list || !inp.value.trim()) return;
   const div = document.createElement('div');
-  div.style.cssText = 'background:var(--dark-3);border:1px solid var(--border-dim);border-radius:10px;padding:12px 16px';
-  div.innerHTML = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">زائر · الآن</div>
-    <div style="font-size:14px;color:var(--text-muted)">${escHtml(inp.value.trim())}</div>`;
+  div.className = 'comment';
+  div.innerHTML = `<b>زائر</b><p>${escHtml(inp.value.trim())}</p>`;
   list.prepend(div);
   inp.value = '';
 }
@@ -437,22 +388,5 @@ export function renderSuggestedNews(article) {
   const pool     = [...sameCat, ...others].slice(0, count);
   if (!pool.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  scroll.innerHTML = pool.map(n => {
-    _reg(n);
-    const m  = catMeta(n.cat);
-    const bg = n.thumbnail
-      ? `<img class="trending-card-bg" src="${escHtml(n.thumbnail)}" alt="">`
-      : `<div class="trending-card-bg" style="background:${escHtml(m.bg)};display:flex;align-items:center;justify-content:center;font-size:60px">${escHtml(m.icon)}</div>`;
-    return `<div class="trending-card" onclick="openById(${toNum(n.id)})">
-      ${bg}
-      <div class="trending-card-overlay">
-        <div class="trending-card-cat">${escHtml(n.cat)}</div>
-        <div class="trending-card-title">${escHtml(n.title)}</div>
-      </div>
-    </div>`;
-  }).join('');
-  setTimeout(() => {
-    scroll.scrollLeft = scroll.scrollWidth; // RTL: start at rightmost
-    if (typeof window._renderScrollDots === 'function') window._renderScrollDots('suggested-scroll', 'suggested-dots');
-  }, 30);
+  scroll.innerHTML = pool.map(n => storyCard(n, 'g')).join('');
 }

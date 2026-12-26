@@ -52,12 +52,8 @@ export function checkBreaking() {
   if (breakingContainer) {
     breakingContainer.innerHTML = allActive.map(b => `
       <div class="breaking-row">
-        <div class="breaking-label" style="flex-shrink:0">
-          <div class="breaking-pulse"></div>
-          عاجل
-        </div>
-        <div style="flex:1;color:white;font-size:14px;font-weight:700;padding:0 16px;
-          white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.text)}</div>
+        <b>عاجل</b>
+        <span>${escHtml(b.text)}</span>
       </div>`).join('');
   }
 

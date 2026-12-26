@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>إدارة الأعضاء والصلاحيات — RBAC</title>
 
+<link rel="stylesheet" href="/assets/css/tokens.css">
 <link rel="stylesheet" href="/assets/css/rbac.css">
 </head>
 <body>
@@ -12,7 +13,6 @@
 <!-- ── STANDALONE LOGIN ───────────────────────────────────── -->
 <div id="standalone-login">
   <div class="login-card">
-    <div class="lc-lock">🔐</div>
     <h2>إدارة الأعضاء والصلاحيات</h2>
     <p>هذه الصفحة مقيّدة للمدراء فقط. يرجى تسجيل الدخول للمتابعة.</p>
     <input class="form-input" id="rl-user" type="email" dir="ltr" placeholder="البريد الإلكتروني" autocomplete="username"
@@ -28,7 +28,7 @@
 
 <!-- ── TOP BAR ────────────────────────────────────────── -->
 <div id="rbac-topbar">
-  <div class="logo">🔐 <span>RBAC</span></div>
+  <div class="logo"><span>RBAC</span></div>
   <div class="breadcrumb">
     <span>لوحة التحكم</span>
     <span style="color:var(--border)">›</span>
@@ -36,24 +36,24 @@
   </div>
   <div class="spacer"></div>
   <div class="cur-user" id="cur-user-display" style="display:none">
-    <div class="avatar" id="topbar-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">م</div>
+    <div class="avatar" id="topbar-avatar" style="background:var(--mint);color:var(--petrol)">م</div>
     <div>
       <div style="font-size:13px;font-weight:600" id="topbar-name">—</div>
-      <div style="font-size:10px;color:var(--text-dim)" id="topbar-role">—</div>
+      <div style="font-size:12px;color:var(--text-dim)" id="topbar-role">—</div>
     </div>
   </div>
-  <button class="btn-back" id="rbac-theme-btn" onclick="toggleRbacTheme()" title="تبديل السمة">🌙 فاتح</button>
-  <button class="btn-back" id="rbac-logout-btn" onclick="doRbacLogout()" style="display:none;color:var(--red);border-color:rgba(255,82,82,0.3)">⏻ خروج</button>
+  <button class="btn-back" id="rbac-theme-btn" onclick="toggleRbacTheme()" title="تبديل السمة">فاتح</button>
+  <button class="btn-back" id="rbac-logout-btn" onclick="doRbacLogout()" style="display:none;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)">خروج</button>
   <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">← لوحة التحكم</button>
 </div>
 
 <!-- ── TAB BAR ────────────────────────────────────────── -->
 <div id="tab-bar">
-  <button class="tab-btn active" onclick="switchTab('users',this)"><span class="tab-icon">👥</span> الأعضاء</button>
-  <button class="tab-btn" onclick="switchTab('roles',this)"><span class="tab-icon">🏅</span> الأدوار</button>
-  <button class="tab-btn" onclick="switchTab('matrix',this)"><span class="tab-icon">🔑</span> مصفوفة الصلاحيات</button>
-  <button class="tab-btn" onclick="switchTab('log',this)"><span class="tab-icon">📋</span> سجل النشاط</button>
-  <button class="tab-btn" onclick="switchTab('password',this)"><span class="tab-icon">🔑</span> تغيير كلمة المرور</button>
+  <button class="tab-btn active" onclick="switchTab('users',this)">الأعضاء</button>
+  <button class="tab-btn" onclick="switchTab('roles',this)">الأدوار</button>
+  <button class="tab-btn" onclick="switchTab('matrix',this)">مصفوفة الصلاحيات</button>
+  <button class="tab-btn" onclick="switchTab('log',this)">سجل النشاط</button>
+  <button class="tab-btn" onclick="switchTab('password',this)">تغيير كلمة المرور</button>
 </div>
 
 <!-- ── MAIN ───────────────────────────────────────────── -->
@@ -61,7 +61,6 @@
 
   <!-- Access Denied -->
   <div id="access-denied">
-    <div class="ad-icon">🔒</div>
     <h2>وصول مقيّد</h2>
     <p>ليس لديك صلاحية الوصول إلى هذه الصفحة. يرجى التواصل مع المدير العام.</p>
     <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">العودة للوحة التحكم</button>
@@ -89,7 +88,7 @@
   <div id="tab-roles" class="tab-pane">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div>
-        <div style="font-size:16px;font-weight:800;color:var(--text)">التسلسل الهرمي للأدوار</div>
+        <div style="font-size:16px;font-weight:700;color:var(--text)">التسلسل الهرمي للأدوار</div>
         <div style="font-size:12px;color:var(--text-dim);margin-top:3px">يرث كل دور صلاحيات الدور الأدنى منه في الهرمية</div>
       </div>
       <button class="btn-primary" id="add-role-btn" onclick="openRoleModal()" style="display:none">＋ إضافة دور جديد</button>
@@ -101,13 +100,13 @@
   <div id="tab-matrix" class="tab-pane">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <div>
-        <div style="font-size:16px;font-weight:800;color:var(--text)">مصفوفة الصلاحيات</div>
+        <div style="font-size:16px;font-weight:700;color:var(--text)">مصفوفة الصلاحيات</div>
         <div style="font-size:12px;color:var(--text-dim);margin-top:3px">تحكم في صلاحيات كل دور — ✅ ممنوح &nbsp; ❌ محجوب</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <span id="matrix-edit-hint" style="font-size:11px;color:var(--text-dim)"></span>
-        <button class="btn-primary" id="matrix-edit-btn" onclick="toggleMatrixEdit()" style="display:none">✏️ تعديل</button>
-        <button class="btn-secondary" id="matrix-save-btn" onclick="saveMatrix()" style="display:none">💾 حفظ التغييرات</button>
+        <span id="matrix-edit-hint" style="font-size:12px;color:var(--text-dim)"></span>
+        <button class="btn-primary" id="matrix-edit-btn" onclick="toggleMatrixEdit()" style="display:none">تعديل</button>
+        <button class="btn-secondary" id="matrix-save-btn" onclick="saveMatrix()" style="display:none">حفظ التغييرات</button>
       </div>
     </div>
     <div id="matrix-wrap">
@@ -128,7 +127,7 @@
         <option value="perm">تغيير صلاحية</option>
         <option value="suspend">تعليق/تفعيل</option>
       </select>
-      <button class="btn-secondary" onclick="clearLog()" id="clear-log-btn" style="display:none">🗑 مسح السجل</button>
+      <button class="btn-secondary" onclick="clearLog()" id="clear-log-btn" style="display:none">مسح السجل</button>
     </div>
     <div id="log-table-wrap">
       <table id="log-table">
@@ -145,10 +144,10 @@
     <div style="max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
       <!-- Own password change -->
       <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:24px">
-        <div style="font-size:16px;font-weight:800;color:var(--text);margin-bottom:4px">🔑 تغيير كلمة مرورك</div>
+        <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px">تغيير كلمة مرورك</div>
         <div style="font-size:12px;color:var(--text-dim);margin-bottom:20px">تغيير كلمة المرور الخاصة بحسابك الحالي</div>
-        <div id="pw-rbac-error"   style="display:none;background:rgba(255,82,82,0.1);border:1px solid rgba(255,82,82,0.25);border-radius:8px;padding:10px 14px;font-size:13px;color:#FF7070;margin-bottom:14px"></div>
-        <div id="pw-rbac-success" style="display:none;background:rgba(61,220,132,0.1);border:1px solid rgba(61,220,132,0.25);border-radius:8px;padding:10px 14px;font-size:13px;color:#3DDC84;margin-bottom:14px"></div>
+        <div id="pw-rbac-error"   style="display:none;background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 25%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:14px"></div>
+        <div id="pw-rbac-success" style="display:none;background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--green);margin-bottom:14px"></div>
         <div class="form-group">
           <label class="form-label">كلمة المرور الحالية *</label>
           <input class="form-input" type="password" id="rbac-pw-current" placeholder="••••••••">
@@ -168,7 +167,7 @@
       </div>
       <!-- Manager only: change other member passwords -->
       <div id="admin-pw-section" style="display:none;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:24px">
-        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">🔐 إعادة تعيين كلمة مرور عضو</div>
+        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">إعادة تعيين كلمة مرور عضو</div>
         <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">يصل إلى العضو رابط بالبريد ليختار كلمة مرور جديدة</div>
         <div class="form-group">
           <label class="form-label">اختر العضو</label>
@@ -194,7 +193,7 @@
 
       <!-- Avatar preview -->
       <div style="display:flex;justify-content:center;margin-bottom:16px">
-        <div id="u-avatar-preview" class="avatar" style="width:56px;height:56px;font-size:22px;background:rgba(201,168,76,0.15);color:var(--gold)">م</div>
+        <div id="u-avatar-preview" class="avatar" style="width:56px;height:56px;font-size:22px;background:color-mix(in srgb,var(--brand) 15%,transparent);color:var(--brand)">م</div>
       </div>
 
       <div class="form-row">
@@ -235,13 +234,13 @@
 
       <!-- Allowed categories -->
       <div class="form-group" id="cats-section">
-        <label class="form-label">أقسام الأخبار المسموح بها <span style="font-size:10px;color:var(--text-dim)">(بدون تحديد = جميع الأقسام)</span></label>
-        <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:8px;padding:10px">
+        <label class="form-label">أقسام الأخبار المسموح بها <span style="font-size:12px;color:var(--text-dim)">(بدون تحديد = جميع الأقسام)</span></label>
+        <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px">
           <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-            <span style="font-size:11px;color:var(--text-dim)">الأقسام التي يمكن النشر فيها</span>
+            <span style="font-size:12px;color:var(--text-dim)">الأقسام التي يمكن النشر فيها</span>
             <div style="display:flex;gap:6px">
-              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:10px" onclick="selectAllCats(true)">الكل</button>
-              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:10px" onclick="selectAllCats(false)">لا شيء</button>
+              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:12px" onclick="selectAllCats(true)">الكل</button>
+              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:12px" onclick="selectAllCats(false)">لا شيء</button>
             </div>
           </div>
           <div class="cats-grid" id="u-cats-list"></div>
@@ -251,18 +250,18 @@
       <!-- Custom permissions override (collapsible) -->
       <div class="form-group">
         <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:8px 0" onclick="togglePermOverride()">
-          <label class="form-label" style="cursor:pointer;margin:0">🔑 تخصيص الصلاحيات يدوياً <span style="font-size:10px;color:var(--text-dim)">(اختياري — يُلغي صلاحيات الدور الافتراضية)</span></label>
+          <label class="form-label" style="cursor:pointer;margin:0">تخصيص الصلاحيات يدوياً <span style="font-size:12px;color:var(--text-dim)">(اختياري — يُلغي صلاحيات الدور الافتراضية)</span></label>
           <span id="perm-toggle-icon" style="color:var(--text-dim)">▼</span>
         </div>
-        <div id="perm-override-panel" style="display:none;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:8px;padding:12px;margin-top:4px">
+        <div id="perm-override-panel" style="display:none;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;margin-top:4px">
           <div style="display:flex;justify-content:space-between;margin-bottom:8px">
             <label class="check-row" style="gap:8px">
-              <input type="checkbox" id="u-use-custom-perms" onchange="toggleCustomPerms(this.checked)" style="width:14px;height:14px;accent-color:var(--gold)">
+              <input type="checkbox" id="u-use-custom-perms" onchange="toggleCustomPerms(this.checked)" style="width:14px;height:14px;accent-color:var(--brand)">
               <span style="font-size:12px;color:var(--text-muted)">تفعيل الصلاحيات المخصصة</span>
             </label>
             <div style="display:flex;gap:6px" id="perm-select-btns" style="display:none">
-              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:10px" onclick="selectAllPerms(true)">منح الكل</button>
-              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:10px" onclick="selectAllPerms(false)">سحب الكل</button>
+              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:12px" onclick="selectAllPerms(true)">منح الكل</button>
+              <button type="button" class="btn-secondary" style="padding:2px 8px;font-size:12px" onclick="selectAllPerms(false)">سحب الكل</button>
             </div>
           </div>
           <div class="perm-override-grid" id="u-perms-list"></div>
@@ -272,7 +271,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn-secondary" onclick="closeUserModal()">إلغاء</button>
-      <button class="btn-primary" onclick="saveUser()">💾 حفظ</button>
+      <button class="btn-primary" onclick="saveUser()">حفظ</button>
     </div>
   </div>
 </div>
@@ -312,14 +311,14 @@
       </div>
       <div class="form-group">
         <label class="form-label">الصلاحيات الافتراضية</label>
-        <div id="r-perms-list" style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:8px;padding:10px;max-height:200px;overflow-y:auto">
+        <div id="r-perms-list" style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px;max-height:200px;overflow-y:auto">
           <div class="perm-override-grid" id="r-perms-grid"></div>
         </div>
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn-secondary" onclick="closeModal('role-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="saveRole()">💾 حفظ</button>
+      <button class="btn-primary" onclick="saveRole()">حفظ</button>
     </div>
   </div>
 </div>

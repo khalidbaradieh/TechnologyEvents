@@ -170,9 +170,9 @@ function renderStats() {
   const el = document.getElementById('stats-row');
   const stats = [
     { val: total,  lbl: 'إجمالي الأعضاء',    dot: null,          clr: '' },
-    { val: active, lbl: 'الأعضاء النشطون',   dot: '#3DDC84',     clr: '' },
-    { val: total - active, lbl: 'موقوفون',   dot: '#FF5252',     clr: '' },
-    ...rbacRoles.map(r => ({ val: roleCounts[r.id] || 0, lbl: r.name, dot: r.color, clr: r.color })),
+    { val: active, lbl: 'الأعضاء النشطون',   dot: 'var(--green)',     clr: '' },
+    { val: total - active, lbl: 'موقوفون',   dot: 'var(--red)',     clr: '' },
+    ...rbacRoles.map(r => ({ val: roleCounts[r.id] || 0, lbl: r.name, dot: r.color, clr: '' })),
   ];
   el.innerHTML = stats.map(s => `
     <div class="stat-card" style="${escHtml(s.clr ? 'border-color:' + s.clr + '33' : '')}">
@@ -194,7 +194,7 @@ function renderUsers() {
 
   const grid = document.getElementById('users-grid');
   if (!list.length) {
-    grid.innerHTML = '<div class="empty-state"><div class="es-icon">👥</div><p>لا توجد نتائج</p></div>';
+    grid.innerHTML = '<div class="empty-state"><p>لا توجد نتائج</p></div>';
     return;
   }
 
@@ -215,17 +215,17 @@ function renderUsers() {
 
     return `<div class="user-card" style="--role-color:${escHtml(role.color)}">
       <div class="card-top">
-        <div class="avatar" style="background:${escHtml(role.color)}22;color:${escHtml(role.color)};width:42px;height:42px;font-size:15px">${escHtml(initials)}</div>
+        <div class="avatar" style="background:${escHtml(role.color)}22;color:var(--text);width:42px;height:42px;font-size:15px">${escHtml(initials)}</div>
         <div style="flex:1;overflow:hidden">
           <div class="card-name">${escHtml(u.name)}</div>
           <div class="card-username">@${escHtml(u.user || '—')}</div>
         </div>
-        <span class="status-dot" style="background:${escHtml(active ? '#3DDC84' : '#FF5252')}"></span>
+        <span class="status-dot" style="background:${escHtml(active ? 'var(--green)' : 'var(--red)')}"></span>
       </div>
       <div class="card-email" title="${escHtml(u.email || '')}">${escHtml(u.email || '—')}</div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span class="role-badge" style="background:${escHtml(role.color)}18;color:${escHtml(role.color)};border:1px solid ${escHtml(role.color)}44">${escHtml(role.icon)} ${escHtml(role.name)}</span>
-        <span style="font-size:11px;color:var(--text-dim)">${escHtml(active ? '● نشط' : '○ موقوف')}</span>
+        <span class="role-badge" style="background:${escHtml(role.color)}18;color:var(--text);border:1px solid ${escHtml(role.color)}44">${escHtml(role.icon)} ${escHtml(role.name)}</span>
+        <span style="font-size:12px;color:var(--text-dim)">${escHtml(active ? '● نشط' : '○ موقوف')}</span>
       </div>
       <div class="perm-tags">${permPrev}</div>
       <div class="user-meta">
@@ -234,8 +234,8 @@ function renderUsers() {
         <span>${escHtml(u.lastActive ? new Date(u.lastActive).toLocaleDateString('ar-EG') : '—')}</span>
       </div>
       <div class="card-actions">
-        ${canEdit ? `<button class="btn-icon" onclick="editUser(${toNum(u.id)})" title="تعديل">✏️ تعديل</button>` : ''}
-        ${canEdit ? `<button class="btn-icon ${escHtml(active ? '' : 'success')}" onclick="toggleUserActive(${toNum(u.id)})" title="${escHtml(active ? 'تعليق' : 'تفعيل')}">${escHtml(active ? '⏸ تعليق' : '▶ تفعيل')}</button>` : ''}
+        ${canEdit ? `<button class="btn-icon" onclick="editUser(${toNum(u.id)})" title="تعديل">تعديل</button>` : ''}
+        ${canEdit ? `<button class="btn-icon ${escHtml(active ? '' : 'success')}" onclick="toggleUserActive(${toNum(u.id)})" title="${escHtml(active ? 'تعليق' : 'تفعيل')}">${escHtml(active ? 'تعليق' : '▶ تفعيل')}</button>` : ''}
         ${canDelete ? `<button class="btn-icon danger" onclick="deleteUser(${toNum(u.id)})" title="حذف">🗑</button>` : ''}
       </div>
     </div>`;
@@ -262,7 +262,7 @@ function renderRoles() {
     return `<div class="role-row" style="--role-clr:${escHtml(r.color)}">
       <div class="role-icon">${escHtml(r.icon)}</div>
       <div class="role-info">
-        <div class="role-name" style="color:${escHtml(r.color)}">${escHtml(r.name)}</div>
+        <div class="role-name">${escHtml(r.name)}</div>
         <div class="role-desc">${escHtml(r.desc)}</div>
         <div class="role-level-bar"><div class="role-level-fill" style="width:${escHtml(pct)}%;background:${escHtml(r.color)}"></div></div>
       </div>
@@ -305,7 +305,7 @@ function renderMatrix() {
     PERMISSIONS.filter(p => p.group === grp).forEach(p => {
       // manage_roles row: only editable by manager
       const isManageRolesPerm = p.id === 'manage_roles';
-      html += `<tr><td class="perm-label">${escHtml(p.icon)} ${escHtml(p.label)}${isManageRolesPerm && !_isManager() ? ' <span style="font-size:10px;color:var(--text-dim)">(للمدير العام فقط)</span>' : ''}</td>`;
+      html += `<tr><td class="perm-label">${escHtml(p.icon)} ${escHtml(p.label)}${isManageRolesPerm && !_isManager() ? ' <span style="font-size:12px;color:var(--text-dim)">(للمدير العام فقط)</span>' : ''}</td>`;
       visibleRoles.forEach(r => {
         const rPerms    = matrixEditing ? (draft[r.id] || r.perms) : r.perms;
         const has       = rPerms.includes('*') || rPerms.includes(p.id);
@@ -419,7 +419,7 @@ function buildRoleSelector(selectedId) {
            style="--opt-color:${escHtml(r.color)};--opt-rgb:${escHtml(colorMap[r.id] || '201,168,76')}"
            onclick="selectRole('${escJs(r.id)}')">
         <div class="ro-icon">${escHtml(r.icon)}</div>
-        <div class="ro-name" style="color:${escHtml(r.color)}">${escHtml(r.name)}</div>
+        <div class="ro-name">${escHtml(r.name)}</div>
         <div class="ro-level">مستوى ${escHtml(r.level)}</div>
       </div>`).join('');
 
@@ -437,9 +437,9 @@ function buildCatsList(selected) {
   const set = new Set(selected);
   document.getElementById('u-cats-list').innerHTML = catsData.map(c =>
     `<label class="check-row">
-      <input type="checkbox" value="${escHtml(c.name)}" ${escHtml(set.has(c.name) ? 'checked' : '')} style="accent-color:var(--gold)">
+      <input type="checkbox" value="${escHtml(c.name)}" ${escHtml(set.has(c.name) ? 'checked' : '')} style="accent-color:var(--brand)">
       <span>${escHtml(c.icon || '📂')} ${escHtml(c.name)}</span>
-    </label>`).join('') || '<span style="font-size:11px;color:var(--text-dim)">لا توجد أقسام</span>';
+    </label>`).join('') || '<span style="font-size:12px;color:var(--text-dim)">لا توجد أقسام</span>';
 }
 
 function buildPermsList(selected, enabled, addSelected, denySelected) {
@@ -465,7 +465,7 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   grps.forEach(g => {
     html += `<div class="section-label" style="grid-column:1/-1">${escHtml(g)}</div>`;
     PERMISSIONS.filter(p => p.group === g).forEach(p => {
-      html += _permRow(p, 'perm-custom-cb', set.has(p.id), enabled, 'var(--gold)');
+      html += _permRow(p, 'perm-custom-cb', set.has(p.id), enabled, 'var(--brand)');
     });
   });
   document.getElementById('u-perms-list').innerHTML = html;
@@ -477,7 +477,7 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   if (addEl) {
     let addHtml = '';
     grps.forEach(g => {
-      addHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--green)">${escHtml(g)}</div>`;
+      addHtml += `<div class="section-label" style="grid-column:1/-1;font-size:12px;color:var(--green)">${escHtml(g)}</div>`;
       PERMISSIONS.filter(p => p.group === g).forEach(p => {
         addHtml += _permRow(p, 'perm-add-cb', addSet.has(p.id), true, 'var(--green)');
       });
@@ -490,7 +490,7 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   if (denyEl) {
     let denyHtml = '';
     grps.forEach(g => {
-      denyHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--red)">${escHtml(g)}</div>`;
+      denyHtml += `<div class="section-label" style="grid-column:1/-1;font-size:12px;color:var(--red)">${escHtml(g)}</div>`;
       PERMISSIONS.filter(p => p.group === g).forEach(p => {
         // manage_roles: non-managers CAN deny it (denying is always safe); only granting is restricted
         denyHtml += `<label class="check-row">
@@ -528,27 +528,27 @@ window.selectAllPerms = function(val) {
 window.updateAvatarPreview = function() {
   const name    = document.getElementById('u-name').value.trim();
   const role    = rbacRoles.find(r => r.id === _uSelectedRole);
-  const color   = role?.color || '#C9A84C';
+  const color   = role?.color || '#0E5B60';
   const initials= name.split(' ').slice(0,2).map(w=>w[0]||'').join('') || '?';
   const el      = document.getElementById('u-avatar-preview');
-  if (el) { el.textContent = initials; el.style.background = color + '22'; el.style.color = color; }
+  if (el) { el.textContent = initials; el.style.background = color + '22'; el.style.color = 'var(--text)'; }
 };
 
 async function saveUser() {
   const name  = document.getElementById('u-name').value.trim();
   const uname = document.getElementById('u-username').value.trim();
   const email = document.getElementById('u-email').value.trim();
-  if (!name || !uname || !email) { toast('⚠️ الرجاء تعبئة الحقول المطلوبة'); return; }
+  if (!name || !uname || !email) { toast('الرجاء تعبئة الحقول المطلوبة'); return; }
 
   const eid    = document.getElementById('u-edit-id').value;
   const pass   = document.getElementById('u-pass').value;
   const active = document.getElementById('u-active').checked;
   const role   = rbacRoles.find(r => r.id === _uSelectedRole) || rbacRoles[rbacRoles.length - 1];
-  if (!eid && pass && pass.length < MIN_PASSWORD) { toast(`⚠️ كلمة المرور ${MIN_PASSWORD} أحرف على الأقل`); return; }
+  if (!eid && pass && pass.length < MIN_PASSWORD) { toast(`كلمة المرور ${MIN_PASSWORD} أحرف على الأقل`); return; }
 
   // Security: non-manager cannot assign a role at or above their own level
   if (!_isManager() && role.level >= _myLevel()) {
-    toast('🚫 لا يمكنك تعيين دور مساوٍ أو أعلى من مستواك');
+    toast('لا يمكنك تعيين دور مساوٍ أو أعلى من مستواك');
     return;
   }
 
@@ -575,7 +575,7 @@ async function saveUser() {
       // Security: non-manager cannot edit users at/above their own level
       const existingRole = rbacRoles.find(r => r.id === existing.roleId);
       if (!_isManager() && existingRole && existingRole.level >= _myLevel()) {
-        toast('🚫 لا يمكنك تعديل هذا المستخدم — رتبته مساوية أو أعلى من رتبتك');
+        toast('لا يمكنك تعديل هذا المستخدم — رتبته مساوية أو أعلى من رتبتك');
         return;
       }
       const updated = {
@@ -592,10 +592,10 @@ async function saveUser() {
       try { await saveMember(existing.uid, updated); }
       catch(e) { toast(authMessage(e)); return; }
       logActivity('edit', `تعديل بيانات العضو: ${name}`);
-      toast('✅ تم تحديث بيانات العضو');
+      toast('تم تحديث بيانات العضو');
     }
   } else {
-    if (users.find(u => u.user === uname)) { toast('⚠️ اسم المستخدم محجوز مسبقاً'); return; }
+    if (users.find(u => u.user === uname)) { toast('اسم المستخدم محجوز مسبقاً'); return; }
     const obj = {
       id:         Date.now(),
       name, user: uname, email,
@@ -621,7 +621,7 @@ async function saveUser() {
     } catch(e) { toast(authMessage(e)); return; }
     finally { if (btn) btn.disabled = false; }
     logActivity('create', `إنشاء حساب جديد: ${name} — دور: ${role.name}`);
-    toast(pass ? '✅ تم إنشاء الحساب' : '✅ تم إنشاء الحساب وإرسال رابط كلمة المرور بالبريد');
+    toast(pass ? 'تم إنشاء الحساب' : 'تم إنشاء الحساب وإرسال رابط كلمة المرور بالبريد');
   }
 
   closeUserModal();
@@ -632,13 +632,13 @@ window.saveUser = saveUser;
 // ─── USER ACTIONS ─────────────────────────────────────────────
 window.toggleUserActive = async function(id) {
   const u = users.find(x => x.id === id); if (!u) return;
-  if (u.uid === curUser?.uid) { toast('🚫 لا يمكنك إيقاف حسابك'); return; }
+  if (u.uid === curUser?.uid) { toast('لا يمكنك إيقاف حسابك'); return; }
   const active = u.active === false;
   try { await updateDoc(doc(_db, MEMBERS, u.uid), { active }); }
   catch(e) { toast(authMessage(e)); return; }
   u.active = active;
   logActivity('suspend', `${u.active ? 'تفعيل' : 'تعليق'} حساب: ${u.name}`);
-  toast(u.active ? '✅ تم تفعيل الحساب' : '⏸ تم تعليق الحساب');
+  toast(u.active ? 'تم تفعيل الحساب' : 'تم تعليق الحساب');
   renderUsers(); renderStats();
 };
 
@@ -648,7 +648,7 @@ window.deleteUser = async function(id) {
   try { await deleteDoc(doc(_db, MEMBERS, u.uid)); }
   catch(e) { toast(authMessage(e)); return; }
   logActivity('delete', `حذف حساب: ${u.name}`);
-  toast('🗑 تم الحذف');
+  toast('تم الحذف');
   renderUsers(); renderStats();
   window.parent.postMessage({ type:'rbac:users_updated' }, location.origin);
 };
@@ -670,7 +670,7 @@ window.editRole = function(roleId) {
   const r = rbacRoles.find(x => x.id === roleId); if (!r) return;
   // Security: can only edit roles strictly below own level (unless manager)
   if (!_canEditRole(r)) {
-    toast('🚫 لا يمكنك تعديل هذا الدور — يساويك أو يفوقك في الصلاحيات');
+    toast('لا يمكنك تعديل هذا الدور — يساويك أو يفوقك في الصلاحيات');
     return;
   }
   document.getElementById('r-edit-id').value = roleId;
@@ -694,7 +694,7 @@ function buildRolePermsGrid(selected) {
       // manage_roles: only manager can grant; others see it locked
       const isProtectedPerm = p.id === 'manage_roles' && !_isManager();
       html += `<label class="check-row" ${isProtectedPerm ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${escHtml(isProtectedPerm ? 'opacity:0.45;cursor:not-allowed' : '')}">
-        <input type="checkbox" value="${escHtml(p.id)}" ${escHtml(set.has(p.id) ? 'checked' : '')} ${escHtml(isProtectedPerm ? 'disabled' : '')} style="accent-color:var(--gold)">
+        <input type="checkbox" value="${escHtml(p.id)}" ${escHtml(set.has(p.id) ? 'checked' : '')} ${escHtml(isProtectedPerm ? 'disabled' : '')} style="accent-color:var(--brand)">
         <span>${escHtml(p.icon)} ${escHtml(p.label)}${escHtml(isProtectedPerm ? ' 🔒' : '')}</span>
       </label>`;
     });
@@ -710,7 +710,7 @@ window.saveRole = async function() {
   const color = document.getElementById('r-color').value;
   const desc  = document.getElementById('r-desc').value.trim();
   let   perms = Array.from(document.querySelectorAll('#r-perms-grid input:checked')).map(c => c.value);
-  if (!name) { toast('⚠️ أدخل اسم الدور'); return; }
+  if (!name) { toast('أدخل اسم الدور'); return; }
 
   // Security: strip manage_roles if editor is not manager
   perms = _sanitizePerms(perms);
@@ -720,23 +720,23 @@ window.saveRole = async function() {
     const cap = _myLevel() - 1;
     if (level >= _myLevel()) {
       level = cap;
-      toast('⚠️ تم تعديل المستوى — لا يمكنك إنشاء دور بمستوى مساوٍ أو أعلى من مستواك');
+      toast('تم تعديل المستوى — لا يمكنك إنشاء دور بمستوى مساوٍ أو أعلى من مستواك');
     }
   }
 
   if (eid) {
     const r = rbacRoles.find(x => x.id === eid);
     // Security: can only save roles strictly below own level
-    if (!_canEditRole(r)) { toast('🚫 لا يمكنك تعديل هذا الدور'); return; }
+    if (!_canEditRole(r)) { toast('لا يمكنك تعديل هذا الدور'); return; }
     const idx = rbacRoles.findIndex(x => x.id === eid);
     if (idx !== -1) { rbacRoles[idx] = { ...rbacRoles[idx], name, level, icon, color, desc, perms }; }
     logActivity('perm', `تعديل الدور: ${name}`);
-    toast('✅ تم تحديث الدور');
+    toast('تم تحديث الدور');
   } else {
     const newId = name.replace(/\s+/g, '_').toLowerCase() + '_' + Date.now();
     rbacRoles.push({ id:newId, name, level, icon, color, desc, perms, protected:false });
     logActivity('create', `إنشاء دور جديد: ${name}`);
-    toast('✅ تم إنشاء الدور');
+    toast('تم إنشاء الدور');
   }
 
   await saveRoles();
@@ -752,9 +752,9 @@ window.toggleMatrixEdit = function() {
   const editBtn  = document.getElementById('matrix-edit-btn');
   const saveBtn  = document.getElementById('matrix-save-btn');
   const hint     = document.getElementById('matrix-edit-hint');
-  editBtn.textContent = matrixEditing ? '✕ إلغاء' : '✏️ تعديل';
+  editBtn.textContent = matrixEditing ? 'إلغاء' : 'تعديل';
   saveBtn.style.display = matrixEditing ? '' : 'none';
-  hint.textContent = matrixEditing ? '⚠️ وضع التعديل نشط' : '';
+  hint.textContent = matrixEditing ? 'وضع التعديل نشط' : '';
   renderMatrix();
 };
 
@@ -762,12 +762,12 @@ window.toggleMatrixCell = function(roleId, permId) {
   const targetRole = rbacRoles.find(r => r.id === roleId);
   // Security: must be able to edit the target role
   if (!_canEditRole(targetRole)) {
-    toast('🚫 لا يمكنك تعديل صلاحيات هذا الدور');
+    toast('لا يمكنك تعديل صلاحيات هذا الدور');
     return;
   }
   // Security: only manager can grant/revoke manage_roles
   if (permId === 'manage_roles' && !_isManager()) {
-    toast('🚫 فقط المدير العام يمكنه منح صلاحية إدارة الأدوار');
+    toast('فقط المدير العام يمكنه منح صلاحية إدارة الأدوار');
     return;
   }
   if (!matrixDraft) matrixDraft = {};
@@ -790,12 +790,12 @@ window.saveMatrix = async function() {
   });
   await saveRoles();
   matrixEditing = false; matrixDraft = null;
-  document.getElementById('matrix-edit-btn').textContent = '✏️ تعديل';
+  document.getElementById('matrix-edit-btn').textContent = 'تعديل';
   document.getElementById('matrix-save-btn').style.display = 'none';
   document.getElementById('matrix-edit-hint').textContent = '';
   renderMatrix();
   logActivity('perm', 'تعديل مصفوفة الصلاحيات');
-  toast('✅ تم حفظ التغييرات');
+  toast('تم حفظ التغييرات');
 };
 
 // ─── FILTERS ──────────────────────────────────────────────────
@@ -807,7 +807,7 @@ window.clearLog = async function() {
   if (!confirm('هل تريد مسح سجل النشاط بالكامل؟')) return;
   activityLog = [];
   await setDoc(doc(_db, DB.SETTINGS, 'activity_log'), { entries: [] });
-  renderLog(); toast('🗑 تم مسح السجل');
+  renderLog(); toast('تم مسح السجل');
 };
 
 // ─── TAB SWITCH ───────────────────────────────────────────────
@@ -840,7 +840,7 @@ function rbacCheckPwStrength(pw) {
   const fill = document.getElementById('rbac-pw-fill'); if (!fill) return;
   const s = [/.{8,}/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter(r => r.test(pw)).length;
   fill.style.width = (s * 25) + '%';
-  fill.style.background = ['#FF5252','#FF9A3C','#C9A84C','#3DDC84'][s - 1] || '#FF5252';
+  fill.style.background = ['var(--red)','var(--orange)','#0E5B60','var(--green)'][s - 1] || 'var(--red)';
 }
 window.rbacCheckPwStrength = rbacCheckPwStrength;
 
@@ -864,8 +864,8 @@ async function changeRbacPassword() {
     const f = document.getElementById('rbac-pw-fill'); if(f) f.style.width = '0';
     logActivity('edit', 'تغيير كلمة مرور الحساب الشخصي');
     show(okEl, '✅ تم تحديث كلمة المرور بنجاح!');
-    toast('✅ تم تحديث كلمة المرور');
-  } catch(e) { show(errEl, isBadCredentials(e) ? '❌ كلمة المرور الحالية غير صحيحة' : authMessage(e)); }
+    toast('تم تحديث كلمة المرور');
+  } catch(e) { show(errEl, isBadCredentials(e) ? 'كلمة المرور الحالية غير صحيحة' : authMessage(e)); }
 }
 window.changeRbacPassword = changeRbacPassword;
 
@@ -894,7 +894,7 @@ window._rbacToast = toast;
 function toggleRbacTheme() {
   const isLight = document.body.classList.toggle('light');
   const btn = document.getElementById('rbac-theme-btn');
-  if (btn) btn.textContent = isLight ? '🌙 داكن' : '🌙 فاتح';
+  if (btn) btn.textContent = isLight ? 'داكن' : 'فاتح';
   try { localStorage.setItem('atq_rbac_theme', isLight ? 'light' : 'dark'); } catch(_) {}
 }
 window.toggleRbacTheme = toggleRbacTheme;
@@ -916,12 +916,12 @@ async function rbacStandaloneLogin() {
   const err   = document.getElementById('login-error-msg');
   err.textContent = '';
   err.classList.remove('ok');
-  if (!email || !p) { err.textContent = '⚠️ أدخل البريد الإلكتروني وكلمة المرور'; return; }
+  if (!email || !p) { err.textContent = 'أدخل البريد الإلكتروني وكلمة المرور'; return; }
   btn.textContent = '...'; btn.disabled = true;
   try {
     const member = await signInMember(email, p);
     if (!await _enterPanel(member, null, 'تسجيل دخول مباشر — RBAC')) {
-      err.textContent = '🚫 صلاحياتك لا تسمح بالوصول إلى هذه الصفحة';
+      err.textContent = 'صلاحياتك لا تسمح بالوصول إلى هذه الصفحة';
     }
   } catch(e) {
     err.textContent = authMessage(e);
@@ -966,8 +966,6 @@ function _showTopbarUser() {
   const initials = (curUser.name || '?').split(' ').slice(0,2).map(w=>w[0]).join('');
   document.getElementById('cur-user-display').style.display = 'flex';
   document.getElementById('topbar-avatar').textContent      = initials;
-  document.getElementById('topbar-avatar').style.background = (role?.color || '#C9A84C') + '22';
-  document.getElementById('topbar-avatar').style.color      = role?.color || '#C9A84C';
   document.getElementById('topbar-name').textContent        = curUser.name;
   document.getElementById('topbar-role').textContent        = role?.name || '—';
   // Show logout button (only in standalone tab, not iframe)
@@ -988,7 +986,7 @@ const _isInIframe = (() => { try { return window.self !== window.top; } catch(_)
     if (t !== 'dark') {
       document.body.classList.add('light');
       const btn = document.getElementById('rbac-theme-btn');
-      if (btn) btn.textContent = '🌙 داكن';
+      if (btn) btn.textContent = 'داكن';
       if (!t) try { localStorage.setItem('atq_rbac_theme', 'light'); } catch(_) {}
     }
   } catch(_) {}

@@ -38,7 +38,7 @@ export const STATIC_NEWS = [];
 // 'مجدول - تم النشر' is set by the admin scheduler after auto-publish.
 // 'مجدول' past its scheduledAt time is also treated as published here,
 // covering the case where admin.html was closed when the time arrived.
-const _PUBLISHED_STATUSES = new Set(['منشور', 'مجدول - تم النشر']);
+const _PUBLISHED_STATUSES = new Set(['منشور']);
 
 /**
  * Normalize a raw news array from Firebase for public-site rendering.

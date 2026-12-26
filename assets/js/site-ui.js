@@ -8,21 +8,28 @@
 import { _fb }                         from '/assets/js/site-state.js';
 import { _applyAdBanner,
          _applyCustomBanners }          from '/assets/js/site-ads.js';
-import { applyTickerSpeed }             from '/assets/js/site-ticker.js';
+import { setBrand }                     from '/assets/js/site-kashida.js';
 import { _applyInteractionToggles }     from '/assets/js/site-article.js';
-import { getNewsData }                  from '/assets/js/site-state.js';
 import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { collection, addDoc,
          serverTimestamp }              from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
+const _motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
 // ─── THEME / LANGUAGE ────────────────────────────────────────────
 export function toggleTheme() {
   document.body.classList.toggle('light');
   const isLight = document.body.classList.contains('light');
-  const btn = document.getElementById('theme-btn');
-  if (btn) { btn.textContent = isLight ? '🌙 داكن' : '🌙 فاتح'; btn.classList.toggle('active', isLight); }
+  syncThemeBtn();
   try { localStorage.setItem('atq_theme', isLight ? 'light' : 'dark'); } catch (_) { /* silent */ }
+}
+
+/** The button names what a press does. */
+export function syncThemeBtn() {
+  const btn   = document.getElementById('theme-btn');
+  const label = document.body.classList.contains('light') ? 'الوضع الداكن' : 'الوضع الفاتح';
+  if (btn) { btn.setAttribute('aria-label', label); btn.title = label; }
 }
 
 export function toggleLang() {
@@ -40,12 +47,10 @@ export function applySiteButtons(controls) {
     'lang-btn':          'lang-btn',
     'theme-btn':         'theme-btn',
     'subscribe-btn':     'subscribe-btn',
-    'stats-bar':         'stats-bar',
     'site-newsletter':   'site-newsletter',
     'site-hero':         'site-hero',
     'scroll-top':        'scroll-top',
     'cats-strip':        'cats-strip',
-    'site-ticker':       'site-ticker',
     'site-footer':       'site-footer',
     'breaking-bar-wrap': 'breaking-bar',
   };
@@ -63,6 +68,7 @@ export function applySiteButtons(controls) {
   } else if (controls['force-theme'] === 'dark' && document.body.classList.contains('light')) {
     document.body.classList.remove('light');
   }
+  syncThemeBtn();
 }
 
 // ─── LAYOUT SETTINGS — hero/ad dimensions ───────────────────────
@@ -101,19 +107,13 @@ export function _applyIdentitySettings(identity) {
   if (!identity) return;
   document.querySelectorAll('.nav-logo-icon').forEach(el => {
     if (identity.logoImage) {
-      el.innerHTML = `<img src="${escHtml(identity.logoImage)}" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
-      el.style.background = 'var(--dark-3)';
-      el.style.color = '';
+      el.innerHTML = `<img src="${escHtml(identity.logoImage)}" alt="logo" >`;
     } else if (identity.logoIcon) {
       el.innerHTML    = '';
       el.textContent  = identity.logoIcon;
-      el.style.background = '';
-      el.style.color      = '';
     }
   });
-  document.querySelectorAll('.nav-logo-text').forEach(el => {
-    if (identity.brandName) el.textContent = identity.brandName;
-  });
+  setBrand(identity.brandName);
   if (identity.brandName) {
     document.title       = identity.brandName;
     window._brandName    = identity.brandName;
@@ -125,7 +125,7 @@ export function _applyIdentitySettings(identity) {
       fav.setAttribute('href', identity.logoImage);
     } else {
       const letter = (identity.logoIcon || 'ت').replace(/[<>&"']/g, '');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="%23C9A84C"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%230D0D0F">${escHtml(letter)}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="%23063B3F"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%23FFFFFF">${escHtml(letter)}</text></svg>`;
       fav.setAttribute('type', 'image/svg+xml');
       fav.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/%2523/g, '%23'));
     }
@@ -168,6 +168,7 @@ export function _applyMaintenance(m) {
 export function _closeMobileNav() {
   const links = document.getElementById('nav-links');
   if (links) links.classList.remove('mobile-open');
+  document.getElementById('nav-hamburger')?.setAttribute('aria-expanded', 'false');
 }
 
 export function _applyNavMenu(items) {
@@ -186,7 +187,7 @@ export function _applyNavMenu(items) {
   }).join('');
   const contactLi = document.createElement('li');
   contactLi.className = 'nav-mobile-contact';
-  contactLi.innerHTML = '<a href="#" onclick="_closeMobileNav();openContactModal();return false;" style="color:var(--gold) !important">✉️ تواصل معنا</a>';
+  contactLi.innerHTML = '<a href="#" onclick="_closeMobileNav();openContactModal();return false;" >تواصل معنا</a>';
   ul.appendChild(contactLi);
   if (typeof window._autoCollapseNav === 'function') setTimeout(window._autoCollapseNav, 50);
 }
@@ -200,7 +201,7 @@ export function _applySocialMedia(socials) {
     const href   = s.url && s.url.startsWith('http') ? s.url : '#';
     const target = s.url && s.url.startsWith('http') ? ' target="_blank" rel="noopener"' : '';
     const fs     = s.icon && s.icon.length > 2 ? '11px' : '14px';
-    return `<a class="social-btn" href="${escHtml(href)}"${target} title="${escHtml(s.name || '')}" style="font-size:${escHtml(fs)}">${escHtml(s.icon || '🔗')}</a>`;
+    return `<a class="social-btn" href="${escHtml(href)}"${target} title="${escHtml(s.name || '')}" style="font-size:${escHtml(fs)}">${escHtml(s.icon === '📸' || s.icon === '📷' ? 'IG' : s.icon || s.name)}</a>`;
   }).join('');
   if (html) container.innerHTML = html;
 }
@@ -227,8 +228,7 @@ export function _applyFooterCol(colId, items) {
     } else {
       onclick = `openFooterNewWin('${escJs(customKey)}');return false`;
     }
-    const icon = item.icon ? item.icon + ' ' : '';
-    return `<li><a href="#" onclick="${onclick}">${escHtml(icon)}${escHtml(item.label || '')}</a></li>`;
+    return `<li><a href="#" onclick="${onclick}">${escHtml(item.label || '')}</a></li>`;
   }).join('');
 }
 
@@ -266,7 +266,7 @@ export function toggleMobileNav() {
   const btn   = document.getElementById('nav-hamburger');
   if (!links) return;
   const open = links.classList.toggle('mobile-open');
-  if (btn) btn.style.opacity = open ? '1' : '';
+  if (btn) btn.setAttribute('aria-expanded', String(open));
   if (open) {
     setTimeout(() => {
       document.addEventListener('click', function handler(e) {
@@ -300,31 +300,15 @@ export function _toggleMobileSearch(ev) {
 }
 
 export function _autoCollapseNav() {
-  const nav   = document.querySelector('nav');
-  const logo  = nav ? nav.querySelector('.nav-logo') : null;
+  const row   = document.querySelector('.head-row');
   const links = document.getElementById('nav-links');
-  const right = nav ? nav.querySelector('.nav-right') : null;
-  const hamb  = document.getElementById('nav-hamburger');
-  if (!nav || !logo || !links || !right) return;
+  const right = document.querySelector('.nav-right');
+  if (!row || !links || !right) return;
+  // Measure the full menu, then collapse it if it does not fit on one line.
   document.body.classList.remove('nav-collapsed');
-  links.style.visibility = 'hidden';
-  links.classList.remove('mobile-open');
-  links.style.display = 'flex';
-  const navW  = nav.clientWidth;
-  const logoW = logo.offsetWidth;
-  const rightW = right.offsetWidth;
-  let linksW = 0;
-  links.querySelectorAll('li').forEach(li => { linksW += li.offsetWidth; });
-  const needed = logoW + linksW + rightW + 80;
-  links.style.visibility = '';
-  links.style.display    = '';
-  if (needed > navW) {
-    document.body.classList.add('nav-collapsed');
-  } else {
-    document.body.classList.remove('nav-collapsed');
-    links.classList.remove('mobile-open');
-    if (hamb) hamb.style.opacity = '';
-  }
+  const needed = [...links.children].reduce((w, li) => w + li.offsetWidth, 0)
+               + 24 * links.children.length + right.offsetWidth + 24;
+  document.body.classList.toggle('nav-collapsed', window.innerWidth <= 768 || needed > row.clientWidth);
 }
 
 // ─── SCROLL TO TOP ────────────────────────────────────────────────
@@ -348,9 +332,9 @@ document.getElementById('all-news-page')?.addEventListener('scroll', function ()
 export function scrollToTop() {
   const art = document.getElementById('article-page');
   const an  = document.getElementById('all-news-page');
-  if (art && art.style.display === 'block') { art.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  if (an  && an.style.display  === 'block') { an.scrollTo({ top: 0, behavior: 'smooth' });  return; }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (art && art.style.display === 'block') { art.scrollTo({ top: 0, behavior: _motion }); return; }
+  if (an  && an.style.display  === 'block') { an.scrollTo({ top: 0, behavior: _motion });  return; }
+  window.scrollTo({ top: 0, behavior: _motion });
 }
 
 // ─── AUTO-COLLAPSE NAV on load + resize ──────────────────────────
@@ -377,19 +361,19 @@ export async function subscribeNewsletter() {
     setTimeout(() => { inp.style.borderColor = ''; }, 2000);
     return;
   }
-  if (btn) { btn.textContent = '⏳ جاري...'; btn.disabled = true; }
+  if (btn) { btn.textContent = 'جارٍ الاشتراك…'; btn.disabled = true; }
   try {
     await addDoc(collection(db, 'subscribers'), {
       email, subscribedAt: serverTimestamp(), source: 'newsletter',
     });
     inp.value = '';
-    if (btn) { btn.textContent = '✅ تم الاشتراك!'; btn.style.background = 'var(--green)'; }
+    if (btn) { btn.textContent = 'تم الاشتراك'; }
     setTimeout(() => {
-      if (btn) { btn.textContent = 'اشترك الآن'; btn.style.background = ''; btn.disabled = false; }
+      if (btn) { btn.textContent = 'اشترك الآن'; btn.disabled = false; }
     }, 3000);
   } catch (e) {
     console.error('Subscribe error:', e);
-    if (btn) { btn.textContent = '⚠️ حدث خطأ'; btn.disabled = false; }
+    if (btn) { btn.textContent = 'تعذّر الاشتراك'; btn.disabled = false; }
     setTimeout(() => { if (btn) btn.textContent = 'اشترك الآن'; }, 2000);
   }
 }
@@ -423,12 +407,12 @@ export async function submitContact() {
     if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
     if (okEl)  { okEl.style.display = 'none'; }
   };
-  if (!name)    return showErr('⚠️ الرجاء إدخال الاسم');
-  if (!email)   return showErr('⚠️ الرجاء إدخال البريد الإلكتروني');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showErr('⚠️ البريد الإلكتروني غير صالح');
-  if (!message) return showErr('⚠️ الرجاء إدخال رسالتك');
+  if (!name)    return showErr('الرجاء إدخال الاسم');
+  if (!email)   return showErr('الرجاء إدخال البريد الإلكتروني');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showErr('البريد الإلكتروني غير صالح');
+  if (!message) return showErr('الرجاء إدخال رسالتك');
   const btn = document.querySelector('.contact-submit-btn');
-  if (btn) { btn.textContent = '⏳ جارٍ الإرسال...'; btn.disabled = true; }
+  if (btn) { btn.textContent = 'جارٍ الإرسال…'; btn.disabled = true; }
   if (errEl) errEl.style.display = 'none';
   try {
     await addDoc(collection(db, 'contact_messages'), {
@@ -443,7 +427,7 @@ export async function submitContact() {
     setTimeout(closeContactModal, 2500);
   } catch (e) {
     console.error('Contact submit error:', e);
-    showErr('⚠️ حدث خطأ. الرجاء المحاولة مرة أخرى.');
+    showErr('حدث خطأ. الرجاء المحاولة مرة أخرى.');
     if (btn) { btn.textContent = 'إرسال الرسالة'; btn.disabled = false; }
   }
 }
@@ -460,48 +444,24 @@ document.addEventListener('keydown', e => {
 });
 
 // ─── POPSTATE (browser back button) ──────────────────────────────
-window.addEventListener('popstate', () => {
-  const page = document.getElementById('article-page');
-  if (page && page.style.display === 'block') {
-    page.style.display = 'none';
-    document.body.style.overflow = '';
-    window.scrollTo({ top: window._scrollPos || 0, behavior: 'smooth' });
-  }
+window.addEventListener('popstate', () => window.closeArticle?.());
+
+// ─── OPENING STORIES ─────────────────────────────────────────────
+// Stories are real links; a plain click opens them in place.
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-open]');
+  if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  window.openById?.(link.dataset.open);
 });
 
-// ─── EVENT DELEGATION — card clicks without inline onclick ───────
-document.addEventListener('click', function (e) {
-  const card = e.target.closest('.news-card, .sidebar-card, .wide-card, .hero-main');
-  if (!card) return;
-  if (card.getAttribute('onclick')) return; // let inline handler run
-  e.preventDefault(); e.stopPropagation();
-  const all = getNewsData();
-  const pub = all.filter(n => n.status === 'منشور');
-  if (!pub.length) return;
-  const openArt = n => { if (typeof window.openArticle === 'function') window.openArticle(n); };
-  if (card.classList.contains('hero-main'))  { if (typeof window.openArticleFromEl   === 'function') window.openArticleFromEl(card);  return; }
-  if (card.classList.contains('wide-card'))  { if (typeof window.openArticleFromWide === 'function') window.openArticleFromWide(card); return; }
-  if (card.classList.contains('sidebar-card')) {
-    const cards    = Array.from(document.querySelectorAll('.sidebar-card'));
-    const idx      = cards.indexOf(card);
-    const hero     = pub.find(n => n.priority === 'عاجل') || pub[pub.length - 1] || pub[0];
-    const sideItems = pub.filter(n => n !== hero);
-    openArt(sideItems[idx] || pub[idx] || pub[0]);
-    return;
-  }
-  if (card.classList.contains('news-card')) {
-    const grid  = card.closest('.news-grid');
-    if (!grid) return;
-    const cards     = Array.from(grid.querySelectorAll('.news-card'));
-    const idx       = cards.indexOf(card);
-    const hero      = pub.find(n => n.priority === 'عاجل') || pub[pub.length - 1] || pub[0];
-    const pinnedId  = _fb.site ? _fb.site.wide_pinned : null;
-    const feat      = (pinnedId ? pub.find(n => String(n.id) === String(pinnedId)) : null)
-                   || pub.find(n => n.priority === 'مميز' && n !== hero) || pub[1] || pub[0];
-    const gridItems = pub.filter(n => n !== hero && n !== feat);
-    openArt(gridItems[idx] || pub[0]);
-  }
-}, true); // capture phase
+// A photo that fails to load turns the story into a type-only one.
+document.addEventListener('error', e => {
+  if (e.target.tagName !== 'IMG') return;
+  const story = e.target.closest('.story, .lead');
+  if (story) { e.target.remove(); story.classList.add('no-photo'); }
+  else if (e.target.closest('#article-hero-img')) e.target.parentElement.hidden = true;
+}, true);
 
 // ─── MOBILE MENU — close on nav link click ───────────────────────
 document.addEventListener('click', function (e) {
@@ -512,12 +472,4 @@ document.addEventListener('click', function (e) {
       links.classList.remove('mobile-open');
     }
   }
-});
-
-// ─── SMOOTH IMAGE LOADING ────────────────────────────────────────
-document.addEventListener('load', function (e) {
-  if (e.target.tagName === 'IMG') e.target.classList.add('loaded');
-}, true);
-document.querySelectorAll('img').forEach(img => {
-  if (img.complete) img.classList.add('loaded');
 });
