@@ -4185,30 +4185,31 @@ function showToast(msg) {
 function buildChart() {
   const area = document.getElementById('chart-area');
   if (!area) return;
-  // Real data: count published news by day-of-week from newsData
-  const dayCounts = [0,0,0,0,0,0,0]; // Sun=0..Sat=6
-  const dayLabels = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-  newsData.filter(n => n.status === 'منشور').forEach(n => {
-    const raw = String(n.date || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    const parts = raw.split(/[\/\-\.]/);
-    if (parts.length < 3) return;
-    const [y, m, d] = parts[0].length === 4
-      ? [parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2])]
-      : [parseInt(parts[2]), parseInt(parts[1]), parseInt(parts[0])];
-    if (!y || !m || !d) return;
-    const day = new Date(y, m-1, d).getDay();
-    if (!isNaN(day)) dayCounts[day]++;
+  // Published news on each of the last 7 calendar days, oldest first, today last.
+  const dayNames = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const keyOf = (y, m, d) => `${y}-${m}-${d}`;
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    return { key: keyOf(d.getFullYear(), d.getMonth() + 1, d.getDate()), name: dayNames[d.getDay()], count: 0 };
   });
-  const max = Math.max(...dayCounts, 1);
-  // Order starting from Saturday (Arab calendar)
-  const order = [6,0,1,2,3,4,5];
-  area.innerHTML = order.map(i => {
-    const h = Math.round((dayCounts[i]/max)*120);
-    const isMax = dayCounts[i] === max && dayCounts[i] > 0;
-    return `<div class="bar-wrap" title="${escHtml(dayLabels[i])}: ${escHtml(dayCounts[i])} خبر">
-      <div style="font-size:12px;color:${escHtml(isMax?'var(--brand)':'var(--text-dim)')};text-align:center;margin-bottom:4px;font-weight:${escHtml(isMax?700:400)}">${escHtml(dayCounts[i]||'')}</div>
-      <div class="bar" style="height:${escHtml(Math.max(h,2))}px;background:${escHtml(isMax?'var(--brand)':'color-mix(in srgb,var(--brand) 25%,transparent)')}"></div>
-      <span class="bar-lbl">${escHtml(dayLabels[i].substring(0,3))}</span>
+  const byKey = new Map(days.map(d => [d.key, d]));
+  newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر').forEach(n => {
+    const raw = String(n.date || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const parts = raw.split(/[\/\-\.]/).map(x => parseInt(x, 10));
+    if (parts.length < 3) return;
+    const [y, m, d] = parts[0] > 31 ? parts : [parts[2], parts[1], parts[0]];
+    const day = byKey.get(keyOf(y, m, d));
+    if (day) day.count++;
+  });
+  const max = Math.max(...days.map(d => d.count), 1);
+  area.innerHTML = days.map(({ name, count }) => {
+    const h = Math.max(Math.round((count / max) * 100), 2);
+    const top = count > 0 && count === max;
+    return `<div class="bar-wrap" title="${escHtml(name)}: ${toNum(count)} خبر">
+      <span class="bar-num${top ? ' top' : ''}">${toNum(count)}</span>
+      <div class="bar${top ? ' top' : ''}" style="height:${toNum(h)}px"></div>
+      <span class="bar-lbl">${escHtml(name)}</span>
     </div>`;
   }).join('');
 }
