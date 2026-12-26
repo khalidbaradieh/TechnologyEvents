@@ -124,6 +124,18 @@ export function randomPassword() {
 
 export const sendReset = email => sendPasswordResetEmail(auth, email);
 
+/**
+ * "Forgot password" from a login page. Resolves to { ok, message } and never
+ * reveals whether the email has an account.
+ */
+export async function requestReset(email) {
+  const sent = { ok: true, message: '✅ إن كان لهذا البريد حساب، فسيصلك رابط لاختيار كلمة مرور جديدة. تحقق أيضاً من البريد غير المرغوب فيه' };
+  if (!email) return { ok: false, message: '⚠️ اكتب بريدك الإلكتروني في الحقل أعلاه أولاً' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: authMessage({ code: 'auth/invalid-email' }) };
+  try { await sendReset(email); return sent; }
+  catch (e) { return e?.code === 'auth/user-not-found' ? sent : { ok: false, message: authMessage(e) }; }
+}
+
 export async function changeOwnPassword(current, next) {
   const user = auth.currentUser;
   if (!user) throw Object.assign(new Error('signed out'), { code: 'auth/user-token-expired' });

@@ -20,7 +20,8 @@
     <input class="form-input" id="rl-pass" type="password" placeholder="كلمة المرور" autocomplete="current-password"
            onkeydown="if(event.key==='Enter')rbacStandaloneLogin()">
     <button class="btn-primary" id="rl-btn" onclick="rbacStandaloneLogin()">دخول ←</button>
-    <div id="login-error-msg"></div>
+    <div id="login-error-msg" role="status"></div>
+    <button type="button" class="login-forgot" id="rl-forgot" onclick="rbacForgotPassword()">نسيت كلمة المرور؟</button>
     <span class="login-back" onclick="history.back()">← العودة</span>
   </div>
 </div>

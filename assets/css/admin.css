@@ -169,6 +169,26 @@
 
   .btn-login:hover { opacity: 0.9; transform: translateY(-1px); }
 
+  .login-error.ok {
+    background: rgba(61,220,132,0.1);
+    border-color: rgba(61,220,132,0.3);
+    color: var(--green);
+  }
+  body.light .login-error.ok { color: #1E7A45; }
+  .login-forgot {
+    display: block;
+    margin: 16px auto 0;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .login-forgot:hover { color: var(--text); }
+  .login-forgot:disabled { opacity: .5; cursor: default; }
+
   .login-hint {
     text-align: center;
     font-size: 12px;

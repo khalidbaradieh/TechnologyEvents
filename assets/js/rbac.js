@@ -15,7 +15,7 @@ import {
 import { db as _db } from '/modules/firebase.js';
 import {
   MEMBERS, MIN_PASSWORD, memberFromSnap, signInMember, currentMember, buildSession, watchMembership,
-  signOutMember, createSignIn, randomPassword, sendReset, changeOwnPassword, authMessage, isBadCredentials,
+  signOutMember, createSignIn, randomPassword, sendReset, changeOwnPassword, requestReset, authMessage, isBadCredentials,
 } from '/modules/auth.js';
 import { doc, setDoc, getDoc, deleteDoc, updateDoc, onSnapshot, collection }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -914,6 +914,7 @@ async function rbacStandaloneLogin() {
   const btn   = document.getElementById('rl-btn');
   const err   = document.getElementById('login-error-msg');
   err.textContent = '';
+  err.classList.remove('ok');
   if (!email || !p) { err.textContent = '⚠️ أدخل البريد الإلكتروني وكلمة المرور'; return; }
   btn.textContent = '...'; btn.disabled = true;
   try {
@@ -929,6 +930,16 @@ async function rbacStandaloneLogin() {
   }
 }
 window.rbacStandaloneLogin = rbacStandaloneLogin;
+
+window.rbacForgotPassword = async function() {
+  const btn = document.getElementById('rl-forgot');
+  const msg = document.getElementById('login-error-msg');
+  btn.disabled = true;
+  const { ok, message } = await requestReset((document.getElementById('rl-user').value || '').trim());
+  msg.textContent = message;
+  msg.classList.toggle('ok', ok);
+  btn.disabled = false;
+};
 
 /** Load roles, check access and open the page. False when not allowed. */
 async function _enterPanel(member, previousSession, logText) {

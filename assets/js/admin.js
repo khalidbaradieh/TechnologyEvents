@@ -20,7 +20,7 @@ import {
 import { db as _db } from '/modules/firebase.js';
 import {
   signInMember, currentMember, listMembers, buildSession, watchMembership,
-  signOutMember, changeOwnPassword, authMessage, isBadCredentials, MIN_PASSWORD,
+  signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
 } from '/modules/auth.js';
 import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -315,7 +315,18 @@ function _showLoginError(msg) {
   const el = document.getElementById('login-error');
   if (msg) el.textContent = msg;
   el.style.display = msg ? 'block' : 'none';
+  el.classList.remove('ok');
 }
+
+async function forgotPassword() {
+  const btn = document.getElementById('login-forgot');
+  btn.disabled = true;
+  const { ok, message } = await requestReset(document.getElementById('login-user').value.trim());
+  _showLoginError(message);
+  document.getElementById('login-error').classList.toggle('ok', ok);
+  btn.disabled = false;
+}
+window.forgotPassword = forgotPassword;
 
 let _loginBusy = false;
 async function doLogin() {
