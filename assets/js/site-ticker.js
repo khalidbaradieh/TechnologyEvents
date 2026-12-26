@@ -5,6 +5,7 @@
 // ================================================================
 
 import { _reg } from '/assets/js/site-state.js';
+import { escHtml } from '/modules/sanitize.js';
 
 // ── Module state ─────────────────────────────────────────────────
 let _tickerRaf         = null;
@@ -86,9 +87,9 @@ export function updateTicker(activeTicker, pubIndex, openById) {
     const txt     = (l.text || '').trim();
     const matchId = pubIndex[txt];
     if (matchId) {
-      return `<span class="ticker-item-clickable" data-id="${matchId}" style="cursor:pointer">${l.text}</span>`;
+      return `<span class="ticker-item-clickable" data-id="${escHtml(matchId)}" style="cursor:pointer">${escHtml(l.text)}</span>`;
     }
-    return `<span>${l.text}</span>`;
+    return `<span>${escHtml(l.text)}</span>`;
   };
 
   // Duplicate content for seamless loop (left half + right half are identical)

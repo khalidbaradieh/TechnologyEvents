@@ -12,6 +12,7 @@ import { db }                          from '/modules/firebase.js';
 import { doc, setDoc, getDoc, onSnapshot }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { DB }                          from '/config.js';
+import { escHtml, escJs }              from '/modules/sanitize.js';
 
 const SECTIONS_DOC = 'custom_sections';
 
@@ -129,21 +130,21 @@ export function renderBuiltInSections() {
       : `<span style="font-size:11px;color:var(--text-dim)">● مخفي</span>`;
     const toggle = s.canToggle
       ? `<label style="position:relative;display:inline-block;width:44px;height:22px;cursor:pointer;flex-shrink:0">
-           <input type="checkbox" ${s.active ? 'checked' : ''} onchange="toggleBuiltinSection('${s.id}',this.checked)" style="opacity:0;width:0;height:0">
-           <span style="position:absolute;cursor:pointer;inset:0;background:${s.active ? '#3DDC84' : 'var(--dark-4)'};border-radius:22px;transition:.3s">
-             <span style="position:absolute;height:16px;width:16px;right:${s.active ? '24px' : '3px'};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
+           <input type="checkbox" ${escHtml(s.active ? 'checked' : '')} onchange="toggleBuiltinSection('${escJs(s.id)}',this.checked)" style="opacity:0;width:0;height:0">
+           <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(s.active ? '#3DDC84' : 'var(--dark-4)')};border-radius:22px;transition:.3s">
+             <span style="position:absolute;height:16px;width:16px;right:${escHtml(s.active ? '24px' : '3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
            </span>
          </label>`
       : `<span style="font-size:11px;padding:3px 8px;background:rgba(201,168,76,.1);color:var(--gold);border-radius:16px;white-space:nowrap;flex-shrink:0">دائم</span>`;
     return `<div style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--dark-3);border-radius:12px;border:1px solid var(--border-dim)">
       ${toggle}
-      <span style="font-size:22px">${s.icon}</span>
+      <span style="font-size:22px">${escHtml(s.icon)}</span>
       <div style="flex:1;min-width:0">
-        <div style="font-size:14px;font-weight:700;color:var(--text)">${s.name}</div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${s.desc}</div>
+        <div style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(s.name)}</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${escHtml(s.desc)}</div>
       </div>
       <div style="text-align:left;font-size:11px;color:var(--text-dim);flex-shrink:0">
-        <div>${s.layout} · ${s.location}</div>
+        <div>${escHtml(s.layout)} · ${escHtml(s.location)}</div>
         <div style="margin-top:3px">${badge}</div>
       </div>
     </div>`;
@@ -162,50 +163,50 @@ export function renderSectionsAdmin(list) {
   }
   cont.innerHTML = list.map(s => {
     const color = s.color || '#C9A84C';
-    const lo = SECTION_LAYOUTS.map(l => `<option value="${l.value}" ${s.layout===l.value?'selected':''}>${l.label}</option>`).join('');
-    const po = SECTION_LOCATIONS.map(l => `<option value="${l.value}" ${s.location===l.value?'selected':''}>${l.label}</option>`).join('');
-    const so = SECTION_SORTS.map(l => `<option value="${l.value}" ${s.sort===l.value?'selected':''}>${l.label}</option>`).join('');
-    return `<div class="card" style="border:2px solid ${s.active?color+'88':'var(--border-dim)'};margin-bottom:16px;transition:.2s">
+    const lo = SECTION_LAYOUTS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.layout===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
+    const po = SECTION_LOCATIONS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.location===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
+    const so = SECTION_SORTS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.sort===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
+    return `<div class="card" style="border:2px solid ${escHtml(s.active?color+'88':'var(--border-dim)')};margin-bottom:16px;transition:.2s">
       <div style="padding:14px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border-dim);flex-wrap:wrap">
         <label style="position:relative;display:inline-block;width:44px;height:22px;cursor:pointer;flex-shrink:0">
-          <input type="checkbox" ${s.active?'checked':''} onchange="toggleSectionActive('${s.id}')" style="opacity:0;width:0;height:0">
-          <span style="position:absolute;cursor:pointer;inset:0;background:${s.active?color:'var(--dark-4)'};border-radius:22px;transition:.3s">
-            <span style="position:absolute;height:16px;width:16px;right:${s.active?'24px':'3px'};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
+          <input type="checkbox" ${escHtml(s.active?'checked':'')} onchange="toggleSectionActive('${escJs(s.id)}')" style="opacity:0;width:0;height:0">
+          <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(s.active?color:'var(--dark-4)')};border-radius:22px;transition:.3s">
+            <span style="position:absolute;height:16px;width:16px;right:${escHtml(s.active?'24px':'3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
           </span>
         </label>
-        <span style="font-size:22px">${s.icon||'📋'}</span>
+        <span style="font-size:22px">${escHtml(s.icon||'📋')}</span>
         <div style="flex:1">
-          <div style="font-size:14px;font-weight:700;color:var(--text)">${s.name}</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(s.name)}</div>
           <div style="font-size:11px;color:var(--text-dim);margin-top:2px">
-            ${SECTION_LAYOUTS.find(l=>l.value===s.layout)?.label||s.layout} · ${SECTION_LOCATIONS.find(l=>l.value===s.location)?.label||s.location}
-            ${s.active?`<span style="color:${color};font-weight:700"> · نشط</span>`:''}
+            ${escHtml(SECTION_LAYOUTS.find(l=>l.value===s.layout)?.label||s.layout)} · ${escHtml(SECTION_LOCATIONS.find(l=>l.value===s.location)?.label||s.location)}
+            ${s.active?`<span style="color:${escHtml(color)};font-weight:700"> · نشط</span>`:''}
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <code style="background:var(--dark-4);padding:2px 8px;border-radius:4px;font-size:10px;color:var(--text-dim)">${s.newsFlag||s.id}</code>
-          <button onclick="deleteSection('${s.id}')" style="background:none;border:1px solid rgba(255,82,82,.3);color:var(--red);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">🗑 حذف</button>
+          <code style="background:var(--dark-4);padding:2px 8px;border-radius:4px;font-size:10px;color:var(--text-dim)">${escHtml(s.newsFlag||s.id)}</code>
+          <button onclick="deleteSection('${escJs(s.id)}')" style="background:none;border:1px solid rgba(255,82,82,.3);color:var(--red);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">🗑 حذف</button>
         </div>
       </div>
       <div style="padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
         <div class="form-group" style="margin:0"><label class="form-label">اسم القسم</label>
-          <input class="form-input" value="${(s.name||'').replace(/"/g,'&quot;')}" oninput="updateSection('${s.id}','name',this.value)"></div>
+          <input class="form-input" value="${escHtml(s.name||'')}" oninput="updateSection('${escJs(s.id)}','name',this.value)"></div>
         <div class="form-group" style="margin:0"><label class="form-label">أيقونة</label>
-          <input class="form-input" value="${s.icon||'📋'}" maxlength="4" oninput="updateSection('${s.id}','icon',this.value)" style="font-size:20px;text-align:center"></div>
+          <input class="form-input" value="${escHtml(s.icon||'📋')}" maxlength="4" oninput="updateSection('${escJs(s.id)}','icon',this.value)" style="font-size:20px;text-align:center"></div>
         <div class="form-group" style="margin:0"><label class="form-label">طريقة العرض</label>
-          <select class="form-select" onchange="updateSection('${s.id}','layout',this.value)">${lo}</select></div>
+          <select class="form-select" onchange="updateSection('${escJs(s.id)}','layout',this.value)">${lo}</select></div>
         <div class="form-group" style="margin:0"><label class="form-label">موقع الظهور</label>
-          <select class="form-select" onchange="updateSection('${s.id}','location',this.value)">${po}</select></div>
+          <select class="form-select" onchange="updateSection('${escJs(s.id)}','location',this.value)">${po}</select></div>
         <div class="form-group" style="margin:0"><label class="form-label">ترتيب الأخبار</label>
-          <select class="form-select" onchange="updateSection('${s.id}','sort',this.value)">${so}</select></div>
+          <select class="form-select" onchange="updateSection('${escJs(s.id)}','sort',this.value)">${so}</select></div>
         <div class="form-group" style="margin:0"><label class="form-label">عدد الأخبار</label>
-          <input class="form-input" type="number" min="1" max="20" value="${s.maxItems||8}" oninput="updateSection('${s.id}','maxItems',parseInt(this.value)||8)"></div>
+          <input class="form-input" type="number" min="1" max="20" value="${escHtml(s.maxItems||8)}" oninput="updateSection('${escJs(s.id)}','maxItems',parseInt(this.value)||8)"></div>
         <div class="form-group" style="margin:0"><label class="form-label">اللون</label>
           <div style="display:flex;gap:8px;align-items:center">
-            <input type="color" value="${s.color||'#C9A84C'}" onchange="updateSection('${s.id}','color',this.value)" style="width:44px;height:36px;border:none;cursor:pointer;background:none">
-            <input class="form-input" value="${s.color||'#C9A84C'}" oninput="updateSection('${s.id}','color',this.value)" style="font-family:monospace;font-size:12px">
+            <input type="color" value="${escHtml(s.color||'#C9A84C')}" onchange="updateSection('${escJs(s.id)}','color',this.value)" style="width:44px;height:36px;border:none;cursor:pointer;background:none">
+            <input class="form-input" value="${escHtml(s.color||'#C9A84C')}" oninput="updateSection('${escJs(s.id)}','color',this.value)" style="font-family:monospace;font-size:12px">
           </div></div>
         <div class="form-group" style="margin:0"><label class="form-label">وصف (اختياري)</label>
-          <input class="form-input" value="${(s.description||'').replace(/"/g,'&quot;')}" placeholder="يظهر تحت اسم القسم" oninput="updateSection('${s.id}','description',this.value)"></div>
+          <input class="form-input" value="${escHtml(s.description||'')}" placeholder="يظهر تحت اسم القسم" oninput="updateSection('${escJs(s.id)}','description',this.value)"></div>
       </div>
     </div>`;
   }).join('');
@@ -223,8 +224,8 @@ export function syncSectionCheckboxesToNewsForm(list) {
   wrap.innerHTML = `<label class="form-label">إظهار في الأقسام المخصصة</label>
     <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:10px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
       ${active.map(s => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-        <input type="checkbox" id="n-section-${s.id}" style="width:14px;height:14px">
-        <span>${s.icon} <strong style="color:${s.color||'var(--gold)'}">${s.name}</strong></span>
+        <input type="checkbox" id="n-section-${escHtml(s.id)}" style="width:14px;height:14px">
+        <span>${escHtml(s.icon)} <strong style="color:${escHtml(s.color||'var(--gold)')}">${escHtml(s.name)}</strong></span>
       </label>`).join('')}
     </div>`;
 }

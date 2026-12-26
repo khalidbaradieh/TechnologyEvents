@@ -5,6 +5,7 @@
 // ================================================================
 
 import { _fb } from '/assets/js/site-state.js';
+import { escHtml } from '/modules/sanitize.js';
 
 let _breakTimer = null;
 
@@ -56,7 +57,7 @@ export function checkBreaking() {
           عاجل
         </div>
         <div style="flex:1;color:white;font-size:14px;font-weight:700;padding:0 16px;
-          white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.text}</div>
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(b.text)}</div>
       </div>`).join('');
   }
 

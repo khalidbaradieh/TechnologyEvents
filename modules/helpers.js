@@ -11,9 +11,8 @@
  */
 export function stripTags(html) {
   if (!html) return '';
-  const tmp = document.createElement('div');
-  tmp.innerHTML = String(html);
-  return (tmp.textContent || tmp.innerText || '').trim();
+  // DOMParser documents are inert: nothing in the markup loads or runs.
+  return (new DOMParser().parseFromString(String(html), 'text/html').body.textContent || '').trim();
 }
 
 /**

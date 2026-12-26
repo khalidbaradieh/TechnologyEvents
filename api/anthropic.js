@@ -1,45 +1,41 @@
 // api/anthropic.js
-// Vercel Serverless Function — proxies Anthropic API calls to avoid CORS
-// Place this file at: api/anthropic.js in your GitHub repo root
+// Vercel Serverless Function: passes the control panel's Anthropic API calls
+// through, using the key the panel sends. Only pages of this site may call it.
 
 module.exports = async function handler(req, res) {
-  // Allow CORS from your own domain
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key, anthropic-version, anthropic-beta');
-
-  // Handle preflight
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // Get API key from request header
+  let sameSite = false;
+  try { sameSite = new URL(req.headers.origin).host === req.headers.host; } catch (_) { /* no Origin */ }
+  if (!sameSite) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
   const apiKey = req.headers['x-api-key'] || '';
   if (!apiKey) {
     return res.status(401).json({ error: 'Missing x-api-key header' });
   }
 
+  const headers = {
+    'Content-Type':      'application/json',
+    'x-api-key':         apiKey,
+    'anthropic-version': req.headers['anthropic-version'] || '2023-06-01',
+  };
+  if (req.headers['anthropic-beta']) headers['anthropic-beta'] = req.headers['anthropic-beta'];
+
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: {
-        'Content-Type':      'application/json',
-        'x-api-key':         apiKey,
-        'anthropic-version': req.headers['anthropic-version'] || '2023-06-01',
-        'anthropic-beta':    req.headers['anthropic-beta']    || '',
-      },
+      headers,
       body: JSON.stringify(req.body),
     });
-
-    const data = await response.json();
-    return res.status(response.status).json(data);
-
+    return res.status(response.status).json(await response.json());
   } catch (err) {
     console.error('[Anthropic Proxy Error]', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(502).json({ error: 'Upstream request failed' });
   }
 };

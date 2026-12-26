@@ -7,6 +7,7 @@
 import { _fb, _reg, getNewsData, STATIC_NEWS } from '/assets/js/site-state.js';
 import { catMeta, catColors }                   from '/assets/js/site-cats.js';
 import { stripTags }                            from '/modules/helpers.js';
+import { escHtml, escJs, toNum }                from '/modules/sanitize.js';
 import { updateTicker }                         from '/assets/js/site-ticker.js';
 import { checkBreaking }                        from '/assets/js/site-breaking.js';
 
@@ -26,23 +27,23 @@ export function _makeCard(n) {
   _reg(n);
   const m     = catMeta(n.cat);
   const thumb = n.thumbnail
-    ? '<img src="' + n.thumbnail + '" style="width:100%;height:100%;object-fit:cover" alt="">'
+    ? '<img src="' + escHtml(n.thumbnail) + '" style="width:100%;height:100%;object-fit:cover" alt="">'
     : m.icon;
-  return '<div class="news-card" onclick="openById(' + n.id + ')">' +
-    '<div class="card-img"><div class="card-img-inner" style="background:' + m.bg + '">' + thumb + '</div></div>' +
+  return '<div class="news-card" onclick="openById(' + toNum(n.id) + ')">' +
+    '<div class="card-img"><div class="card-img-inner" style="background:' + escHtml(m.bg) + '">' + thumb + '</div></div>' +
     '<div class="card-body">' +
-      '<div class="card-tags"><span class="tag ' + m.cls + '">' + n.cat + '</span>' +
+      '<div class="card-tags"><span class="tag ' + escHtml(m.cls) + '">' + escHtml(n.cat) + '</span>' +
         (n.priority === 'عاجل' ? '<span class="tag tag-red">عاجل</span>' : '') +
       '</div>' +
-      '<div class="card-title">' + n.title + '</div>' +
-      '<p class="card-excerpt">' + stripTags(n.excerpt || '') + '</p>' +
+      '<div class="card-title">' + escHtml(n.title) + '</div>' +
+      '<p class="card-excerpt">' + escHtml(stripTags(n.excerpt || '')) + '</p>' +
       '<div class="card-footer">' +
         '<div class="card-author">' +
           '<div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">' +
-            (n.author ? n.author[0] : 'م') + '</div>' +
-          '<span class="card-author-name">' + (n.author || '') + '</span>' +
+            (escHtml(n.author ? n.author[0] : 'م')) + '</div>' +
+          '<span class="card-author-name">' + (escHtml(n.author || '')) + '</span>' +
         '</div>' +
-        '<span class="card-time">' + (n.date || '') + '</span>' +
+        '<span class="card-time">' + (escHtml(n.date || '')) + '</span>' +
       '</div>' +
     '</div></div>';
 }
@@ -63,7 +64,7 @@ export function _renderScrollDots(scrollId, dotsId) {
     const active = Math.round(ratio * (dotCount - 1));
     let html = '';
     for (let i = 0; i < dotCount; i++) {
-      html += `<div class="dot${i === active ? ' active' : ''}" data-idx="${i}"></div>`;
+      html += `<div class="dot${escHtml(i === active ? ' active' : '')}" data-idx="${escHtml(i)}"></div>`;
     }
     dots.innerHTML = html;
     dots.querySelectorAll('.dot').forEach(d => {
@@ -105,13 +106,13 @@ export function renderTrending() {
     _reg(n);
     const m  = catMeta(n.cat);
     const bg = n.thumbnail
-      ? `<img class="trending-card-bg" src="${n.thumbnail}" alt="">`
-      : `<div class="trending-card-bg" style="background:${m.bg};display:flex;align-items:center;justify-content:center;font-size:60px">${m.icon}</div>`;
-    return `<div class="trending-card" onclick="openById(${n.id})">
+      ? `<img class="trending-card-bg" src="${escHtml(n.thumbnail)}" alt="">`
+      : `<div class="trending-card-bg" style="background:${escHtml(m.bg)};display:flex;align-items:center;justify-content:center;font-size:60px">${escHtml(m.icon)}</div>`;
+    return `<div class="trending-card" onclick="openById(${toNum(n.id)})">
       ${bg}
       <div class="trending-card-overlay">
-        <div class="trending-card-cat">${n.cat}</div>
-        <div class="trending-card-title">${n.title}</div>
+        <div class="trending-card-cat">${escHtml(n.cat)}</div>
+        <div class="trending-card-title">${escHtml(n.title)}</div>
       </div>
     </div>`;
   }).join('');
@@ -182,7 +183,7 @@ export function openAllNewsPage() {
   const sel  = document.getElementById('all-news-cat-filter');
   if (sel) {
     sel.innerHTML = '<option value="">كل الأقسام</option>' +
-      cats.map(c => '<option value="' + c + '">' + c + '</option>').join('');
+      cats.map(c => '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>').join('');
   }
   renderAllNewsPage();
   page.style.display = 'block';
@@ -292,20 +293,20 @@ export function filterByCat(cat, el) {
     _reg(n);
     const m     = catMeta(n.cat);
     const thumb = n.thumbnail
-      ? `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover" alt="">`
+      ? `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover" alt="">`
       : m.icon;
-    return `<div class="news-card" onclick="openById(${n.id})">
-      <div class="card-img"><div class="card-img-inner" style="background:${m.bg}">${thumb}</div></div>
+    return `<div class="news-card" onclick="openById(${toNum(n.id)})">
+      <div class="card-img"><div class="card-img-inner" style="background:${escHtml(m.bg)}">${thumb}</div></div>
       <div class="card-body">
-        <div class="card-tags"><span class="tag ${m.cls}">${n.cat}</span></div>
-        <div class="card-title">${n.title}</div>
-        <p class="card-excerpt">${stripTags(n.excerpt || '')}</p>
+        <div class="card-tags"><span class="tag ${escHtml(m.cls)}">${escHtml(n.cat)}</span></div>
+        <div class="card-title">${escHtml(n.title)}</div>
+        <p class="card-excerpt">${escHtml(stripTags(n.excerpt || ''))}</p>
         <div class="card-footer">
           <div class="card-author">
-            <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${n.author ? n.author[0] : 'م'}</div>
-            <span class="card-author-name">${n.author || ''}</span>
+            <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${escHtml(n.author ? n.author[0] : 'م')}</div>
+            <span class="card-author-name">${escHtml(n.author || '')}</span>
           </div>
-          <span class="card-time">${n.date || ''}</span>
+          <span class="card-time">${escHtml(n.date || '')}</span>
         </div>
       </div>
     </div>`;
@@ -385,20 +386,20 @@ export function liveSearch(q) {
     _reg(n);
     const m     = catMeta(n.cat);
     const thumb = n.thumbnail
-      ? `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover" alt="">`
+      ? `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover" alt="">`
       : m.icon;
-    return `<div class="news-card" onclick="openById(${n.id})">
-      <div class="card-img"><div class="card-img-inner" style="background:${m.bg}">${thumb}</div></div>
+    return `<div class="news-card" onclick="openById(${toNum(n.id)})">
+      <div class="card-img"><div class="card-img-inner" style="background:${escHtml(m.bg)}">${thumb}</div></div>
       <div class="card-body">
-        <div class="card-tags"><span class="tag ${m.cls}">${n.cat}</span></div>
-        <div class="card-title">${n.title}</div>
-        <p class="card-excerpt">${stripTags(n.excerpt || '')}</p>
+        <div class="card-tags"><span class="tag ${escHtml(m.cls)}">${escHtml(n.cat)}</span></div>
+        <div class="card-title">${escHtml(n.title)}</div>
+        <p class="card-excerpt">${escHtml(stripTags(n.excerpt || ''))}</p>
         <div class="card-footer">
           <div class="card-author">
-            <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${n.author ? n.author[0] : 'م'}</div>
-            <span class="card-author-name">${n.author || ''}</span>
+            <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${escHtml(n.author ? n.author[0] : 'م')}</div>
+            <span class="card-author-name">${escHtml(n.author || '')}</span>
           </div>
-          <span class="card-time">${n.date || ''}</span>
+          <span class="card-time">${escHtml(n.date || '')}</span>
         </div>
       </div>
     </div>`;
@@ -424,7 +425,7 @@ export function _applyCatsStrip(cats) {
     const color = c.color || _localCatColors[c.name] || 'var(--gold)';
     const pill  = document.createElement('div');
     pill.className = 'cat-pill';
-    pill.innerHTML = `<span class="dot" style="background:${color}"></span>${c.name}`;
+    pill.innerHTML = `<span class="dot" style="background:${escHtml(color)}"></span>${escHtml(c.name)}`;
     pill.onclick = () => filterByCat(c.name, pill);
     strip.appendChild(pill);
   });
@@ -530,20 +531,20 @@ export function renderSite() {
       _reg(n);
       const m = catMeta(n.cat);
       const thumbHtml = n.thumbnail
-        ? `<div class="sidebar-thumb"><img src="${n.thumbnail}" alt="${n.title}" onerror="this.parentElement.style.background='${m.bg}';this.parentElement.innerHTML='<span style=font-size:22px>${m.icon}</span>'"></div>`
-        : `<div class="sidebar-thumb" style="background:${m.bg}">${m.icon}</div>`;
+        ? `<div class="sidebar-thumb"><img src="${escHtml(n.thumbnail)}" alt="${escHtml(n.title)}" onerror="this.parentElement.style.background='${escJs(m.bg)}';this.parentElement.innerHTML='<span style=font-size:22px>${m.icon}</span>'"></div>`
+        : `<div class="sidebar-thumb" style="background:${escHtml(m.bg)}">${escHtml(m.icon)}</div>`;
       const sideCatColored = window._sidebarCatColored !== false;
       const sideCatShape   = window._sidebarCatShape || 'pill';
       const catColor = (window._catColors && window._catColors[n.cat]) || '#C9A84C';
       const catClasses = sideCatColored ? `sidebar-cat sidebar-cat-colored shape-${sideCatShape}` : 'sidebar-cat';
       const catStyle   = sideCatColored ? `--sidebar-cat-bg:${catColor}22;--sidebar-cat-border:${catColor}55;color:${catColor}` : '';
-      return `<div class="sidebar-card" onclick="openById(${n.id})" style="cursor:pointer">
-        <div class="sidebar-num">${nums[i]}</div>
+      return `<div class="sidebar-card" onclick="openById(${toNum(n.id)})" style="cursor:pointer">
+        <div class="sidebar-num">${escHtml(nums[i])}</div>
         ${thumbHtml}
         <div class="sidebar-card-content">
-          <div class="${catClasses}" style="${catStyle}">${n.cat}</div>
-          <div class="sidebar-title">${n.title}</div>
-          <div class="sidebar-time">${n.date}</div>
+          <div class="${escHtml(catClasses)}" style="${escHtml(catStyle)}">${escHtml(n.cat)}</div>
+          <div class="sidebar-title">${escHtml(n.title)}</div>
+          <div class="sidebar-time">${escHtml(n.date)}</div>
         </div>
       </div>`;
     }).join('');
@@ -569,17 +570,17 @@ export function renderSite() {
         img.src = feat.thumbnail; img.alt = feat.title || '';
         img.onerror = function () {
           img.remove();
-          wi.innerHTML = `<div class="wide-img-emoji" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:80px;z-index:1">${m.icon}</div>`;
+          wi.innerHTML = `<div class="wide-img-emoji" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:80px;z-index:1">${escHtml(m.icon)}</div>`;
         };
         wi.appendChild(img);
       } else {
-        wi.innerHTML = `<div class="wide-img-emoji" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:80px;z-index:1">${m.icon}</div>`;
+        wi.innerHTML = `<div class="wide-img-emoji" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:80px;z-index:1">${escHtml(m.icon)}</div>`;
       }
     }
     const wb = wideCard.querySelector('.wide-body');
     if (wb) {
       const tags = wb.querySelector('.card-tags');
-      if (tags) tags.innerHTML = `<span class="tag ${m.cls}">${feat.cat}</span>`;
+      if (tags) tags.innerHTML = `<span class="tag ${escHtml(m.cls)}">${escHtml(feat.cat)}</span>`;
       const wt = wb.querySelector('.wide-title');
       if (wt) wt.textContent = feat.title;
       const we = wb.querySelector('.wide-excerpt');
@@ -605,31 +606,31 @@ export function renderSite() {
       _reg(n);
       const m     = catMeta(n.cat);
       const thumb = n.thumbnail
-        ? `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover" alt="">`
+        ? `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover" alt="">`
         : m.icon;
       const viewsNum  = parseInt((n.views || '0').replace(/[^0-9]/g, '')) || 0;
       const isTrending = viewsNum > 5000;
       const showAuthor = n.showAuthor !== false;
       const showDate   = n.showDate   !== false;
       const showViews  = n.showViews  !== false;
-      return `<div class="news-card" onclick="openById(${n.id})">
-        <div class="card-img"><div class="card-img-inner" style="background:${m.bg}">${thumb}</div></div>
+      return `<div class="news-card" onclick="openById(${toNum(n.id)})">
+        <div class="card-img"><div class="card-img-inner" style="background:${escHtml(m.bg)}">${thumb}</div></div>
         <div class="card-body">
           <div class="card-tags">
-            <span class="tag ${m.cls}">${n.cat}</span>
+            <span class="tag ${escHtml(m.cls)}">${escHtml(n.cat)}</span>
             ${n.priority === 'عاجل' ? '<span class="tag tag-red">عاجل</span>' : n.priority === 'مميز' ? '<span class="tag tag-gold">مميز</span>' : ''}
             ${isTrending ? '<span class="trending-badge">🔥 رائج</span>' : ''}
           </div>
-          <div class="card-title">${n.title}</div>
-          <p class="card-excerpt">${stripTags(n.excerpt || '')}</p>
+          <div class="card-title">${escHtml(n.title)}</div>
+          <p class="card-excerpt">${escHtml(stripTags(n.excerpt || ''))}</p>
           <div class="card-footer">
             ${showAuthor ? `<div class="card-author">
-              <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${n.author ? n.author[0] : 'م'}</div>
-              <span class="card-author-name">${n.author || ''}</span>
+              <div class="author-avatar" style="background:rgba(201,168,76,0.15);color:var(--gold)">${escHtml(n.author ? n.author[0] : 'م')}</div>
+              <span class="card-author-name">${escHtml(n.author || '')}</span>
             </div>` : '<div></div>'}
             <div style="display:flex;align-items:center;gap:6px">
-              ${showDate && n.date   ? `<span class="card-time">${n.date}</span>` : ''}
-              ${showViews && n.views ? `<span style="font-size:11px;color:var(--text-dim)">${showDate ? '· ' : ''}👁 ${n.views}</span>` : ''}
+              ${showDate && n.date   ? `<span class="card-time">${escHtml(n.date)}</span>` : ''}
+              ${showViews && n.views ? `<span style="font-size:11px;color:var(--text-dim)">${escHtml(showDate ? '· ' : '')}👁 ${escHtml(n.views)}</span>` : ''}
             </div>
           </div>
         </div>

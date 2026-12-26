@@ -13,6 +13,7 @@ import { calcReadTime, showToast,
 import { getBookmarks, saveBookmarks,
          getLikedByMe,  saveLikedByMe } from '/modules/storage.js';
 import { db }                       from '/modules/firebase.js';
+import { escHtml, toNum, cleanHtml } from '/modules/sanitize.js';
 import { doc, getDoc, setDoc, increment }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -108,7 +109,7 @@ export function _applyInteractionToggles() {
       btn.textContent = custom;
     } else if (custom && key === 'like') {
       const countHtml = document.getElementById('like-count')?.outerHTML || '<span id="like-count">٠</span>';
-      btn.innerHTML = custom + ' ' + countHtml;
+      btn.innerHTML = escHtml(custom) + ' ' + countHtml;
     }
   });
   window._relatedEnabled = settings.related !== false;
@@ -117,8 +118,8 @@ export function _applyInteractionToggles() {
 
 // ─── ARTICLE BODY BUILDER ─────────────────────────────────────────
 export function buildArticleBody(a) {
-  if (a.content && a.content.trim() && a.content.trim() !== '<br>') return a.content;
-  return `<p>${a.excerpt || a.title || ''}</p>
+  if (a.content && a.content.trim() && a.content.trim() !== '<br>') return cleanHtml(a.content);
+  return `<p>${cleanHtml(a.excerpt) || escHtml(a.title)}</p>
     <p>تُعدّ هذه التطورات من أبرز ما شهده قطاع التكنولوجيا خلال الفترة الأخيرة، إذ تفتح آفاقاً جديدة أمام الباحثين والمطورين.</p>
     <h2>التفاصيل الكاملة</h2>
     <p>تشير التقارير إلى أن هذا الإنجاز جاء بعد شهور من العمل المتواصل مع استثمارات ضخمة في البنية التحتية.</p>
@@ -147,7 +148,7 @@ export function openArticle(article) {
     const raw     = article.excerpt || '';
     const hasText = raw.replace(/<[^>]*>/g, '').trim().length > 0;
     if (hasText) {
-      summEl.innerHTML   = raw;
+      summEl.innerHTML   = cleanHtml(raw);
       summEl.style.display = '';
     } else {
       summEl.innerHTML   = '';
@@ -162,20 +163,20 @@ export function openArticle(article) {
   const showViews  = article.showViews  !== false;
 
   document.getElementById('article-meta').innerHTML =
-    `${showAuthor ? `<span>✍️ ${article.author || ''}</span>` : ''}
-     ${showDate   ? `<span>🕐 ${article.date   || ''}</span>` : ''}
-     ${showViews  ? `<span class="views-pill">👁 ${views}</span>` : ''}
-     <span class="read-time">⏱ ${readTime}</span>`;
+    `${showAuthor ? `<span>✍️ ${escHtml(article.author || '')}</span>` : ''}
+     ${showDate   ? `<span>🕐 ${escHtml(article.date   || '')}</span>` : ''}
+     ${showViews  ? `<span class="views-pill">👁 ${escHtml(views)}</span>` : ''}
+     <span class="read-time">⏱ ${escHtml(readTime)}</span>`;
 
   // Hero image
   const img = document.getElementById('article-hero-img');
   if (article.thumbnail) {
     img.style.background = 'none';
-    img.innerHTML = `<img src="${article.thumbnail}" alt="${article.title}"
+    img.innerHTML = `<img src="${escHtml(article.thumbnail)}" alt="${escHtml(article.title)}"
       style="width:100%;height:100%;object-fit:cover">`;
   } else {
     img.style.background = m.bg;
-    img.innerHTML = `<span style="font-size:80px">${m.icon}</span>`;
+    img.innerHTML = `<span style="font-size:80px">${escHtml(m.icon)}</span>`;
   }
 
   document.getElementById('article-body').innerHTML = buildArticleBody(article);
@@ -418,7 +419,7 @@ export function submitComment() {
   const div = document.createElement('div');
   div.style.cssText = 'background:var(--dark-3);border:1px solid var(--border-dim);border-radius:10px;padding:12px 16px';
   div.innerHTML = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">زائر · الآن</div>
-    <div style="font-size:14px;color:var(--text-muted)">${inp.value.trim()}</div>`;
+    <div style="font-size:14px;color:var(--text-muted)">${escHtml(inp.value.trim())}</div>`;
   list.prepend(div);
   inp.value = '';
 }
@@ -440,13 +441,13 @@ export function renderSuggestedNews(article) {
     _reg(n);
     const m  = catMeta(n.cat);
     const bg = n.thumbnail
-      ? `<img class="trending-card-bg" src="${n.thumbnail}" alt="">`
-      : `<div class="trending-card-bg" style="background:${m.bg};display:flex;align-items:center;justify-content:center;font-size:60px">${m.icon}</div>`;
-    return `<div class="trending-card" onclick="openById(${n.id})">
+      ? `<img class="trending-card-bg" src="${escHtml(n.thumbnail)}" alt="">`
+      : `<div class="trending-card-bg" style="background:${escHtml(m.bg)};display:flex;align-items:center;justify-content:center;font-size:60px">${escHtml(m.icon)}</div>`;
+    return `<div class="trending-card" onclick="openById(${toNum(n.id)})">
       ${bg}
       <div class="trending-card-overlay">
-        <div class="trending-card-cat">${n.cat}</div>
-        <div class="trending-card-title">${n.title}</div>
+        <div class="trending-card-cat">${escHtml(n.cat)}</div>
+        <div class="trending-card-title">${escHtml(n.title)}</div>
       </div>
     </div>`;
   }).join('');

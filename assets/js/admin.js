@@ -18,6 +18,7 @@ import {
   renderBuiltInSections,
 } from '/assets/js/admin-sections.js';
 import { db as _db } from '/modules/firebase.js';
+import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import {
   signInMember, currentMember, listMembers, buildSession, watchMembership,
   signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
@@ -659,7 +660,7 @@ function applyRolePermissions() {
     // Rebuild with full workflow statuses
     filterStatSel.innerHTML = '<option value="كل الحالات">كل الحالات</option>' +
       Object.entries(NEWS_WORKFLOW).map(([s, def]) =>
-        `<option value="${s}">${def.icon} ${def.label}</option>`
+        `<option value="${escHtml(s)}">${escHtml(def.icon)} ${escHtml(def.label)}</option>`
       ).join('');
   }
 
@@ -969,7 +970,7 @@ function renderNewsTable(data) {
 
   let html = '';
   Object.entries(grouped).forEach(([week, items]) => {
-    html += `<tr><td colspan="7" style="background:rgba(201,168,76,0.06);padding:8px 20px;font-size:12px;font-weight:700;color:var(--gold);letter-spacing:0.5px;border-bottom:1px solid var(--border-dim)">${week} — ${items.length} أخبار</td></tr>`;
+    html += `<tr><td colspan="7" style="background:rgba(201,168,76,0.06);padding:8px 20px;font-size:12px;font-weight:700;color:var(--gold);letter-spacing:0.5px;border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
 
     html += items.map(n => {
       const badge = n.priority==='عاجل'
@@ -985,18 +986,18 @@ function renderNewsTable(data) {
       const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? '🗓 مجدول - تم النشر' : null;
       const displayLabel = schedLabel || (wf.icon + ' ' + wf.label);
       const statusBadge = isPublished
-        ? `<a href="/index.html#article-${n.id}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${displayLabel} ↗</a>`
-        : `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap">${wf.icon} ${wf.label}</span>`;
+        ? `<a href="/index.html#article-${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
+        : `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>`;
 
       // ── Review note tooltip if present ─────────────────────
       const reviewTooltip = n.reviewNote
-        ? `<div title="${n.reviewNote}" style="font-size:10px;color:var(--orange);margin-top:2px;cursor:help;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">💬 ${n.reviewNote}</div>`
+        ? `<div title="${escHtml(n.reviewNote)}" style="font-size:10px;color:var(--orange);margin-top:2px;cursor:help;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">💬 ${escHtml(n.reviewNote)}</div>`
         : '';
 
       // ── Audit info ─────────────────────────────────────────
       const auditInfo = n.publishedBy
-        ? `<div style="font-size:10px;color:var(--text-dim)">نشر: ${n.publishedBy}</div>`
-        : n.createdBy ? `<div style="font-size:10px;color:var(--text-dim)">أنشأ: ${n.createdBy}</div>` : '';
+        ? `<div style="font-size:10px;color:var(--text-dim)">نشر: ${escHtml(n.publishedBy)}</div>`
+        : n.createdBy ? `<div style="font-size:10px;color:var(--text-dim)">أنشأ: ${escHtml(n.createdBy)}</div>` : '';
 
       const inLatest   = latestTitles.has(n.title);
       const inBreaking = breakingTitles.has(n.title);
@@ -1012,50 +1013,50 @@ function renderNewsTable(data) {
       })();
 
       const latestBtn = !_canTicker ? '' : inLatest
-        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${n.id})" style="background:rgba(201,168,76,0.15);color:var(--gold);border-color:rgba(201,168,76,0.4);font-size:11px" title="موجود في الشريط — اضغط للإزالة">📰 ✓</button>`
-        : `<button class="btn-view" onclick="addNewsToLatest(${n.id})" style="background:rgba(201,168,76,0.07);color:var(--gold);border-color:rgba(201,168,76,0.2);font-size:11px">📰</button>`;
+        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:rgba(201,168,76,0.15);color:var(--gold);border-color:rgba(201,168,76,0.4);font-size:11px" title="موجود في الشريط — اضغط للإزالة">📰 ✓</button>`
+        : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:rgba(201,168,76,0.07);color:var(--gold);border-color:rgba(201,168,76,0.2);font-size:11px">📰</button>`;
 
       const breakBtn = !_canBreak ? '' : inBreaking
-        ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${n.id})" style="background:rgba(255,82,82,0.15);color:#FF7070;border-color:rgba(255,82,82,0.4);font-size:11px" title="موجود في العاجل">⚡ ✓</button>`
-        : `<button class="btn-view" onclick="addNewsToBreaking(${n.id})" style="background:rgba(255,82,82,0.07);color:#FF7070;border-color:rgba(255,82,82,0.2);font-size:11px">⚡</button>`;
+        ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:rgba(255,82,82,0.15);color:#FF7070;border-color:rgba(255,82,82,0.4);font-size:11px" title="موجود في العاجل">⚡ ✓</button>`
+        : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:rgba(255,82,82,0.07);color:#FF7070;border-color:rgba(255,82,82,0.2);font-size:11px">⚡</button>`;
 
       const pinBtn = !_canPin ? '' : isPinned
         ? `<button class="btn-view" onclick="unpinWide()" style="background:rgba(74,158,255,0.15);color:#6BB5FF;border-color:rgba(74,158,255,0.4);font-size:11px" title="مثبت — اضغط لإلغاء">📌 ✓</button>`
-        : `<button class="btn-view" onclick="pinToWide(${n.id})" style="background:rgba(74,158,255,0.07);color:#6BB5FF;border-color:rgba(74,158,255,0.2);font-size:11px">📌</button>`;
+        : `<button class="btn-view" onclick="pinToWide(${toNum(n.id)})" style="background:rgba(74,158,255,0.07);color:#6BB5FF;border-color:rgba(74,158,255,0.2);font-size:11px">📌</button>`;
 
       // Change 1: writer role cannot toggle comments (no publish/approve permission)
       const commentBtn = !_canComments ? '' : n.commentsEnabled === false
-        ? `<button class="btn-view" onclick="toggleNewsComments(${n.id})" style="font-size:11px;background:rgba(255,82,82,0.08);color:#FF7070;border-color:rgba(255,82,82,0.2)" title="تعليقات مغلقة">💬✗</button>`
-        : `<button class="btn-view" onclick="toggleNewsComments(${n.id})" style="font-size:11px;background:rgba(61,220,132,0.08);color:#3DDC84;border-color:rgba(61,220,132,0.2)" title="تعليقات مفعّلة">💬✓</button>`;
+        ? `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:11px;background:rgba(255,82,82,0.08);color:#FF7070;border-color:rgba(255,82,82,0.2)" title="تعليقات مغلقة">💬✗</button>`
+        : `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:11px;background:rgba(61,220,132,0.08);color:#3DDC84;border-color:rgba(61,220,132,0.2)" title="تعليقات مفعّلة">💬✓</button>`;
 
       const editBtn = canEditThis
-        ? `<button class="btn-edit" onclick="editNews(${n.id})" style="font-size:11px">✏️</button>`
+        ? `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:11px">✏️</button>`
         : isOwnButLocked
-        ? `<span title="${NEWS_WORKFLOW[n.status]?.label || n.status} — المقال مقفل" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
+        ? `<span title="${escHtml(NEWS_WORKFLOW[n.status]?.label || n.status)} — المقال مقفل" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
         : '';
-      const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${n.id},'الخبر')" style="font-size:11px">🗑</button>` : '';
+      const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:11px">🗑</button>` : '';
 
       // Quick-approve button for reviewers (supervisor/editor+)
       const canApprove = _hasPerm('approve_articles');
       const quickApproveBtn = canApprove && ['مقدم','قيد المراجعة'].includes(n.status)
-        ? `<button class="btn-approve" onclick="quickSetStatus(${n.id},'معتمد')" style="font-size:11px;padding:5px 8px" title="اعتماد سريع">✅</button>`
+        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:11px;padding:5px 8px" title="اعتماد سريع">✅</button>`
         : '';
       const quickPublishBtn = _hasPerm('publish_articles') && n.status === 'معتمد'
-        ? `<button class="btn-approve" onclick="quickSetStatus(${n.id},'منشور')" style="font-size:11px;padding:5px 8px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)" title="نشر سريع">🌐</button>`
+        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:11px;padding:5px 8px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)" title="نشر سريع">🌐</button>`
         : '';
       const quickRejectBtn = _hasPerm('review_articles') && PENDING_STATUSES.includes(n.status)
-        ? `<button class="btn-del" onclick="quickSetStatus(${n.id},'يحتاج تعديل')" style="font-size:11px;padding:5px 8px" title="إرجاع للتعديل">↩️</button>`
+        ? `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:11px;padding:5px 8px" title="إرجاع للتعديل">↩️</button>`
         : '';
 
       return `<tr>
         <td>
-          <div class="td-title">${badge}${n.title}</div>
+          <div class="td-title">${badge}${escHtml(n.title)}</div>
           ${auditInfo}
         </td>
-        <td>${n.cat}</td>
-        <td style="font-size:12px">${n.author}</td>
-        <td style="color:var(--text-dim);font-size:11px">${n.date}</td>
-        <td style="font-size:11px">${n.views||'٠'}</td>
+        <td>${escHtml(n.cat)}</td>
+        <td style="font-size:12px">${escHtml(n.author)}</td>
+        <td style="color:var(--text-dim);font-size:11px">${escHtml(n.date)}</td>
+        <td style="font-size:11px">${escHtml(n.views||'٠')}</td>
         <td>
           ${statusBadge}
           ${reviewTooltip}
@@ -1235,14 +1236,14 @@ function renderApprovalQueue() {
       const dt     = new Date(ev.ts);
       const dtStr  = isNaN(dt) ? ev.ts : dt.toLocaleString('ar-EG', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
       return `<div style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--dark-3);border-radius:10px;border:1px solid var(--border-dim)">
-        <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;margin-top:6px"></div>
+        <div style="width:8px;height:8px;border-radius:50%;background:${escHtml(color)};flex-shrink:0;margin-top:6px"></div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;color:var(--text);margin-bottom:2px">
-            <strong>${ev.who || '—'}</strong> <span style="color:${color}">${label}</span>
+            <strong>${escHtml(ev.who || '—')}</strong> <span style="color:${escHtml(color)}">${escHtml(label)}</span>
           </div>
-          <div style="font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${ev.articleTitle}">${ev.articleTitle}</div>
+          <div style="font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(ev.articleTitle)}">${escHtml(ev.articleTitle)}</div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);flex-shrink:0;text-align:left">${dtStr}</div>
+        <div style="font-size:11px;color:var(--text-dim);flex-shrink:0;text-align:left">${escHtml(dtStr)}</div>
       </div>`;
     }).join('');
     return;
@@ -1302,50 +1303,50 @@ function renderApprovalQueue() {
     let actionBtns = '';
     if (_aqActiveTab === 'pending') {
       if (n.status === 'مقدم' && canReview) {
-        actionBtns += `<button class="btn-view" onclick="quickSetStatus(${n.id},'قيد المراجعة')" style="font-size:12px;padding:6px 12px;color:var(--accent);border-color:rgba(74,158,255,0.3)">🔍 بدء المراجعة</button>`;
+        actionBtns += `<button class="btn-view" onclick="quickSetStatus(${toNum(n.id)},'قيد المراجعة')" style="font-size:12px;padding:6px 12px;color:var(--accent);border-color:rgba(74,158,255,0.3)">🔍 بدء المراجعة</button>`;
       }
       if (canApprove) {
-        actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${n.id},'معتمد')" style="font-size:12px;padding:6px 12px">✅ اعتماد</button>`;
+        actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:6px 12px">✅ اعتماد</button>`;
       }
       if (canReview) {
-        actionBtns += `<button class="btn-secondary" onclick="quickSetStatus(${n.id},'يحتاج تعديل')" style="font-size:12px;padding:6px 12px;color:var(--orange);border-color:rgba(255,154,60,0.3)">↩️ إرجاع</button>`;
-        actionBtns += `<button class="btn-del" onclick="quickSetStatus(${n.id},'مرفوض')" style="font-size:12px;padding:6px 12px">❌ رفض</button>`;
+        actionBtns += `<button class="btn-secondary" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:6px 12px;color:var(--orange);border-color:rgba(255,154,60,0.3)">↩️ إرجاع</button>`;
+        actionBtns += `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'مرفوض')" style="font-size:12px;padding:6px 12px">❌ رفض</button>`;
       }
     }
     if (_aqActiveTab === 'approved' && canPublish) {
-      actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${n.id},'منشور')" style="font-size:12px;padding:6px 12px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)">🌐 نشر</button>`;
+      actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:6px 12px;background:rgba(61,220,132,0.15);color:var(--green);border-color:rgba(61,220,132,0.3)">🌐 نشر</button>`;
     }
     if (canEditThis) {
-      actionBtns += `<button class="btn-edit" onclick="editNews(${n.id})" style="font-size:12px;padding:6px 12px">✏️</button>`;
+      actionBtns += `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px;padding:6px 12px">✏️</button>`;
     }
 
     // Fix 3: History (ⓘ) button — visible to managers/admins
     const historyBtn = canViewLogs
-      ? `<button onclick="showArticleHistory(${n.id})" title="سجل المقال" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:5px 9px;cursor:pointer;font-size:14px;color:var(--text-dim)">ⓘ</button>`
+      ? `<button onclick="showArticleHistory(${toNum(n.id)})" title="سجل المقال" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:5px 9px;cursor:pointer;font-size:14px;color:var(--text-dim)">ⓘ</button>`
       : '';
 
     // Review note
     const reviewNoteHtml = n.reviewNote
-      ? `<div style="background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.2);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px;color:var(--orange)">💬 ملاحظة المراجع: ${n.reviewNote}</div>`
+      ? `<div style="background:rgba(255,154,60,0.08);border:1px solid rgba(255,154,60,0.2);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px;color:var(--orange)">💬 ملاحظة المراجع: ${escHtml(n.reviewNote)}</div>`
       : '';
 
     // Last audit stamp
     const lastAudit = n.audit && n.audit[0]
-      ? `<span style="font-size:11px;color:var(--text-dim)">${n.audit[0].who} · ${new Date(n.audit[0].ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span>`
+      ? `<span style="font-size:11px;color:var(--text-dim)">${escHtml(n.audit[0].who)} · ${escHtml(new Date(n.audit[0].ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</span>`
       : '';
 
-    return `<div style="background:var(--dark-3);border:1px solid ${wf.color ? wf.color + '44' : 'var(--border-dim)'};border-radius:14px;padding:18px;transition:.15s">
+    return `<div style="background:var(--dark-3);border:1px solid ${escHtml(wf.color ? wf.color + '44' : 'var(--border-dim)')};border-radius:14px;padding:18px;transition:.15s">
       <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-            <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap">${wf.icon} ${wf.label}</span>
+            <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>
             ${n.priority === 'عاجل' ? '<span style="font-size:10px;color:var(--red);font-weight:700">● عاجل</span>' : ''}
           </div>
-          <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;line-height:1.4">${n.title}</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;line-height:1.4">${escHtml(n.title)}</div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-dim)">
-            <span>✍️ ${n.author}</span>
-            <span>📂 ${n.cat}</span>
-            ${timeWaiting ? `<span>⏱ ${timeWaiting}</span>` : ''}
+            <span>✍️ ${escHtml(n.author)}</span>
+            <span>📂 ${escHtml(n.cat)}</span>
+            ${timeWaiting ? `<span>⏱ ${escHtml(timeWaiting)}</span>` : ''}
             ${lastAudit}
           </div>
           ${reviewNoteHtml}
@@ -1393,16 +1394,16 @@ function showArticleHistory(id) {
 
   // Current status info
   const wfCur = NEWS_WORKFLOW[n.status] || {};
-  const curStatusBadge = `<span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${wfCur.bg||'rgba(201,168,76,0.1)'};color:${wfCur.color||'var(--gold)'};">${wfCur.icon||''} ${wfCur.label||n.status}</span>`;
+  const curStatusBadge = `<span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${escHtml(wfCur.bg||'rgba(201,168,76,0.1)')};color:${escHtml(wfCur.color||'var(--gold)')};">${escHtml(wfCur.icon||'')} ${escHtml(wfCur.label||n.status)}</span>`;
 
   histContent.innerHTML = `
     <div style="background:var(--dark-3);border-radius:10px;padding:14px;margin-bottom:16px">
-      <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px;line-height:1.4">${n.title}</div>
+      <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px;line-height:1.4">${escHtml(n.title)}</div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin-bottom:8px">
-        <span>✍️ ${n.author||'—'}</span>
-        <span>📂 ${n.cat||'—'}</span>
-        ${n.createdAt ? `<span>📅 أُنشئ: ${new Date(n.createdAt).toLocaleDateString('ar-EG')}</span>` : ''}
-        ${n.publishedAt ? `<span>🌐 نُشر: ${new Date(n.publishedAt).toLocaleDateString('ar-EG')}</span>` : ''}
+        <span>✍️ ${escHtml(n.author||'—')}</span>
+        <span>📂 ${escHtml(n.cat||'—')}</span>
+        ${n.createdAt ? `<span>📅 أُنشئ: ${escHtml(new Date(n.createdAt).toLocaleDateString('ar-EG'))}</span>` : ''}
+        ${n.publishedAt ? `<span>🌐 نُشر: ${escHtml(new Date(n.publishedAt).toLocaleDateString('ar-EG'))}</span>` : ''}
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         <span style="font-size:12px;color:var(--text-dim)">الحالة الحالية:</span>
@@ -1410,7 +1411,7 @@ function showArticleHistory(id) {
       </div>
     </div>
 
-    <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">📋 سجل الأحداث (${audit.length})</div>
+    <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">📋 سجل الأحداث (${escHtml(audit.length)})</div>
 
     ${audit.length ? audit.map((ev, idx) => {
       const label  = ACTION_LABELS[ev.action] || ev.action;
@@ -1424,16 +1425,16 @@ function showArticleHistory(id) {
       const isLast = idx === audit.length - 1;
       return `<div style="display:flex;gap:0;align-items:stretch">
         <div style="display:flex;flex-direction:column;align-items:center;width:28px;flex-shrink:0">
-          <div style="width:28px;height:28px;border-radius:50%;background:${color}22;border:2px solid ${color};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${icon}</div>
+          <div style="width:28px;height:28px;border-radius:50%;background:${escHtml(color)}22;border:2px solid ${escHtml(color)};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${escHtml(icon)}</div>
           ${!isLast ? `<div style="width:2px;flex:1;background:var(--border-dim);margin:4px 0"></div>` : ''}
         </div>
-        <div style="flex:1;padding:0 0 ${isLast?'0':'16px'} 14px">
+        <div style="flex:1;padding:0 0 ${escHtml(isLast?'0':'16px')} 14px">
           <div style="font-size:13px;color:var(--text);margin-bottom:2px">
-            <strong style="color:${color}">${label}</strong>
-            ${ev.role ? `<span style="font-size:11px;color:var(--text-dim);margin-right:6px">بواسطة ${ev.who||'—'} (${ev.role})</span>` : `<span style="font-size:11px;color:var(--text-dim)"> · ${ev.who||'—'}</span>`}
+            <strong style="color:${escHtml(color)}">${escHtml(label)}</strong>
+            ${ev.role ? `<span style="font-size:11px;color:var(--text-dim);margin-right:6px">بواسطة ${escHtml(ev.who||'—')} (${escHtml(ev.role)})</span>` : `<span style="font-size:11px;color:var(--text-dim)"> · ${escHtml(ev.who||'—')}</span>`}
           </div>
-          <div style="font-size:11px;color:var(--text-dim);margin-bottom:${ev.detail?'4px':'0'}">${dtStr}</div>
-          ${ev.detail ? `<div style="font-size:12px;color:var(--text-muted);background:var(--dark-4);border-radius:6px;padding:6px 10px;border-right:3px solid ${color}">${ev.detail}</div>` : ''}
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:${escHtml(ev.detail?'4px':'0')}">${escHtml(dtStr)}</div>
+          ${ev.detail ? `<div style="font-size:12px;color:var(--text-muted);background:var(--dark-4);border-radius:6px;padding:6px 10px;border-right:3px solid ${escHtml(color)}">${escHtml(ev.detail)}</div>` : ''}
         </div>
       </div>`;
     }).join('') : `<div style="color:var(--text-dim);font-size:13px;text-align:center;padding:32px">
@@ -1699,7 +1700,7 @@ function editNews(id) {
   const ncEl = document.getElementById('n-nav-cat'); if(ncEl) ncEl.value = n.navCat || '';
   document.getElementById('n-photo-url').value   = n.thumbnail || '';
   const prev = document.getElementById('n-thumb-preview');
-  if (n.thumbnail) prev.innerHTML = `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+  if (n.thumbnail) prev.innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
   else prev.innerHTML = '🖼';
 
   // ── Populate status dropdown filtered to allowed statuses ──
@@ -1749,7 +1750,7 @@ function _populateStatusDropdown(existingArticle) {
     allowed.includes(s) || s === current
   );
   sel.innerHTML = options.map(([s, def]) =>
-    `<option value="${s}" ${s === current ? 'selected' : ''} ${!allowed.includes(s) ? 'disabled style="color:var(--text-dim)"' : ''}>${def.icon} ${def.label}</option>`
+    `<option value="${escHtml(s)}" ${escHtml(s === current ? 'selected' : '')} ${!allowed.includes(s) ? 'disabled style="color:var(--text-dim)"' : ''}>${escHtml(def.icon)} ${escHtml(def.label)}</option>`
   ).join('');
 }
 
@@ -1803,7 +1804,7 @@ function previewNewsThumb(input) {
   reader.onload = e => {
     document.getElementById('n-thumbnail').value = e.target.result;
     document.getElementById('n-thumb-preview').innerHTML =
-      `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+      `<img src="${escHtml(e.target.result)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
   };
   reader.readAsDataURL(file);
 }
@@ -1811,7 +1812,7 @@ function previewNewsThumbUrl(url) {
   document.getElementById('n-thumbnail').value = url;
   if (!url) { document.getElementById('n-thumb-preview').innerHTML='🖼'; return; }
   document.getElementById('n-thumb-preview').innerHTML =
-    `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:10px" onerror="this.parentElement.textContent='🖼'">`;
+    `<img src="${escHtml(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px" onerror="this.parentElement.textContent='🖼'">`;
 }
 
 // ─── CATS ─────────────────────────────────────────────────────
@@ -1829,7 +1830,7 @@ function refreshNewsCatDropdown() {
   const allowed = _currentAllowedCats();
   if (allowed) cats = cats.filter(c => allowed.indexOf(c) !== -1);
   const opts = '<option value="">اختر القسم *</option>' +
-    cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
   sel.innerHTML = opts;
   if (cur) sel.value = cur;
   // Also update n-nav-cat
@@ -1838,7 +1839,7 @@ function refreshNewsCatDropdown() {
     const navCur = navSel.value;
     navSel.innerHTML = '<option value="">لا يظهر في القائمة بشكل خاص</option>' +
       '<option value="الرئيسية">الرئيسية</option>' +
-      cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
     if (navCur) navSel.value = navCur;
   }
   // Also update the news list category filter select
@@ -1846,7 +1847,7 @@ function refreshNewsCatDropdown() {
   if (filterSel) {
     const filterCur = filterSel.value;
     filterSel.innerHTML = '<option value="">كل الأقسام</option>' +
-      cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
     if (filterCur) filterSel.value = filterCur;
   }
 }
@@ -1856,15 +1857,15 @@ function renderCats() {
   const _canEdit = _hasPerm('manage_cats');
   document.getElementById('cats-grid').innerHTML = catsData.map(c => `
     <div class="cat-card">
-      <div style="position:absolute;top:0;right:0;width:4px;height:100%;background:${c.color};border-radius:0 14px 14px 0"></div>
+      <div style="position:absolute;top:0;right:0;width:4px;height:100%;background:${escHtml(c.color)};border-radius:0 14px 14px 0"></div>
       <div class="cat-card-header">
-        <div class="cat-icon" style="background:${c.color}22">${c.icon}</div>
-        <div><div class="cat-name">${c.name}</div><div class="cat-slug">/${c.slug}</div></div>
+        <div class="cat-icon" style="background:${escHtml(c.color)}22">${escHtml(c.icon)}</div>
+        <div><div class="cat-name">${escHtml(c.name)}</div><div class="cat-slug">/${escHtml(c.slug)}</div></div>
       </div>
-      <div class="cat-stats"><div class="cat-stat"><strong>${c.articles}</strong> مقال</div></div>
+      <div class="cat-stats"><div class="cat-stat"><strong>${escHtml(c.articles)}</strong> مقال</div></div>
       <div class="cat-actions">
-        ${_canEdit ? `<button class="btn-edit" onclick="editCat(${c.id})">✏️ تعديل</button>
-        <button class="btn-del"  onclick="askDelete('cat',${c.id},'${c.name}')">🗑 حذف</button>` : ''}
+        ${_canEdit ? `<button class="btn-edit" onclick="editCat(${toNum(c.id)})">✏️ تعديل</button>
+        <button class="btn-del"  onclick="askDelete('cat',${toNum(c.id)},'${escJs(c.name)}')">🗑 حذف</button>` : ''}
       </div>
     </div>`).join('');
 }
@@ -1894,14 +1895,14 @@ function refreshCatDropdowns() {
     if (sel.id === 'n-cat') {
       const cur = sel.value;
       sel.innerHTML = '<option value="">اختر القسم</option>' +
-        allCatNames.map(n => `<option${cur===n?' selected':''}>${n}</option>`).join('');
+        allCatNames.map(n => `<option${escHtml(cur===n?' selected':'')}>${escHtml(n)}</option>`).join('');
     } else if (sel.options[1] && allCatNames.includes(sel.options[1].text)) {
       // Category filter select - rebuild
       const cur = sel.value;
       if (!sel.classList.contains('no-cat-update')) {
         // Only update first filter-select (categories), not status one
         sel.innerHTML = '<option value="">كل الأقسام</option>' +
-          allCatNames.map(n => `<option${cur===n?' selected':''}>${n}</option>`).join('');
+          allCatNames.map(n => `<option${escHtml(cur===n?' selected':'')}>${escHtml(n)}</option>`).join('');
         sel.classList.add('no-cat-update'); // prevent double update
       }
     }
@@ -1964,16 +1965,15 @@ function renderLatest() {
   const B = 'display:inline-flex;align-items:center;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;padding:3px 10px;border:1px solid;background:none;transition:.15s;';
   container.innerHTML = sorted.map(l => {
     const on  = l.status === 'نشط';
-    const dot = `<span style="width:8px;height:8px;border-radius:50%;background:${on ? '#3DDC84' : 'var(--text-dim)'};flex-shrink:0;display:inline-block"></span>`;
+    const dot = `<span style="width:8px;height:8px;border-radius:50%;background:${escHtml(on ? '#3DDC84' : 'var(--text-dim)')};flex-shrink:0;display:inline-block"></span>`;
     const togStyle = on ? `color:#FF7070;border-color:rgba(255,82,82,0.35);${B}` : `color:#3DDC84;border-color:rgba(61,220,132,0.35);${B}`;
-    const safeText = (l.text||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     return `<div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border-dim)">
       ${dot}
-      <span style="flex:1;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis" title="${safeText}">${l.text}</span>
+      <span style="flex:1;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis" title="${escHtml(l.text)}">${escHtml(l.text)}</span>
       <div style="display:flex;gap:4px;flex-shrink:0">
-        <button style="${togStyle}" onmousedown="return false;" onclick="toggleLatest(${l.id})" title="${on ? 'إيقاف' : 'تفعيل'}">${on ? '⏸' : '▶'}</button>
-        <button style="color:var(--text-muted);border-color:var(--border-dim);${B}" onmousedown="return false;" onclick="editLatest(${l.id})" title="تعديل">✏️</button>
-        <button style="color:#FF7070;border-color:rgba(255,82,82,0.3);${B}" onmousedown="return false;" onclick="askDelete('latest',${l.id},'النص')" title="حذف">🗑</button>
+        <button style="${escHtml(togStyle)}" onmousedown="return false;" onclick="toggleLatest(${toNum(l.id)})" title="${escHtml(on ? 'إيقاف' : 'تفعيل')}">${escHtml(on ? '⏸' : '▶')}</button>
+        <button style="color:var(--text-muted);border-color:var(--border-dim);${escHtml(B)}" onmousedown="return false;" onclick="editLatest(${toNum(l.id)})" title="تعديل">✏️</button>
+        <button style="color:#FF7070;border-color:rgba(255,82,82,0.3);${escHtml(B)}" onmousedown="return false;" onclick="askDelete('latest',${toNum(l.id)},'النص')" title="حذف">🗑</button>
       </div>
     </div>`;
   }).join('');
@@ -2060,16 +2060,16 @@ function renderBreaking() {
   const sortedBreaking = [...breakingData].sort((a, b) => Number(b.id||0) - Number(a.id||0));
   tb.innerHTML = sortedBreaking.map(b => `
     <tr>
-      <td class="td-title">${b.text}</td>
-      <td><span class="badge ${b.active?'badge-published':'badge-draft'}">${b.active?'نشط':'في القائمة'}</span></td>
+      <td class="td-title">${escHtml(b.text)}</td>
+      <td><span class="badge ${escHtml(b.active?'badge-published':'badge-draft')}">${escHtml(b.active?'نشط':'في القائمة')}</span></td>
       <td>
         <div class="actions" style="justify-content:flex-start;flex-wrap:nowrap;gap:4px">
-          <button class="${b.active?'btn-del':'btn-view'}"
-            style="font-size:11px;padding:4px 8px;${b.active?'background:rgba(255,82,82,0.1);color:#FF7070;border-color:rgba(255,82,82,0.3)':'background:rgba(61,220,132,0.1);color:#3DDC84;border-color:rgba(61,220,132,0.3)'}"
-            onclick="toggleBreakingItem(${b.id})">${b.active?'⏸ إيقاف':'▶ تفعيل'}</button>
-          <button class="btn-edit" style="font-size:11px;padding:4px 8px" onclick="editBreaking(${b.id})">✏️ تعديل</button>
-          <button class="btn-view" style="font-size:11px;padding:4px 8px;background:rgba(201,168,76,0.08);color:var(--gold);border-color:rgba(201,168,76,0.2)" onclick="addToLatestById(${b.id})">📰 آخر</button>
-          <button class="btn-del" style="font-size:11px;padding:4px 8px" onclick="askDelete('breaking',${b.id},'الخبر العاجل')">🗑 حذف</button>
+          <button class="${escHtml(b.active?'btn-del':'btn-view')}"
+            style="font-size:11px;padding:4px 8px;${escHtml(b.active?'background:rgba(255,82,82,0.1);color:#FF7070;border-color:rgba(255,82,82,0.3)':'background:rgba(61,220,132,0.1);color:#3DDC84;border-color:rgba(61,220,132,0.3)')}"
+            onclick="toggleBreakingItem(${toNum(b.id)})">${escHtml(b.active?'⏸ إيقاف':'▶ تفعيل')}</button>
+          <button class="btn-edit" style="font-size:11px;padding:4px 8px" onclick="editBreaking(${toNum(b.id)})">✏️ تعديل</button>
+          <button class="btn-view" style="font-size:11px;padding:4px 8px;background:rgba(201,168,76,0.08);color:var(--gold);border-color:rgba(201,168,76,0.2)" onclick="addToLatestById(${toNum(b.id)})">📰 آخر</button>
+          <button class="btn-del" style="font-size:11px;padding:4px 8px" onclick="askDelete('breaking',${toNum(b.id)},'الخبر العاجل')">🗑 حذف</button>
         </div>
       </td>
     </tr>`).join('') ||
@@ -2156,33 +2156,33 @@ function renderEditors() {
   const grid = document.getElementById('editors-grid');
   if (!grid) return; // members are managed in rbac.html
   grid.innerHTML = editorsData.map(e => `
-    <div class="editor-card" style="position:relative;${e.active===false?'opacity:.55':''}">
+    <div class="editor-card" style="position:relative;${escHtml(e.active===false?'opacity:.55':'')}">
       <div style="position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center">
-        <label class="toggle-switch" title="${e.active===false?'غير نشط':'نشط'}">
-          <input type="checkbox" ${e.active!==false?'checked':''} onchange="toggleEditorActive(${e.id},this.checked)">
+        <label class="toggle-switch" title="${escHtml(e.active===false?'غير نشط':'نشط')}">
+          <input type="checkbox" ${escHtml(e.active!==false?'checked':'')} onchange="toggleEditorActive(${toNum(e.id)},this.checked)">
           <span class="toggle-slider"></span>
         </label>
       </div>
-      <div class="editor-avatar" style="background:${e.color}22;color:${e.color}">${e.name[0]}</div>
-      <div class="editor-name">${e.name}</div>
-      <div class="editor-email" style="font-family:monospace;font-size:11px;margin-bottom:2px">👤 ${e.user||'—'}</div>
-      <div class="editor-email">${e.email}</div>
+      <div class="editor-avatar" style="background:${escHtml(e.color)}22;color:${escHtml(e.color)}">${escHtml(e.name[0])}</div>
+      <div class="editor-name">${escHtml(e.name)}</div>
+      <div class="editor-email" style="font-family:monospace;font-size:11px;margin-bottom:2px">👤 ${escHtml(e.user||'—')}</div>
+      <div class="editor-email">${escHtml(e.email)}</div>
       <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
-        <span class="badge ${roleClass(e.role)}">${e.role}</span>
-        <span class="badge" style="background:${e.canAddNews!==false?'rgba(61,220,132,.15)':'rgba(255,82,82,.15)'};color:${e.canAddNews!==false?'var(--green)':'var(--red)'};border:1px solid ${e.canAddNews!==false?'rgba(61,220,132,.3)':'rgba(255,82,82,.3)'}">
-          ${e.canAddNews!==false?'✅ يضيف أخبار':'🚫 لا يضيف'}
+        <span class="badge ${escHtml(roleClass(e.role))}">${escHtml(e.role)}</span>
+        <span class="badge" style="background:${escHtml(e.canAddNews!==false?'rgba(61,220,132,.15)':'rgba(255,82,82,.15)')};color:${escHtml(e.canAddNews!==false?'var(--green)':'var(--red)')};border:1px solid ${escHtml(e.canAddNews!==false?'rgba(61,220,132,.3)':'rgba(255,82,82,.3)')}">
+          ${escHtml(e.canAddNews!==false?'✅ يضيف أخبار':'🚫 لا يضيف')}
         </span>
       </div>
       <div class="editor-stats">
-        <div class="editor-stat"><strong>${e.articles||0}</strong> مقال</div>
-        <div class="editor-stat"><strong>${e.dept||'—'}</strong></div>
+        <div class="editor-stat"><strong>${escHtml(e.articles||0)}</strong> مقال</div>
+        <div class="editor-stat"><strong>${escHtml(e.dept||'—')}</strong></div>
       </div>
       <div class="actions" style="justify-content:center;margin-top:8px">
-        <button class="btn-edit" onclick="editEditor(${e.id})" style="font-size:12px">✏️ تعديل</button>
-        <button class="btn-secondary" onclick="toggleEditorNewsAccess(${e.id})" style="font-size:11px;padding:5px 10px">
-          ${e.canAddNews!==false?'🚫 إيقاف':'✅ تفعيل'} الأخبار
+        <button class="btn-edit" onclick="editEditor(${toNum(e.id)})" style="font-size:12px">✏️ تعديل</button>
+        <button class="btn-secondary" onclick="toggleEditorNewsAccess(${toNum(e.id)})" style="font-size:11px;padding:5px 10px">
+          ${escHtml(e.canAddNews!==false?'🚫 إيقاف':'✅ تفعيل')} الأخبار
         </button>
-        <button class="btn-del" onclick="askDelete('editor',${e.id},'${e.name}')" style="font-size:12px">🗑 حذف</button>
+        <button class="btn-del" onclick="askDelete('editor',${toNum(e.id)},'${escJs(e.name)}')" style="font-size:12px">🗑 حذف</button>
       </div>
     </div>`).join('');
 }
@@ -2214,8 +2214,8 @@ function _renderEditorCatsList(allowed) {
     const name = c.name || c;
     const checked = set.has(name) ? 'checked' : '';
     return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-muted);padding:4px 6px;border-radius:6px" onmouseover="this.style.background=\'var(--dark-4)\'" onmouseout="this.style.background=\'\'">' +
-      '<input type="checkbox" value="' + name.replace(/"/g,'&quot;') + '" ' + checked + ' style="width:14px;height:14px;flex-shrink:0">' +
-      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + name + '</span>' +
+      '<input type="checkbox" value="' + escHtml(name) + '" ' + escHtml(checked) + ' style="width:14px;height:14px;flex-shrink:0">' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(name) + '</span>' +
       '</label>';
   }).join('');
 }
@@ -2247,8 +2247,8 @@ function loadAnalytics() {
       <div class="activity-item">
         <div class="activity-dot" style="background:var(--green)"></div>
         <div>
-          <div class="activity-text"><strong>${n.author||'محرر'}</strong> نشر: ${n.title.substring(0,40)}${n.title.length>40?'...':''}</div>
-          <div class="activity-time">${n.cat} — ${n.date||'—'}</div>
+          <div class="activity-text"><strong>${escHtml(n.author||'محرر')}</strong> نشر: ${escHtml(n.title.substring(0,40))}${escHtml(n.title.length>40?'...':'')}</div>
+          <div class="activity-time">${escHtml(n.cat)} — ${escHtml(n.date||'—')}</div>
         </div>
       </div>`).join('');
   }
@@ -2267,16 +2267,16 @@ function loadAnalytics() {
     return bv - av;
   }).slice(0, 8);
   document.getElementById('an-top-news').innerHTML = sorted.map((n,i) =>
-    `<tr><td>${i+1}</td><td class="td-title">${n.title}</td><td>${n.cat}</td><td>${n.views||'٠'}</td></tr>`
+    `<tr><td>${escHtml(i+1)}</td><td class="td-title">${escHtml(n.title)}</td><td>${escHtml(n.cat)}</td><td>${escHtml(n.views||'٠')}</td></tr>`
   ).join('');
 
   // Editors table
   document.getElementById('an-editors-table').innerHTML = editorsData.map(e =>
     `<tr>
-      <td><strong>${e.name}</strong><br><span style="font-size:11px;color:var(--text-dim)">${e.user||''}</span></td>
-      <td>${e.articles||0}</td>
-      <td><span class="badge ${e.role==='مدير'?'badge-admin':e.role==='محرر'?'badge-editor':'badge-writer'}">${e.role}</span></td>
-      <td><span style="color:${e.active!==false?'var(--green)':'var(--red)'}">${e.active!==false?'✅ نشط':'🚫 موقوف'}</span></td>
+      <td><strong>${escHtml(e.name)}</strong><br><span style="font-size:11px;color:var(--text-dim)">${escHtml(e.user||'')}</span></td>
+      <td>${escHtml(e.articles||0)}</td>
+      <td><span class="badge ${escHtml(e.role==='مدير'?'badge-admin':e.role==='محرر'?'badge-editor':'badge-writer')}">${escHtml(e.role)}</span></td>
+      <td><span style="color:${escHtml(e.active!==false?'var(--green)':'var(--red)')}">${escHtml(e.active!==false?'✅ نشط':'🚫 موقوف')}</span></td>
     </tr>`
   ).join('');
 
@@ -2289,11 +2289,11 @@ function loadAnalytics() {
     .map(([cat, cnt]) => {
       const pct = Math.round(cnt/total*100);
       return `<div style="flex:1;min-width:160px">
-        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px">${cat}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px">${escHtml(cat)}</div>
         <div style="background:var(--dark-3);border-radius:6px;height:8px;overflow:hidden">
-          <div style="height:100%;background:var(--gold);width:${pct}%;border-radius:6px;transition:.5s"></div>
+          <div style="height:100%;background:var(--gold);width:${escHtml(pct)}%;border-radius:6px;transition:.5s"></div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">${cnt} خبر (${pct}%)</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">${escHtml(cnt)} خبر (${escHtml(pct)}%)</div>
       </div>`;
     }).join('');
 }
@@ -2332,7 +2332,7 @@ function refreshAuthorSelect() {
   const isWriter = !_hasPerm('edit_any_article'); // writers & supervisors without this perm
   if (isWriter && _curUser && _curUser.name) {
     // Only show the current user's own name — no impersonation allowed
-    sel.innerHTML = `<option value="${_curUser.name}">${_curUser.name}</option>`;
+    sel.innerHTML = `<option value="${escHtml(_curUser.name)}">${escHtml(_curUser.name)}</option>`;
     sel.value = _curUser.name;
     sel.disabled = true; // visually locked
     sel.title = 'الكاتب يُعيَّن تلقائياً باسمك';
@@ -2343,7 +2343,7 @@ function refreshAuthorSelect() {
   sel.disabled = false;
   sel.title = '';
   sel.innerHTML = '<option value="">اختر المحرر</option>' +
-    editorsData.map(e => `<option value="${e.name}">${e.name}${e.active === false ? ' (موقوف)' : ''}</option>`).join('');
+    editorsData.map(e => `<option value="${escHtml(e.name)}">${escHtml(e.name)}${escHtml(e.active === false ? ' (موقوف)' : '')}</option>`).join('');
   if (cur) sel.value = cur;
 }
 
@@ -2710,14 +2710,14 @@ function renderApiKeysList() {
   list.innerHTML = keys.map((k, i) => `
     <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:10px;padding:10px 12px">
       <div style="flex:1">
-        <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">${k.label || 'Anthropic API'} ${k.active?'<span style=color:var(--green)>● نشط</span>':''}</div>
-        <input type="password" value="${k.key}" onchange="updateApiKey(${i},'key',this.value)"
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">${escHtml(k.label || 'Anthropic API')} ${k.active?'<span style=color:var(--green)>● نشط</span>':''}</div>
+        <input type="password" value="${escHtml(k.key)}" onchange="updateApiKey(${toNum(i)},'key',this.value)"
           style="background:none;border:none;outline:none;color:var(--text);font-family:monospace;font-size:12px;width:100%;border-bottom:1px solid var(--border-dim);padding-bottom:2px">
       </div>
-      <input type="text" value="${k.label||''}" placeholder="اسم المفتاح" onchange="updateApiKey(${i},'label',this.value)"
+      <input type="text" value="${escHtml(k.label||'')}" placeholder="اسم المفتاح" onchange="updateApiKey(${toNum(i)},'label',this.value)"
         style="width:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;color:var(--text);outline:none">
-      <label class="toggle-switch" style="flex-shrink:0"><input type="checkbox" ${k.active?'checked':''} onchange="setActiveApiKey(${i},this.checked)"><span class="toggle-slider"></span></label>
-      <button onclick="deleteApiKey(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px" title="حذف">×</button>
+      <label class="toggle-switch" style="flex-shrink:0"><input type="checkbox" ${escHtml(k.active?'checked':'')} onchange="setActiveApiKey(${toNum(i)},this.checked)"><span class="toggle-slider"></span></label>
+      <button onclick="deleteApiKey(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px" title="حذف">×</button>
     </div>`).join('');
   _updateApiStatus();
 }
@@ -2803,13 +2803,13 @@ function renderSocialMedia() {
   const socials = _getSocialMedia();
   list.innerHTML = socials.map((s,i) => `
     <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:8px;padding:8px 10px">
-      <input type="text" value="${s.icon||''}" oninput="updateSocialMedia(${i},'icon',this.value)"
+      <input type="text" value="${escHtml(s.icon||'')}" oninput="updateSocialMedia(${toNum(i)},'icon',this.value)"
         style="width:40px;text-align:center;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px;font-size:14px;color:var(--text);outline:none" placeholder="أيقونة">
-      <input type="text" value="${s.name||''}" oninput="updateSocialMedia(${i},'name',this.value)"
+      <input type="text" value="${escHtml(s.name||'')}" oninput="updateSocialMedia(${toNum(i)},'name',this.value)"
         style="width:90px;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--text);font-family:inherit;outline:none" placeholder="الاسم">
-      <input type="text" value="${s.url||''}" oninput="updateSocialMedia(${i},'url',this.value)"
+      <input type="text" value="${escHtml(s.url||'')}" oninput="updateSocialMedia(${toNum(i)},'url',this.value)"
         style="flex:1;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--text);font-family:inherit;outline:none" placeholder="https://...">
-      <button onclick="deleteSocialMedia(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
+      <button onclick="deleteSocialMedia(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
     </div>`).join('') || '<div style="font-size:12px;color:var(--text-dim);padding:8px">لا توجد حسابات. أضف بالزر أعلاه.</div>';
 }
 
@@ -2908,19 +2908,19 @@ function renderNavMenuEditor() {
   const items = _getNavItems();
   const html = items.map((item, i) => `
     <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:8px;padding:8px 10px">
-      <span style="font-size:12px;color:var(--text-dim);min-width:20px;text-align:center">${i+1}</span>
-      <input type="text" value="${item.label||''}" onchange="updateNavItem(${i},'label',this.value)"
+      <span style="font-size:12px;color:var(--text-dim);min-width:20px;text-align:center">${escHtml(i+1)}</span>
+      <input type="text" value="${escHtml(item.label||'')}" onchange="updateNavItem(${toNum(i)},'label',this.value)"
         style="flex:1;background:none;border:none;border-bottom:1px solid var(--border-dim);padding:4px 6px;font-family:inherit;font-size:13px;color:var(--text);outline:none" placeholder="اسم الرابط">
-      <select onchange="updateNavItem(${i},'type',this.value)"
+      <select onchange="updateNavItem(${toNum(i)},'type',this.value)"
         style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:4px 6px;font-family:inherit;font-size:11px;color:var(--text);outline:none">
-        <option value="home" ${item.type==='home'?'selected':''}>الرئيسية</option>
-        <option value="cat"  ${item.type==='cat'?'selected':''}>قسم</option>
-        <option value="url"  ${item.type==='url'?'selected':''}>رابط خارجي</option>
-        <option value="allnews" ${item.type==='allnews'?'selected':''}>كل الأخبار</option>
+        <option value="home" ${escHtml(item.type==='home'?'selected':'')}>الرئيسية</option>
+        <option value="cat"  ${escHtml(item.type==='cat'?'selected':'')}>قسم</option>
+        <option value="url"  ${escHtml(item.type==='url'?'selected':'')}>رابط خارجي</option>
+        <option value="allnews" ${escHtml(item.type==='allnews'?'selected':'')}>كل الأخبار</option>
       </select>
-      <input type="text" value="${item.cat||item.url||''}" onchange="updateNavItem(${i},'cat',this.value)"
+      <input type="text" value="${escHtml(item.cat||item.url||'')}" onchange="updateNavItem(${toNum(i)},'cat',this.value)"
         style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;color:var(--text);outline:none" placeholder="اسم القسم / رابط">
-      <button onclick="deleteNavItem(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
+      <button onclick="deleteNavItem(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
     </div>`).join('') || '<div style="color:var(--text-dim);font-size:13px;padding:8px">لا توجد روابط — أضف بالزر أعلاه.</div>';
   // Render into both legacy and new identity-page containers
   const editor = document.getElementById('nav-menu-editor');
@@ -2990,7 +2990,7 @@ function _refreshIdentityPreview() {
   // Main preview (right of "معاينة" label) — show image if present, else emoji/letter
   if (previewI) {
     if (hasImage) {
-      previewI.innerHTML = `<img src="${imgEl.value}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
+      previewI.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
       previewI.style.background = 'var(--dark-3)';
     } else {
       previewI.innerHTML = '';
@@ -3002,7 +3002,7 @@ function _refreshIdentityPreview() {
   // File-input preview box
   if (uploadP) {
     if (hasImage) {
-      uploadP.innerHTML = `<img src="${imgEl.value}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
+      uploadP.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
     } else {
       uploadP.innerHTML = '🖼';
     }
@@ -3316,7 +3316,7 @@ async function loadSubscribers() {
     if (total) total.textContent = _subscribersData.length + ' مشترك';
   } catch(e) {
     console.error('Load subscribers error:', e);
-    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--red)">⚠️ خطأ في تحميل البيانات: ' + e.message + '</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--red)">⚠️ خطأ في تحميل البيانات: ' + escHtml(e.message) + '</td></tr>';
   }
 }
 
@@ -3368,7 +3368,7 @@ async function loadInboxMessages() {
     _renderInbox();
   } catch(e) {
     console.error('Load inbox error:', e);
-    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">⚠️ خطأ: ' + e.message + '</div>';
+    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">⚠️ خطأ: ' + escHtml(e.message) + '</div>';
   }
 }
 
@@ -3391,35 +3391,34 @@ function _renderInbox() {
     const unreadBadge = !m.read
       ? '<span style="background:var(--red);color:white;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;letter-spacing:0.5px">جديد</span>'
       : '';
-    const safe = s => String(s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const mobileRow = m.mobile
-      ? `<div style="font-size:12px;color:var(--text-dim)">📞 <a href="tel:${safe(m.mobile)}" style="color:var(--accent);text-decoration:none">${safe(m.mobile)}</a></div>`
+      ? `<div style="font-size:12px;color:var(--text-dim)">📞 <a href="tel:${escHtml(m.mobile)}" style="color:var(--accent);text-decoration:none">${escHtml(m.mobile)}</a></div>`
       : '';
     const subjectRow = m.subject
-      ? `<div style="font-size:13px;font-weight:600;color:var(--text);margin:6px 0">${safe(m.subject)}</div>`
+      ? `<div style="font-size:13px;font-weight:600;color:var(--text);margin:6px 0">${escHtml(m.subject)}</div>`
       : '';
     return `
-    <div style="background:${m.read?'var(--dark-3)':'rgba(255,82,82,0.04)'};border:1px solid ${m.read?'var(--border-dim)':'rgba(255,82,82,0.2)'};border-radius:10px;padding:14px 16px">
+    <div style="background:${escHtml(m.read?'var(--dark-3)':'rgba(255,82,82,0.04)')};border:1px solid ${escHtml(m.read?'var(--border-dim)':'rgba(255,82,82,0.2)')};border-radius:10px;padding:14px 16px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
-            <span style="font-size:14px;font-weight:700;color:var(--text)">${safe(m.name)}</span>
+            <span style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(m.name)}</span>
             ${unreadBadge}
           </div>
-          <div style="font-size:12px;color:var(--text-dim)">📧 <a href="mailto:${safe(m.email)}${m.subject?'?subject='+encodeURIComponent('رد: '+m.subject):''}" style="color:var(--accent);text-decoration:none">${safe(m.email)}</a></div>
+          <div style="font-size:12px;color:var(--text-dim)">📧 <a href="mailto:${escHtml(encodeURIComponent(m.email))}${escHtml(m.subject?'?subject='+encodeURIComponent('رد: '+m.subject):'')}" style="color:var(--accent);text-decoration:none">${escHtml(m.email)}</a></div>
           ${mobileRow}
         </div>
-        <div style="font-size:11px;color:var(--text-dim);white-space:nowrap">${dateStr}</div>
+        <div style="font-size:11px;color:var(--text-dim);white-space:nowrap">${escHtml(dateStr)}</div>
       </div>
       ${subjectRow}
-      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;white-space:pre-wrap;background:var(--dark-4);border-radius:8px;padding:10px 12px;margin:8px 0">${safe(m.message)}</div>
+      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;white-space:pre-wrap;background:var(--dark-4);border-radius:8px;padding:10px 12px;margin:8px 0">${escHtml(m.message)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${!m.read
-          ? `<button class="btn-secondary" onclick="markMessageRead('${m.id}', true)" style="font-size:11px;padding:5px 12px">✓ وسم كمقروء</button>`
-          : `<button class="btn-secondary" onclick="markMessageRead('${m.id}', false)" style="font-size:11px;padding:5px 12px">↺ وسم كغير مقروء</button>`}
-        <a href="mailto:${safe(m.email)}?subject=${encodeURIComponent('رد: '+(m.subject||'رسالتك'))}" class="btn-secondary" style="font-size:11px;padding:5px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">✉️ رد</a>
-        <button onclick="forwardInboxMessage('${m.id}')" class="btn-secondary" style="font-size:11px;padding:5px 12px">↗ تحويل</button>
-        <button onclick="deleteInboxMessage('${m.id}')" class="btn-secondary" style="font-size:11px;padding:5px 12px;color:var(--red);border-color:rgba(255,82,82,0.3);margin-right:auto">🗑 حذف</button>
+          ? `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', true)" style="font-size:11px;padding:5px 12px">✓ وسم كمقروء</button>`
+          : `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', false)" style="font-size:11px;padding:5px 12px">↺ وسم كغير مقروء</button>`}
+        <a href="mailto:${escHtml(encodeURIComponent(m.email))}?subject=${escHtml(encodeURIComponent('رد: '+(m.subject||'رسالتك')))}" class="btn-secondary" style="font-size:11px;padding:5px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">✉️ رد</a>
+        <button onclick="forwardInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:11px;padding:5px 12px">↗ تحويل</button>
+        <button onclick="deleteInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:11px;padding:5px 12px;color:var(--red);border-color:rgba(255,82,82,0.3);margin-right:auto">🗑 حذف</button>
       </div>
     </div>`;
   }).join('');
@@ -3448,7 +3447,7 @@ async function deleteInboxMessage(id) {
 function forwardInboxMessage(id) {
   const m = _inboxData.find(x => x.id === id);
   if (!m) return;
-  const fwdEmail = (_siteSettingsCache && _siteSettingsCache.inbox_forward_email) || '';
+  const fwdEmail = _inboxForward.email;
   if (!fwdEmail) {
     showToast('⚠️ لم يتم ضبط بريد التحويل في أعلى الصفحة');
     return;
@@ -3466,9 +3465,15 @@ function forwardInboxMessage(id) {
   window.location.href = `mailto:${fwdEmail}?subject=${subject}&body=${body}`;
 }
 
-function loadInboxForwarding() {
-  const active = !!(_siteSettingsCache && _siteSettingsCache.inbox_forward_active);
-  const email  = (_siteSettingsCache && _siteSettingsCache.inbox_forward_email) || '';
+// Kept in settings/inbox: settings/site can be read by every visitor.
+let _inboxForward = { active: false, email: '' };
+
+async function loadInboxForwarding() {
+  try {
+    const snap = await getDoc(doc(_db, 'settings', 'inbox'));
+    if (snap.exists()) _inboxForward = { active: snap.data().active === true, email: snap.data().email || '' };
+  } catch(e) { console.warn('[FB] inbox forwarding:', e); }
+  const { active, email } = _inboxForward;
   const activeEl = document.getElementById('inbox-fwd-active');
   const emailEl  = document.getElementById('inbox-fwd-email');
   if (activeEl) {
@@ -3490,13 +3495,13 @@ function saveInboxForwarding() {
   const active = !!(document.getElementById('inbox-fwd-active')?.checked);
   const email  = (document.getElementById('inbox-fwd-email')?.value || '').trim();
   _updateInboxFwdSwitchColor(active);
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.inbox_forward_active = active;
-  _siteSettingsCache.inbox_forward_email  = email;
+  _inboxForward = { active, email };
   clearTimeout(window._inboxFwdTimer);
-  window._inboxFwdTimer = setTimeout(() => {
-    _fbUpdateSite({ inbox_forward_active: active, inbox_forward_email: email });
-    showToast('✅ تم حفظ إعدادات التحويل');
+  window._inboxFwdTimer = setTimeout(async () => {
+    try {
+      await setDoc(doc(_db, 'settings', 'inbox'), { active, email });
+      showToast('✅ تم حفظ إعدادات التحويل');
+    } catch(e) { console.error(e); showToast('⚠️ خطأ: ' + e.message); }
   }, 700);
 }
 
@@ -3526,11 +3531,11 @@ function renderSubscribersTable(data) {
   }
   tbody.innerHTML = data.map(s => `
     <tr>
-      <td><input type="checkbox" class="sub-check" ${_selectedSubs.has(s.email)?'checked':''} onchange="toggleSubSelect('${s.email}',this.checked)" style="cursor:pointer"></td>
-      <td style="font-family:monospace;font-size:13px">${s.email}</td>
-      <td>${s.date}</td>
-      <td><span class="badge badge-published">${s.source}</span></td>
-      <td><button class="btn-del" onclick="deleteSubscriber('${s.id}')" style="font-size:11px">🗑 حذف</button></td>
+      <td><input type="checkbox" class="sub-check" ${escHtml(_selectedSubs.has(s.email)?'checked':'')} onchange="toggleSubSelect('${escJs(s.email)}',this.checked)" style="cursor:pointer"></td>
+      <td style="font-family:monospace;font-size:13px">${escHtml(s.email)}</td>
+      <td>${escHtml(s.date)}</td>
+      <td><span class="badge badge-published">${escHtml(s.source)}</span></td>
+      <td><button class="btn-del" onclick="deleteSubscriber('${escJs(s.id)}')" style="font-size:11px">🗑 حذف</button></td>
     </tr>`).join('');
 }
 
@@ -3551,10 +3556,16 @@ async function deleteSubscriber(id) {
   } catch(e) { showToast('⚠️ خطأ: ' + e.message); }
 }
 
+// Visitors choose these values: a leading = + - @ would run as a spreadsheet formula.
+function _csvCell(v) {
+  const t = String(v ?? '').replace(/"/g, '""');
+  return `"${/^[=+\-@\t\r]/.test(t) ? "'" : ''}${t}"`;
+}
+
 function exportSubscribers() {
   if (!_subscribersData.length) { showToast('⚠️ لا توجد بيانات للتصدير'); return; }
   const csv = 'البريد الإلكتروني,تاريخ الاشتراك,المصدر\n' +
-    _subscribersData.map(s => `"${s.email}","${s.date}","${s.source}"`).join('\n');
+    _subscribersData.map(s => [s.email, s.date, s.source].map(_csvCell).join(',')).join('\n');
   const blob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3595,29 +3606,29 @@ function renderFooterColEditor(col) {
     <details style="background:var(--dark-3);border-radius:10px;margin-bottom:6px;border:1px solid var(--border-dim)">
       <summary style="padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none;user-select:none">
         <label class="toggle-switch" style="flex-shrink:0" onclick="event.stopPropagation()">
-          <input type="checkbox" ${item.active!==false?'checked':''} onchange="updateFooterLink('${col}',${i},'active',this.checked)">
+          <input type="checkbox" ${escHtml(item.active!==false?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'active',this.checked)">
           <span class="toggle-slider"></span>
         </label>
-        <span style="font-size:16px">${item.icon||'🔗'}</span>
-        <span style="flex:1;font-size:13px;font-weight:600;color:var(--text)">${item.label||'رابط'}</span>
+        <span style="font-size:16px">${escHtml(item.icon||'🔗')}</span>
+        <span style="flex:1;font-size:13px;font-weight:600;color:var(--text)">${escHtml(item.label||'رابط')}</span>
         <span style="font-size:11px;color:var(--text-dim)">تفاصيل ▾</span>
-        <button onclick="event.stopPropagation();deleteFooterLink('${col}',${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
+        <button onclick="event.stopPropagation();deleteFooterLink('${escJs(col)}',${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
       </summary>
       <div style="padding:12px;border-top:1px solid var(--border-dim);display:flex;flex-direction:column;gap:10px">
         <div style="display:grid;grid-template-columns:60px 1fr 1fr;gap:8px">
           <div>
             <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">أيقونة</div>
-            <input type="text" value="${item.icon||''}" placeholder="🔗" oninput="updateFooterLink('${col}',${i},'icon',this.value)"
+            <input type="text" value="${escHtml(item.icon||'')}" placeholder="🔗" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'icon',this.value)"
               style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px;text-align:center;font-size:16px;color:var(--text);outline:none">
           </div>
           <div>
             <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">الاسم *</div>
-            <input type="text" value="${item.label||''}" placeholder="اسم الرابط" oninput="updateFooterLink('${col}',${i},'label',this.value)"
+            <input type="text" value="${escHtml(item.label||'')}" placeholder="اسم الرابط" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'label',this.value)"
               style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:13px;color:var(--text);outline:none">
           </div>
           <div>
             <div style="font-size:10px;color:var(--text-dim);margin-bottom:3px">رابط خارجي (اختياري)</div>
-            <input type="text" value="${item.url||''}" placeholder="https://..." oninput="updateFooterLink('${col}',${i},'url',this.value)"
+            <input type="text" value="${escHtml(item.url||'')}" placeholder="https://..." oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'url',this.value)"
               style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
           </div>
         </div>
@@ -3625,17 +3636,17 @@ function renderFooterColEditor(col) {
           <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">المحتوى (يظهر عند فتح الرابط داخل الموقع)</div>
           <!-- Mini RTE toolbar -->
           <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:8px 8px 0 0;padding:6px 8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="rte-btn" title="عريض" onclick="footerRteCmd('${col}',${i},'bold')"><b>B</b></button>
-            <button type="button" class="rte-btn" title="مائل" onclick="footerRteCmd('${col}',${i},'italic')"><i>I</i></button>
-            <button type="button" class="rte-btn" title="تسطير" onclick="footerRteCmd('${col}',${i},'underline')"><u>U</u></button>
+            <button type="button" class="rte-btn" title="عريض" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'bold')"><b>B</b></button>
+            <button type="button" class="rte-btn" title="مائل" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'italic')"><i>I</i></button>
+            <button type="button" class="rte-btn" title="تسطير" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'underline')"><u>U</u></button>
             <div style="width:1px;height:18px;background:var(--border-dim);margin:0 3px"></div>
-            <select class="rte-select" title="حجم الخط" onchange="footerRteCmd('${col}',${i},'fontSize',this.value);this.value=''">
+            <select class="rte-select" title="حجم الخط" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'fontSize',this.value);this.value=''">
               <option value="">حجم</option>
               <option value="1">صغير جداً</option><option value="2">صغير</option>
               <option value="3">عادي</option><option value="4">كبير</option>
               <option value="5">كبير جداً</option><option value="6">ضخم</option>
             </select>
-            <select class="rte-select" title="نوع الخط" onchange="footerRteCmd('${col}',${i},'fontName',this.value);this.value=''">
+            <select class="rte-select" title="نوع الخط" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'fontName',this.value);this.value=''">
               <option value="">نوع الخط</option>
               <option value="Tajawal">Tajawal</option>
               <option value="Cairo">Cairo</option>
@@ -3644,7 +3655,7 @@ function renderFooterColEditor(col) {
               <option value="Arial">Arial</option>
               <option value="Georgia">Georgia</option>
             </select>
-            <select class="rte-select" title="لون النص" onchange="footerRteCmd('${col}',${i},'foreColor',this.value);this.value=''">
+            <select class="rte-select" title="لون النص" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'foreColor',this.value);this.value=''">
               <option value="">لون</option>
               <option value="#F0EDE6">أبيض</option><option value="#C9A84C">ذهبي</option>
               <option value="#4A9EFF">أزرق</option><option value="#3DDC84">أخضر</option>
@@ -3652,19 +3663,19 @@ function renderFooterColEditor(col) {
               <option value="#FF9A3C">برتقالي</option>
             </select>
             <div style="width:1px;height:18px;background:var(--border-dim);margin:0 3px"></div>
-            <button type="button" class="rte-btn" title="قائمة نقطية" onclick="footerRteCmd('${col}',${i},'insertUnorderedList')">≡</button>
-            <button type="button" class="rte-btn" title="قائمة مرقمة" onclick="footerRteCmd('${col}',${i},'insertOrderedList')">1.</button>
+            <button type="button" class="rte-btn" title="قائمة نقطية" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'insertUnorderedList')">≡</button>
+            <button type="button" class="rte-btn" title="قائمة مرقمة" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'insertOrderedList')">1.</button>
           </div>
           <div contenteditable="true"
-            id="footer-content-${col}-${i}"
-            oninput="updateFooterLink('${col}',${i},'content',this.innerHTML)"
-            style="width:100%;min-height:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-top:none;border-radius:0 0 8px 8px;padding:10px;font-family:inherit;font-size:13px;color:var(--text);outline:none;direction:rtl;line-height:1.6">${item.content||''}</div>
+            id="footer-content-${escHtml(col)}-${escHtml(i)}"
+            oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'content',this.innerHTML)"
+            style="width:100%;min-height:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-top:none;border-radius:0 0 8px 8px;padding:10px;font-family:inherit;font-size:13px;color:var(--text);outline:none;direction:rtl;line-height:1.6">${cleanHtml(item.content||'')}</div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-muted)">
-          <input type="checkbox" ${item.commentsEnabled?'checked':''} onchange="updateFooterLink('${col}',${i},'commentsEnabled',this.checked)">
+          <input type="checkbox" ${escHtml(item.commentsEnabled?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'commentsEnabled',this.checked)">
           تفعيل التعليقات على هذه الصفحة
         </label>
-        <button onclick="saveFooterCol('${col}')" class="btn-primary" style="font-size:12px;align-self:flex-end">💾 حفظ</button>
+        <button onclick="saveFooterCol('${escJs(col)}')" class="btn-primary" style="font-size:12px;align-self:flex-end">💾 حفظ</button>
       </div>
     </details>`).join('');
 }
@@ -3744,25 +3755,25 @@ function renderAdsManager() {
     <div class="card">
       <div class="card-head">
         <div>
-          <div class="card-head-title">${cfg.label}</div>
-          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${cfg.desc}</div>
+          <div class="card-head-title">${escHtml(cfg.label)}</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${escHtml(cfg.desc)}</div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="ad-${slot}-active" ${d.active?'checked':''} onchange="saveAdBanner('${slot}')"><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" id="ad-${escHtml(slot)}-active" ${escHtml(d.active?'checked':'')} onchange="saveAdBanner('${escJs(slot)}')"><span class="toggle-slider"></span></label>
       </div>
       <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="form-group" style="margin:0">
             <label class="form-label" style="font-size:11px">العرض (px أو %)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-input" id="ad-${slot}-width" value="${d.width||'100%'}" placeholder="100%" oninput="saveAdBanner('${slot}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-width').value='100%';saveAdBanner('${slot}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <input class="form-input" id="ad-${escHtml(slot)}-width" value="${escHtml(d.width||'100%')}" placeholder="100%" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
+              <button onclick="document.getElementById('ad-${slot}-width').value='100%';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
           <div class="form-group" style="margin:0">
             <label class="form-label" style="font-size:11px">الارتفاع (px أو auto)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-input" id="ad-${slot}-height" value="${d.height||'auto'}" placeholder="auto" oninput="saveAdBanner('${slot}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-height').value='auto';saveAdBanner('${slot}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <input class="form-input" id="ad-${escHtml(slot)}-height" value="${escHtml(d.height||'auto')}" placeholder="auto" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
+              <button onclick="document.getElementById('ad-${slot}-height').value='auto';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
         </div>
@@ -3770,24 +3781,24 @@ function renderAdsManager() {
           <div class="form-group" style="margin:0">
             <label class="form-label" style="font-size:11px">المسافة من الأعلى (px)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-input" id="ad-${slot}-mtop" type="number" min="0" value="${d.marginTop!==undefined?d.marginTop:''}" placeholder="0" oninput="saveAdBanner('${slot}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-mtop').value='';saveAdBanner('${slot}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <input class="form-input" id="ad-${escHtml(slot)}-mtop" type="number" min="0" value="${escHtml(d.marginTop!==undefined?d.marginTop:'')}" placeholder="0" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
+              <button onclick="document.getElementById('ad-${slot}-mtop').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
           <div class="form-group" style="margin:0">
             <label class="form-label" style="font-size:11px">المسافة من الأسفل (px)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-input" id="ad-${slot}-mbot" type="number" min="0" value="${d.marginBottom!==undefined?d.marginBottom:''}" placeholder="0" oninput="saveAdBanner('${slot}')" style="font-size:12px">
-              <button onclick="document.getElementById('ad-${slot}-mbot').value='';saveAdBanner('${slot}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
+              <input class="form-input" id="ad-${escHtml(slot)}-mbot" type="number" min="0" value="${escHtml(d.marginBottom!==undefined?d.marginBottom:'')}" placeholder="0" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px">
+              <button onclick="document.getElementById('ad-${slot}-mbot').value='';saveAdBanner('${escJs(slot)}')" title="القيمة الافتراضية" style="background:none;border:1px solid var(--border-dim);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:10px;color:var(--text-dim);white-space:nowrap">افتراضي</button>
             </div>
           </div>
         </div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">نص الإعلان</label><textarea class="form-textarea" id="ad-${slot}-text" style="min-height:50px" placeholder="نص البانر..." oninput="saveAdBanner('${slot}')">${d.text||''}</textarea></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط صورة / GIF</label><input class="form-input" id="ad-${slot}-image" value="${d.imageUrl||''}" placeholder="https://..." oninput="saveAdBanner('${slot}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط فيديو (mp4)</label><input class="form-input" id="ad-${slot}-video" value="${d.videoUrl||''}" placeholder="https://...mp4" oninput="saveAdBanner('${slot}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط الإعلان</label><input class="form-input" id="ad-${slot}-link" value="${d.linkUrl||''}" placeholder="https://..." oninput="saveAdBanner('${slot}')" style="font-size:12px"></div>
-        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">HTML مخصص</label><textarea class="form-textarea" id="ad-${slot}-html" style="min-height:50px;font-size:11px;font-family:monospace" placeholder="<div>...</div>" oninput="saveAdBanner('${slot}')">${d.html||''}</textarea></div>
-        <div style="background:var(--dark-3);border-radius:8px;min-height:44px;padding:8px;display:flex;align-items:center;justify-content:center" id="ad-${slot}-preview">
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">نص الإعلان</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-text" style="min-height:50px" placeholder="نص البانر..." oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.text||'')}</textarea></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط صورة / GIF</label><input class="form-input" id="ad-${escHtml(slot)}-image" value="${escHtml(d.imageUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط فيديو (mp4)</label><input class="form-input" id="ad-${escHtml(slot)}-video" value="${escHtml(d.videoUrl||'')}" placeholder="https://...mp4" oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">رابط الإعلان</label><input class="form-input" id="ad-${escHtml(slot)}-link" value="${escHtml(d.linkUrl||'')}" placeholder="https://..." oninput="saveAdBanner('${escJs(slot)}')" style="font-size:12px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label" style="font-size:11px">HTML مخصص</label><textarea class="form-textarea" id="ad-${escHtml(slot)}-html" style="min-height:50px;font-size:11px;font-family:monospace" placeholder="<div>...</div>" oninput="saveAdBanner('${escJs(slot)}')">${escHtml(d.html||'')}</textarea></div>
+        <div style="background:var(--dark-3);border-radius:8px;min-height:44px;padding:8px;display:flex;align-items:center;justify-content:center" id="ad-${escHtml(slot)}-preview">
           <span style="font-size:11px;color:var(--text-dim)">معاينة البانر</span>
         </div>
       </div>
@@ -3804,13 +3815,13 @@ function _previewAdBanner(slot) {
   const previewEl = document.getElementById('ad-' + slot + '-preview');
   if (!previewEl) return;
   if (data.videoUrl) {
-    previewEl.innerHTML = `<video src="${data.videoUrl}" autoplay muted loop playsinline style="width:100%;max-height:120px;object-fit:cover;border-radius:8px"></video>`;
+    previewEl.innerHTML = `<video src="${escHtml(data.videoUrl)}" autoplay muted loop playsinline style="width:100%;max-height:120px;object-fit:cover;border-radius:8px"></video>`;
   } else if (data.imageUrl) {
-    previewEl.innerHTML = `<img src="${data.imageUrl}" alt="" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px">`;
+    previewEl.innerHTML = `<img src="${escHtml(data.imageUrl)}" alt="" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px">`;
   } else if (data.html) {
-    previewEl.innerHTML = `<div style="padding:8px;font-size:11px;color:var(--text-dim);border-radius:8px;background:var(--dark-4)">${data.html.substring(0,80)}...</div>`;
+    previewEl.innerHTML = `<div style="padding:8px;font-size:11px;color:var(--text-dim);border-radius:8px;background:var(--dark-4)">${escHtml(data.html.substring(0,80))}...</div>`;
   } else if (data.text) {
-    previewEl.innerHTML = `<div style="padding:12px;text-align:center;font-size:13px;color:var(--text)">${data.text}</div>`;
+    previewEl.innerHTML = `<div style="padding:12px;text-align:center;font-size:13px;color:var(--text)">${escHtml(data.text)}</div>`;
   } else {
     previewEl.innerHTML = '<span style="font-size:11px;color:var(--text-dim)">معاينة البانر</span>';
   }
@@ -3857,13 +3868,13 @@ function _renderInteractionsEditor() {
     return `
     <div style="display:grid;grid-template-columns:auto 1fr 1.5fr;gap:10px;align-items:center;background:var(--dark-3);padding:10px 14px;border-radius:8px;border:1px solid var(--border-dim)">
       <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:22px;flex-shrink:0;cursor:pointer">
-        <input type="checkbox" ${active?'checked':''} onchange="updateInteractionToggle('${k}', this.checked)" style="opacity:0;width:0;height:0">
-        <span style="position:absolute;cursor:pointer;inset:0;background:${active?'var(--green)':'var(--dark-4)'};border-radius:22px;transition:.3s">
-          <span style="position:absolute;height:16px;width:16px;right:${active?'22px':'3px'};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
+        <input type="checkbox" ${escHtml(active?'checked':'')} onchange="updateInteractionToggle('${escJs(k)}', this.checked)" style="opacity:0;width:0;height:0">
+        <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(active?'var(--green)':'var(--dark-4)')};border-radius:22px;transition:.3s">
+          <span style="position:absolute;height:16px;width:16px;right:${escHtml(active?'22px':'3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
         </span>
       </label>
-      <div style="font-size:12px;color:var(--text-dim)">${def.desc}</div>
-      <input class="form-input" style="font-size:13px;padding:6px 10px" placeholder="${def.label}" value="${(customLabel||'').replace(/"/g,'&quot;')}" oninput="updateInteractionLabel('${k}', this.value)">
+      <div style="font-size:12px;color:var(--text-dim)">${escHtml(def.desc)}</div>
+      <input class="form-input" style="font-size:13px;padding:6px 10px" placeholder="${escHtml(def.label)}" value="${escHtml(customLabel||'')}" oninput="updateInteractionLabel('${escJs(k)}', this.value)">
     </div>`;
   }).join('');
 }
@@ -3959,10 +3970,10 @@ function saveAdBanner(slot) {
   const prev = document.getElementById('ad-' + slot + '-preview');
   if (prev) {
     if (!active) { prev.innerHTML = '<span style="color:var(--text-dim);font-size:12px">البانر مخفي</span>'; return; }
-    if (videoUrl) prev.innerHTML = `<video src="${videoUrl}" muted autoplay loop style="max-height:80px;border-radius:6px"></video>`;
-    else if (imageUrl) prev.innerHTML = `<img src="${imageUrl}" style="max-height:80px;border-radius:6px;max-width:100%">`;
-    else if (html) prev.innerHTML = html;
-    else if (text) prev.innerHTML = `<span style="font-size:13px;color:var(--text)">${text}</span>`;
+    if (videoUrl) prev.innerHTML = `<video src="${escHtml(videoUrl)}" muted autoplay loop style="max-height:80px;border-radius:6px"></video>`;
+    else if (imageUrl) prev.innerHTML = `<img src="${escHtml(imageUrl)}" style="max-height:80px;border-radius:6px;max-width:100%">`;
+    else if (html) prev.innerHTML = cleanHtml(html);
+    else if (text) prev.innerHTML = `<span style="font-size:13px;color:var(--text)">${escHtml(text)}</span>`;
     else prev.innerHTML = '<span style="color:var(--text-dim);font-size:12px">معاينة البانر</span>';
   }
   // Debounce toast to avoid spam while typing
@@ -4042,58 +4053,58 @@ function renderCustomBanners() {
   }
   cont.innerHTML = list.map((b, i) => {
     const locOptions = _CUSTOM_BANNER_LOCATIONS.map(o =>
-      `<option value="${o.value}" ${b.slot===o.value?'selected':''}>${o.label}</option>`
+      `<option value="${escHtml(o.value)}" ${escHtml(b.slot===o.value?'selected':'')}>${escHtml(o.label)}</option>`
     ).join('');
     return `
     <div class="card" style="border:1px solid var(--border-dim);margin:0">
       <div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-dim);gap:12px">
         <div style="display:flex;align-items:center;gap:10px;flex:1">
           <label class="switch" style="position:relative;display:inline-block;width:44px;height:22px;flex-shrink:0">
-            <input type="checkbox" ${b.active?'checked':''} onchange="updateCustomBanner(${i},'active',this.checked)" style="opacity:0;width:0;height:0">
-            <span style="position:absolute;cursor:pointer;inset:0;background:${b.active?'var(--green)':'var(--dark-4)'};border-radius:22px;transition:.3s">
-              <span style="position:absolute;content:'';height:16px;width:16px;right:${b.active?'22px':'3px'};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
+            <input type="checkbox" ${escHtml(b.active?'checked':'')} onchange="updateCustomBanner(${toNum(i)},'active',this.checked)" style="opacity:0;width:0;height:0">
+            <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(b.active?'var(--green)':'var(--dark-4)')};border-radius:22px;transition:.3s">
+              <span style="position:absolute;content:'';height:16px;width:16px;right:${escHtml(b.active?'22px':'3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
             </span>
           </label>
-          <div style="font-size:13px;font-weight:600;color:var(--text)">بانر مخصص #${i+1}</div>
-          <div style="font-size:11px;color:var(--text-dim)">${_CUSTOM_BANNER_LOCATIONS.find(o=>o.value===b.slot)?.label || ''}</div>
+          <div style="font-size:13px;font-weight:600;color:var(--text)">بانر مخصص #${escHtml(i+1)}</div>
+          <div style="font-size:11px;color:var(--text-dim)">${escHtml(_CUSTOM_BANNER_LOCATIONS.find(o=>o.value===b.slot)?.label || '')}</div>
         </div>
-        <button onclick="deleteCustomBanner(${i})" title="حذف" style="background:none;border:1px solid rgba(255,82,82,.3);color:var(--red);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">🗑 حذف</button>
+        <button onclick="deleteCustomBanner(${toNum(i)})" title="حذف" style="background:none;border:1px solid rgba(255,82,82,.3);color:var(--red);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">🗑 حذف</button>
       </div>
       <div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="form-group" style="margin:0">
           <label class="form-label">الموقع في الصفحة</label>
-          <select class="form-select" onchange="updateCustomBanner(${i},'slot',this.value)">${locOptions}</select>
+          <select class="form-select" onchange="updateCustomBanner(${toNum(i)},'slot',this.value)">${locOptions}</select>
         </div>
         <div class="form-group" style="margin:0">
           <label class="form-label">عند وجود بانر في نفس الموقع</label>
-          <select class="form-select" onchange="updateCustomBanner(${i},'stackMode',this.value)">
-            <option value="below" ${b.stackMode==='below'?'selected':''}>تحت البانر الموجود</option>
-            <option value="beside" ${b.stackMode==='beside'?'selected':''}>بجانب البانر الموجود</option>
+          <select class="form-select" onchange="updateCustomBanner(${toNum(i)},'stackMode',this.value)">
+            <option value="below" ${escHtml(b.stackMode==='below'?'selected':'')}>تحت البانر الموجود</option>
+            <option value="beside" ${escHtml(b.stackMode==='beside'?'selected':'')}>بجانب البانر الموجود</option>
           </select>
         </div>
         <div class="form-group" style="margin:0;grid-column:1/-1">
           <label class="form-label">رابط صورة البانر (URL)</label>
-          <input class="form-input" value="${(b.imageUrl||'').replace(/"/g,'&quot;')}" oninput="updateCustomBanner(${i},'imageUrl',this.value)" placeholder="https://example.com/banner.jpg">
+          <input class="form-input" value="${escHtml(b.imageUrl||'')}" oninput="updateCustomBanner(${toNum(i)},'imageUrl',this.value)" placeholder="https://example.com/banner.jpg">
         </div>
         <div class="form-group" style="margin:0">
           <label class="form-label">رابط الفيديو (MP4 اختياري)</label>
-          <input class="form-input" value="${(b.videoUrl||'').replace(/"/g,'&quot;')}" oninput="updateCustomBanner(${i},'videoUrl',this.value)" placeholder="https://example.com/ad.mp4">
+          <input class="form-input" value="${escHtml(b.videoUrl||'')}" oninput="updateCustomBanner(${toNum(i)},'videoUrl',this.value)" placeholder="https://example.com/ad.mp4">
         </div>
         <div class="form-group" style="margin:0">
           <label class="form-label">الرابط عند النقر</label>
-          <input class="form-input" value="${(b.linkUrl||'').replace(/"/g,'&quot;')}" oninput="updateCustomBanner(${i},'linkUrl',this.value)" placeholder="https://advertiser.com">
+          <input class="form-input" value="${escHtml(b.linkUrl||'')}" oninput="updateCustomBanner(${toNum(i)},'linkUrl',this.value)" placeholder="https://advertiser.com">
         </div>
         <div class="form-group" style="margin:0;grid-column:1/-1">
           <label class="form-label">نص بديل / HTML مخصص (عند عدم وجود صورة)</label>
-          <input class="form-input" value="${(b.text||'').replace(/"/g,'&quot;')}" oninput="updateCustomBanner(${i},'text',this.value)" placeholder="إعلانك هنا...">
+          <input class="form-input" value="${escHtml(b.text||'')}" oninput="updateCustomBanner(${toNum(i)},'text',this.value)" placeholder="إعلانك هنا...">
         </div>
         <div class="form-group" style="margin:0">
           <label class="form-label">العرض (px أو %)</label>
-          <input class="form-input" value="${b.width||'100%'}" oninput="updateCustomBanner(${i},'width',this.value)" placeholder="100%">
+          <input class="form-input" value="${escHtml(b.width||'100%')}" oninput="updateCustomBanner(${toNum(i)},'width',this.value)" placeholder="100%">
         </div>
         <div class="form-group" style="margin:0">
           <label class="form-label">الارتفاع (px)</label>
-          <input class="form-input" type="number" value="${b.height||''}" oninput="updateCustomBanner(${i},'height',this.value)" placeholder="تلقائي">
+          <input class="form-input" type="number" value="${escHtml(b.height||'')}" oninput="updateCustomBanner(${toNum(i)},'height',this.value)" placeholder="تلقائي">
         </div>
       </div>
     </div>`;
@@ -4192,10 +4203,10 @@ function buildChart() {
   area.innerHTML = order.map(i => {
     const h = Math.round((dayCounts[i]/max)*120);
     const isMax = dayCounts[i] === max && dayCounts[i] > 0;
-    return `<div class="bar-wrap" title="${dayLabels[i]}: ${dayCounts[i]} خبر">
-      <div style="font-size:10px;color:${isMax?'var(--gold)':'var(--text-dim)'};text-align:center;margin-bottom:4px;font-weight:${isMax?700:400}">${dayCounts[i]||''}</div>
-      <div class="bar" style="height:${Math.max(h,2)}px;background:${isMax?'var(--gold)':'rgba(201,168,76,0.25)'}"></div>
-      <span class="bar-lbl">${dayLabels[i].substring(0,3)}</span>
+    return `<div class="bar-wrap" title="${escHtml(dayLabels[i])}: ${escHtml(dayCounts[i])} خبر">
+      <div style="font-size:10px;color:${escHtml(isMax?'var(--gold)':'var(--text-dim)')};text-align:center;margin-bottom:4px;font-weight:${escHtml(isMax?700:400)}">${escHtml(dayCounts[i]||'')}</div>
+      <div class="bar" style="height:${escHtml(Math.max(h,2))}px;background:${escHtml(isMax?'var(--gold)':'rgba(201,168,76,0.25)')}"></div>
+      <span class="bar-lbl">${escHtml(dayLabels[i].substring(0,3))}</span>
     </div>`;
   }).join('');
 }
@@ -4249,7 +4260,7 @@ function rteCmd(cmd, val) {
   document.execCommand(cmd, false, val||null);
 }
 function rteGetContent() { return document.getElementById('rte-editor')?.innerHTML || ''; }
-function rteSetContent(v) { const el=document.getElementById('rte-editor'); if(el) el.innerHTML=v; }
+function rteSetContent(v) { const el=document.getElementById('rte-editor'); if(el) el.innerHTML=cleanHtml(v); }
 
 // ─── Excerpt (ملخص الخبر) mini RTE ─────────────────────────────
 function excerptRteCmd(cmd, val) {
@@ -4260,7 +4271,7 @@ function excerptRteCmd(cmd, val) {
 function excerptGetContent() { return document.getElementById('n-excerpt-editor')?.innerHTML || ''; }
 function excerptSetContent(v) {
   const ed = document.getElementById('n-excerpt-editor');
-  if (ed) ed.innerHTML = v || '';
+  if (ed) ed.innerHTML = cleanHtml(v);
 }
 window.excerptRteCmd = excerptRteCmd;
 function rteInsertLink() {
@@ -4280,7 +4291,7 @@ function rteInsertVideo() {
   document.getElementById('rte-editor').focus();
   document.execCommand('insertHTML',false,
     `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;margin:12px 0">
-      <iframe src="https://www.youtube.com/embed/${m[1]}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:10px" allowfullscreen></iframe>
+      <iframe src="https://www.youtube.com/embed/${escHtml(m[1])}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:10px" allowfullscreen></iframe>
     </div>`);
 }
 
@@ -4292,7 +4303,7 @@ function rteInsertChart() {
   // Simple SVG bar chart placeholder
   const chartHtml = `<div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:10px;padding:20px;margin:12px 0;text-align:center;min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">
     <div style="font-size:28px">📊</div>
-    <div style="font-size:13px;color:var(--text-muted)">رسم بياني من نوع: ${types[t]}</div>
+    <div style="font-size:13px;color:var(--text-muted)">رسم بياني من نوع: ${escHtml(types[t])}</div>
     <div style="font-size:11px;color:var(--text-dim)">[سيظهر الرسم البياني هنا عند النشر]</div>
   </div>`;
   document.getElementById('rte-editor').focus();
@@ -4352,40 +4363,40 @@ function renderAINews() {
     const badgeCls = 'ai-badge-' + n.aiStatus;
     const badgeTxt = n.aiStatus==='pending'?'⏳ بانتظار الموافقة':n.aiStatus==='approved'?'✅ تمت الموافقة':'🗑 مرفوض';
     const hasContent = n.content && n.content.trim().length > 20;
-    return '<div class="ai-card ' + cls + '" id="aicard-' + n.id + '">' +
+    return '<div class="ai-card ' + escHtml(cls) + '" id="aicard-' + escHtml(n.id) + '">' +
       '<div class="ai-card-head">' +
-        '<span class="ai-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+        '<span class="ai-badge ' + escHtml(badgeCls) + '">' + escHtml(badgeTxt) + '</span>' +
         '<div style="flex:1">' +
-          '<div class="ai-card-title">' + n.title + '</div>' +
+          '<div class="ai-card-title">' + escHtml(n.title) + '</div>' +
           '<div class="ai-card-meta">' +
-            '<span>📁 ' + n.cat + '</span>' +
-            '<span>📅 ' + n.date + '</span>' +
-            '<span>✍️ ' + (n.author||'فريق التحرير') + '</span>' +
+            '<span>📁 ' + escHtml(n.cat) + '</span>' +
+            '<span>📅 ' + escHtml(n.date) + '</span>' +
+            '<span>✍️ ' + (escHtml(n.author||'فريق التحرير')) + '</span>' +
             '<span style="opacity:0.4;font-size:10px">🤖 AI</span>' +
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ai-card-body">' + (n.excerpt||'') + '</div>' +
+      '<div class="ai-card-body">' + (cleanHtml(n.excerpt||'')) + '</div>' +
       (hasContent ? (
-        '<div class="ai-card-full-content" id="ai-full-' + n.id + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
-          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + n.content + '</div>' +
+        '<div class="ai-card-full-content" id="ai-full-' + escHtml(n.id) + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
+          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
         '</div>' +
         '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleAIContent(' + n.id + ')" id="ai-expand-' + n.id + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى الكامل</button>' +
+          '<button onclick="toggleAIContent(' + toNum(n.id) + ')" id="ai-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى الكامل</button>' +
         '</div>'
       ) : '') +
       '<div class="ai-card-foot">' +
         (n.aiStatus==='pending' ?
-          '<button class="btn-approve" onclick="approveAI(' + n.id + ')">✅ موافقة ونشر</button>' +
-          '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editAIandApprove(' + n.id + ')">✏️ تعديل ونشر</button>' +
-          '<button class="btn-reject" onclick="rejectAI(' + n.id + ')">🗑 رفض</button>'
+          '<button class="btn-approve" onclick="approveAI(' + toNum(n.id) + ')">✅ موافقة ونشر</button>' +
+          '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editAIandApprove(' + toNum(n.id) + ')">✏️ تعديل ونشر</button>' +
+          '<button class="btn-reject" onclick="rejectAI(' + toNum(n.id) + ')">🗑 رفض</button>'
         : n.aiStatus==='approved' ?
           '<span style="font-size:12px;color:var(--green)">✅ تم نشره في الأخبار</span>' +
-          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + n.id + ')">↩ إلغاء النشر</button>' +
-          ('<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'unpinWide()' : 'pinToWide(' + n.id + ')') + '">' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? '📌 مثبت في البانر' : '📌 تثبيت في البانر') + '</button>')
+          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + toNum(n.id) + ')">↩ إلغاء النشر</button>' +
+          ('<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(String(n.id) === localStorage.getItem('atq_wide_pinned') ? '📌 مثبت في البانر' : '📌 تثبيت في البانر')) + '</button>')
         :
           '<span style="font-size:12px;color:var(--text-dim)">تم رفض هذا الخبر</span>' +
-          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-right:auto" onclick="restoreAI(' + n.id + ')">↩ استعادة</button>'
+          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-right:auto" onclick="restoreAI(' + toNum(n.id) + ')">↩ استعادة</button>'
         ) +
       '</div>' +
     '</div>';
@@ -4539,7 +4550,7 @@ function editAIandApprove(id) {
   rteSetContent(n.content || n.excerpt || '');
   document.getElementById('n-thumbnail').value = n.thumbnail || '';
   if (n.thumbnail) {
-    document.getElementById('n-thumb-preview').innerHTML = `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+    document.getElementById('n-thumb-preview').innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
   } else {
     document.getElementById('n-thumb-preview').innerHTML = '🖼';
   }
@@ -4650,42 +4661,42 @@ function renderFetchedNews() {
     var isPinned = String(n.id) === localStorage.getItem('atq_wide_pinned');
     var foot = '';
     if (n.fetchStatus === 'pending') {
-      foot = '<button class="btn-approve" onclick="approveFetched(' + n.id + ')">✅ نشر</button>' +
-             '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editFetchedAndApprove(' + n.id + ')">✏️ تعديل ونشر</button>' +
-             '<button class="btn-reject" onclick="rejectFetched(' + n.id + ')">🗑 رفض</button>';
+      foot = '<button class="btn-approve" onclick="approveFetched(' + toNum(n.id) + ')">✅ نشر</button>' +
+             '<button class="btn-approve" style="background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="editFetchedAndApprove(' + toNum(n.id) + ')">✏️ تعديل ونشر</button>' +
+             '<button class="btn-reject" onclick="rejectFetched(' + toNum(n.id) + ')">🗑 رفض</button>';
     } else if (n.fetchStatus === 'approved') {
       foot = '<span style="font-size:12px;color:var(--green)">✅ منشور</span>' +
-             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + n.id + ')">↩ إلغاء</button>' +
-             '<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (isPinned ? 'unpinWide()' : 'pinToWide(' + n.id + ')') + '">' + (isPinned ? '📌 مثبت' : '📌 بانر') + '</button>';
+             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + toNum(n.id) + ')">↩ إلغاء</button>' +
+             '<button class="btn-view" style="font-size:12px;padding:5px 12px;background:rgba(74,158,255,0.1);color:#6BB5FF;border-color:rgba(74,158,255,0.25)" onclick="' + (isPinned ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(isPinned ? '📌 مثبت' : '📌 بانر')) + '</button>';
     } else {
       foot = '<span style="font-size:12px;color:var(--text-dim)">مرفوض</span>' +
-             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="restoreFetched(' + n.id + ')">↩ استعادة</button>';
+             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="restoreFetched(' + toNum(n.id) + ')">↩ استعادة</button>';
     }
 
     var cls = n.fetchStatus==='approved'?'approved':n.fetchStatus==='rejected'?'rejected':'';
     var hasContent = n.content && n.content.length > 20;
 
-    return '<div class="ai-card ' + cls + '" id="fetchcard-' + n.id + '">' +
+    return '<div class="ai-card ' + escHtml(cls) + '" id="fetchcard-' + escHtml(n.id) + '">' +
       '<div class="ai-card-head">' +
-        '<span class="ai-badge ' + (n.fetchStatus==='pending'?'ai-badge-pending':n.fetchStatus==='approved'?'ai-badge-approved':'ai-badge-rejected') + '">' +
-          (n.fetchStatus==='pending'?'⏳ جديد':n.fetchStatus==='approved'?'✅ منشور':'🗑 مرفوض') +
+        '<span class="ai-badge ' + (escHtml(n.fetchStatus==='pending'?'ai-badge-pending':n.fetchStatus==='approved'?'ai-badge-approved':'ai-badge-rejected')) + '">' +
+          (escHtml(n.fetchStatus==='pending'?'⏳ جديد':n.fetchStatus==='approved'?'✅ منشور':'🗑 مرفوض')) +
         '</span>' +
         '<div style="flex:1">' +
-          '<div class="ai-card-title">' + n.title + '</div>' +
+          '<div class="ai-card-title">' + escHtml(n.title) + '</div>' +
           '<div class="ai-card-meta">' +
-            '<span>📁 ' + n.cat + '</span>' +
-            '<span>📅 ' + n.date + '</span>' +
-            (n.source ? '<span>🌐 ' + n.source + '</span>' : '') +
+            '<span>📁 ' + escHtml(n.cat) + '</span>' +
+            '<span>📅 ' + escHtml(n.date) + '</span>' +
+            (n.source ? '<span>🌐 ' + escHtml(n.source) + '</span>' : '') +
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ai-card-body">' + (n.excerpt||'') + '</div>' +
+      '<div class="ai-card-body">' + (cleanHtml(n.excerpt||'')) + '</div>' +
       (hasContent ?
-        '<div class="ai-card-full-content" id="fetch-full-' + n.id + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
-          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + n.content + '</div>' +
+        '<div class="ai-card-full-content" id="fetch-full-' + escHtml(n.id) + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
+          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
         '</div>' +
         '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleFetchContent(' + n.id + ')" id="fetch-expand-' + n.id + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى</button>' +
+          '<button onclick="toggleFetchContent(' + toNum(n.id) + ')" id="fetch-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">📖 عرض المحتوى</button>' +
         '</div>'
       : '') +
       '<div class="ai-card-foot">' + foot + '</div>' +
@@ -4711,7 +4722,7 @@ async function searchInternetNews() {
 
   btn.disabled = true;
   btn.textContent = '⏳ جاري البحث...';
-  if (list) list.innerHTML = '<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">🔍 جاري البحث في الإنترنت عن: ' + query + '</div></div>';
+  if (list) list.innerHTML = '<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">🔍 جاري البحث في الإنترنت عن: ' + escHtml(query) + '</div></div>';
   if (empty) empty.style.display = 'none';
 
   var today = new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'});

@@ -70,8 +70,10 @@ service cloud.firestore {
       return d.get('createdBy', '') in [me().name, me().get('user', me().name)]
         || d.get('author', '') == me().name;
     }
+    // Visitors see published and scheduled articles; drafts are for members.
+    // (Scheduled ones stay readable because the site publishes them on time.)
     match /news/{id} {
-      allow read: if true;
+      allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول'] || isActive();
       allow create: if (has('add_articles') || has('ai_generate') || has('import_articles'))
                     && statusAllowed(request.resource.data.get('status', ''));
       allow update: if (has('edit_any_article')
@@ -102,21 +104,30 @@ service cloud.firestore {
     match /settings/activity_log {
       allow read, write: if has('manage_users') || has('manage_roles') || has('view_audit_log');
     }
+    // Holds the staff forwarding address, so it is kept out of settings/site.
+    match /settings/inbox { allow read, write: if has('manage_inbox'); }
     // Old member list that contained passwords. Readable by nobody but the
     // manager, who should delete it.
     match /settings/editors { allow read, delete: if isManager(); }
 
     // ── Things visitors can send ───────────────────────────────
+    function isEmail(v) {
+      return v is string && v.size() < 255 && v.matches('[^@\\s<>"\'`]+@[^@\\s<>"\'`]+[.][^@\\s<>"\'`]+');
+    }
+    function autoId(id) { return id.matches('[A-Za-z0-9]{20}'); }
     match /likes/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['count'])
+      allow create: if id.matches('[A-Za-z0-9_-]{1,40}')
+                    && request.resource.data.keys().hasOnly(['count'])
                     && request.resource.data.count == 1;
       allow update: if request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count >= 0
                     && request.resource.data.count - resource.data.count in [1, -1];
     }
     match /subscribers/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['email', 'subscribedAt', 'source'])
-                    && request.resource.data.email is string && request.resource.data.email.size() < 255
+      allow create: if autoId(id)
+                    && request.resource.data.keys().hasOnly(['email', 'subscribedAt', 'source'])
+                    && isEmail(request.resource.data.email)
                     && request.resource.data.get('source', '') is string
                     && request.resource.data.get('source', '').size() < 50
                     && request.resource.data.subscribedAt == request.time;
@@ -126,7 +137,8 @@ service cloud.firestore {
       return request.resource.data.get(k, '') is string && request.resource.data.get(k, '').size() <= max;
     }
     match /contact_messages/{id} {
-      allow create: if request.resource.data.keys().hasOnly(
+      allow create: if autoId(id) && isEmail(request.resource.data.email)
+                    && request.resource.data.keys().hasOnly(
                         ['name', 'email', 'mobile', 'subject', 'message', 'read', 'createdAt', 'userAgent'])
                     && shortText('name', 200) && shortText('email', 254) && shortText('mobile', 50)
                     && shortText('subject', 300) && shortText('message', 10000) && shortText('userAgent', 1000)

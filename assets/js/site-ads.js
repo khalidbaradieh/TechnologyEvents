@@ -4,6 +4,8 @@
 // and admin-defined custom banners with arbitrary page placement.
 // ================================================================
 
+import { escHtml, cleanHtml, safeUrl } from '/modules/sanitize.js';
+
 // ── Slot → DOM anchor lookup ──────────────────────────────────────
 // Keys match exactly the slot values saved by admin's _CUSTOM_BANNER_LOCATIONS
 const _CUSTOM_BANNER_ANCHORS = {
@@ -47,21 +49,22 @@ export function _applyAdBanner(slot, data) {
 
   inner.innerHTML = '';
   if (data.videoUrl) {
-    inner.innerHTML = `<video src="${data.videoUrl}" autoplay muted loop playsinline
+    inner.innerHTML = `<video src="${escHtml(data.videoUrl)}" autoplay muted loop playsinline
       style="width:100%;max-height:250px;object-fit:cover;border-radius:inherit"></video>`;
   } else if (data.imageUrl) {
-    inner.innerHTML = `<img src="${data.imageUrl}" alt=""
+    inner.innerHTML = `<img src="${escHtml(data.imageUrl)}" alt=""
       style="width:100%;max-height:250px;object-fit:cover">`;
   } else if (data.html) {
-    inner.innerHTML = data.html;
+    inner.innerHTML = cleanHtml(data.html);
   } else if (data.text) {
     inner.innerHTML = `<div class="ad-banner-text"
-      style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${data.text}</div>`;
+      style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${escHtml(data.text)}</div>`;
   }
 
-  if (data.linkUrl) {
+  const link = safeUrl(data.linkUrl);
+  if (link) {
     inner.style.cursor = 'pointer';
-    inner.onclick = () => window.open(data.linkUrl, '_blank', 'noopener');
+    inner.onclick = () => window.open(link, '_blank', 'noopener');
   } else {
     inner.style.cursor = '';
     inner.onclick = null;
@@ -141,24 +144,25 @@ export function _applyCustomBanners(banners) {
       if (b.height && !isNaN(Number(b.height))) el.style.minHeight = b.height + 'px';
 
       if (b.videoUrl) {
-        el.innerHTML = `<video src="${b.videoUrl}" autoplay muted loop playsinline
+        el.innerHTML = `<video src="${escHtml(b.videoUrl)}" autoplay muted loop playsinline
           style="width:100%;max-height:250px;object-fit:cover"></video>`;
       } else if (b.imageUrl) {
-        el.innerHTML = `<img src="${b.imageUrl}" alt=""
+        el.innerHTML = `<img src="${escHtml(b.imageUrl)}" alt=""
           style="width:100%;max-height:250px;object-fit:cover">`;
       } else if (b.html) {
-        el.innerHTML = b.html;
+        el.innerHTML = cleanHtml(b.html);
       } else if (b.text) {
-        el.innerHTML = `<div style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${b.text}</div>`;
+        el.innerHTML = `<div style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${escHtml(b.text)}</div>`;
       } else {
         // Banner active but no content yet — show placeholder so admin knows it's working
         el.innerHTML = `<div style="padding:16px;text-align:center;font-size:12px;color:var(--text-dim)">
           إعلان نشط — أضف صورة أو نصاً من لوحة التحكم</div>`;
       }
 
-      if (b.linkUrl) {
+      const link = safeUrl(b.linkUrl);
+      if (link) {
         el.style.cursor = 'pointer';
-        el.onclick = () => window.open(b.linkUrl, '_blank', 'noopener');
+        el.onclick = () => window.open(link, '_blank', 'noopener');
       }
 
       wrap.appendChild(el);

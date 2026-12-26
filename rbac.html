@@ -44,7 +44,7 @@
   </div>
   <button class="btn-back" id="rbac-theme-btn" onclick="toggleRbacTheme()" title="تبديل السمة">🌙 فاتح</button>
   <button class="btn-back" id="rbac-logout-btn" onclick="doRbacLogout()" style="display:none;color:var(--red);border-color:rgba(255,82,82,0.3)">⏻ خروج</button>
-  <button class="btn-back" onclick="window.parent.postMessage('rbac:back','*')">← لوحة التحكم</button>
+  <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">← لوحة التحكم</button>
 </div>
 
 <!-- ── TAB BAR ────────────────────────────────────────── -->
@@ -64,7 +64,7 @@
     <div class="ad-icon">🔒</div>
     <h2>وصول مقيّد</h2>
     <p>ليس لديك صلاحية الوصول إلى هذه الصفحة. يرجى التواصل مع المدير العام.</p>
-    <button class="btn-back" onclick="window.parent.postMessage('rbac:back','*')">العودة للوحة التحكم</button>
+    <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">العودة للوحة التحكم</button>
   </div>
 
   <!-- ── USERS TAB ─────────────────────────────────────── -->

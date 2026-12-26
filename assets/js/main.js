@@ -13,11 +13,12 @@
 // ── Firebase imports ──────────────────────────────────────────────
 import { db } from '/modules/firebase.js';
 import {
-  collection, doc, onSnapshot,
+  collection, doc, onSnapshot, query, where,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 // ── Config ───────────────────────────────────────────────────────
 import { DB } from '/config.js';
+import { safeUrl } from '/modules/sanitize.js';
 
 // ── Shared state (must import before feature modules) ────────────
 import { _fb } from '/assets/js/site-state.js';
@@ -71,7 +72,9 @@ function _scheduleRender() {
 function startFirebaseListeners() {
 
   // ── NEWS ────────────────────────────────────────────────────────
-  onSnapshot(collection(db, DB.NEWS), snap => {
+  // Same statuses the database rules let visitors read: drafts stay private.
+  const visible = where('status', 'in', ['منشور', 'مجدول - تم النشر', 'مجدول']);
+  onSnapshot(query(collection(db, DB.NEWS), visible), snap => {
     const items = [];
     snap.forEach(d => {
       const data = d.data();
@@ -160,7 +163,7 @@ function startFirebaseListeners() {
       footer_youtube: 'footer-social-youtube',  footer_instagram: 'footer-social-instagram',
     };
     Object.entries(socMap).forEach(([k, id]) => {
-      if (s[k]) { const el = document.getElementById(id); if (el) el.href = s[k] || '#'; }
+      if (s[k]) { const el = document.getElementById(id); if (el) el.href = safeUrl(s[k]) || '#'; }
     });
     if (s.social_media && s.social_media.length) _applySocialMedia(s.social_media);
 

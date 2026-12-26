@@ -7,6 +7,7 @@
 
 import { _fb, _reg, getNewsData } from '/assets/js/site-state.js';
 import { catMeta }                 from '/assets/js/site-cats.js';
+import { escHtml }                 from '/modules/sanitize.js';
 
 // ── Location anchor map (mirrors admin-sections.js locations) ────
 const _SECTION_ANCHORS = {
@@ -125,11 +126,11 @@ function _buildSectionHTML(s, items) {
   const header = s.showTitle !== false ? `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <div style="display:flex;align-items:center;gap:10px">
-        <span style="display:block;width:4px;height:22px;background:${color};border-radius:2px"></span>
-        <span style="font-size:18px">${s.icon || '📋'}</span>
-        <h2 style="font-size:18px;font-weight:800;color:var(--text);margin:0">${s.name}</h2>
+        <span style="display:block;width:4px;height:22px;background:${escHtml(color)};border-radius:2px"></span>
+        <span style="font-size:18px">${escHtml(s.icon || '📋')}</span>
+        <h2 style="font-size:18px;font-weight:800;color:var(--text);margin:0">${escHtml(s.name)}</h2>
       </div>
-      ${s.description ? `<span style="font-size:12px;color:var(--text-dim)">${s.description}</span>` : ''}
+      ${s.description ? `<span style="font-size:12px;color:var(--text-dim)">${escHtml(s.description)}</span>` : ''}
     </div>` : '';
 
   let body = '';
@@ -140,13 +141,13 @@ function _buildSectionHTML(s, items) {
       <div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch">
         ${items.map(n => { _reg(n); const m = catMeta(n.cat);
           const bg = n.thumbnail
-            ? `<img class="trending-card-bg" src="${n.thumbnail}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`
-            : `<div class="trending-card-bg" style="background:${m.bg};display:flex;align-items:center;justify-content:center;font-size:60px">${m.icon}</div>`;
-          return `<div class="trending-card" data-id="${n.id}" style="cursor:pointer;flex-shrink:0">
+            ? `<img class="trending-card-bg" src="${escHtml(n.thumbnail)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`
+            : `<div class="trending-card-bg" style="background:${escHtml(m.bg)};display:flex;align-items:center;justify-content:center;font-size:60px">${escHtml(m.icon)}</div>`;
+          return `<div class="trending-card" data-id="${escHtml(n.id)}" style="cursor:pointer;flex-shrink:0">
             ${bg}
             <div class="trending-card-overlay">
-              <div class="trending-card-cat" style="color:${color}">${n.cat}</div>
-              <div class="trending-card-title">${n.title}</div>
+              <div class="trending-card-cat" style="color:${escHtml(color)}">${escHtml(n.cat)}</div>
+              <div class="trending-card-title">${escHtml(n.title)}</div>
             </div>
           </div>`;
         }).join('')}
@@ -156,15 +157,15 @@ function _buildSectionHTML(s, items) {
     body = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
       ${items.map(n => { _reg(n); const m = catMeta(n.cat);
         const thumb = n.thumbnail
-          ? `<img src="${n.thumbnail}" style="width:100%;height:100%;object-fit:cover" alt="">`
+          ? `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover" alt="">`
           : m.icon;
-        return `<div class="news-card" data-id="${n.id}" style="cursor:pointer">
-          <div class="card-img"><div class="card-img-inner" style="background:${m.bg}">${thumb}</div></div>
+        return `<div class="news-card" data-id="${escHtml(n.id)}" style="cursor:pointer">
+          <div class="card-img"><div class="card-img-inner" style="background:${escHtml(m.bg)}">${thumb}</div></div>
           <div class="card-body">
-            <div class="card-tags"><span class="tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${n.cat}</span></div>
-            <div class="card-title">${n.title}</div>
+            <div class="card-tags"><span class="tag" style="background:${escHtml(color)}22;color:${escHtml(color)};border:1px solid ${escHtml(color)}44">${escHtml(n.cat)}</span></div>
+            <div class="card-title">${escHtml(n.title)}</div>
             <div class="card-footer">
-              <span class="card-time">${n.date || ''}</span>
+              <span class="card-time">${escHtml(n.date || '')}</span>
             </div>
           </div>
         </div>`;
@@ -174,14 +175,14 @@ function _buildSectionHTML(s, items) {
   } else if (s.layout === 'list') {
     body = `<div style="display:flex;flex-direction:column;gap:12px">
       ${items.map((n, i) => { _reg(n); const m = catMeta(n.cat);
-        return `<div data-id="${n.id}" style="cursor:pointer;display:flex;gap:14px;align-items:center;padding:12px;background:var(--dark-3);border-radius:12px;border:1px solid var(--border-dim);transition:.15s">
-          <div style="font-size:20px;font-weight:800;color:${color};opacity:.4;min-width:28px">${i + 1}</div>
+        return `<div data-id="${escHtml(n.id)}" style="cursor:pointer;display:flex;gap:14px;align-items:center;padding:12px;background:var(--dark-3);border-radius:12px;border:1px solid var(--border-dim);transition:.15s">
+          <div style="font-size:20px;font-weight:800;color:${escHtml(color)};opacity:.4;min-width:28px">${escHtml(i + 1)}</div>
           ${n.thumbnail
-            ? `<img src="${n.thumbnail}" alt="" style="width:64px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">`
-            : `<div style="width:64px;height:56px;border-radius:8px;background:${m.bg};display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">${m.icon}</div>`}
+            ? `<img src="${escHtml(n.thumbnail)}" alt="" style="width:64px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">`
+            : `<div style="width:64px;height:56px;border-radius:8px;background:${escHtml(m.bg)};display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">${escHtml(m.icon)}</div>`}
           <div style="flex:1;min-width:0">
-            <div style="font-size:13px;font-weight:700;color:var(--text);line-height:1.4;margin-bottom:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${n.title}</div>
-            <div style="font-size:11px;color:var(--text-dim)">${n.cat} · ${n.date || ''}</div>
+            <div style="font-size:13px;font-weight:700;color:var(--text);line-height:1.4;margin-bottom:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${escHtml(n.title)}</div>
+            <div style="font-size:11px;color:var(--text-dim)">${escHtml(n.cat)} · ${escHtml(n.date || '')}</div>
           </div>
         </div>`;
       }).join('')}
@@ -193,21 +194,21 @@ function _buildSectionHTML(s, items) {
     _reg(hero);
     const m = catMeta(hero.cat);
     body = `<div style="display:grid;grid-template-columns:1fr 280px;gap:16px">
-      <div data-id="${hero.id}" style="cursor:pointer;border-radius:16px;overflow:hidden;position:relative;min-height:280px;background:${m.bg}">
-        ${hero.thumbnail ? `<img src="${hero.thumbnail}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ''}
+      <div data-id="${escHtml(hero.id)}" style="cursor:pointer;border-radius:16px;overflow:hidden;position:relative;min-height:280px;background:${escHtml(m.bg)}">
+        ${hero.thumbnail ? `<img src="${escHtml(hero.thumbnail)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ''}
         <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.8),transparent)"></div>
         <div style="position:absolute;bottom:0;left:0;right:0;padding:20px">
-          <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${color}22;color:${color};border:1px solid ${color}44;margin-bottom:8px;display:inline-block">${hero.cat}</span>
-          <div style="font-size:17px;font-weight:800;color:white;line-height:1.4">${hero.title}</div>
+          <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${escHtml(color)}22;color:${escHtml(color)};border:1px solid ${escHtml(color)}44;margin-bottom:8px;display:inline-block">${escHtml(hero.cat)}</span>
+          <div style="font-size:17px;font-weight:800;color:white;line-height:1.4">${escHtml(hero.title)}</div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         ${rest.map(n => { _reg(n); const nm = catMeta(n.cat);
-          return `<div data-id="${n.id}" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px;background:var(--dark-3);border-radius:10px">
+          return `<div data-id="${escHtml(n.id)}" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px;background:var(--dark-3);border-radius:10px">
             ${n.thumbnail
-              ? `<img src="${n.thumbnail}" alt="" style="width:52px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">`
-              : `<div style="width:52px;height:44px;border-radius:6px;background:${nm.bg};display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${nm.icon}</div>`}
-            <div style="flex:1;font-size:12px;font-weight:600;color:var(--text);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${n.title}</div>
+              ? `<img src="${escHtml(n.thumbnail)}" alt="" style="width:52px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">`
+              : `<div style="width:52px;height:44px;border-radius:6px;background:${escHtml(nm.bg)};display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${escHtml(nm.icon)}</div>`}
+            <div style="flex:1;font-size:12px;font-weight:600;color:var(--text);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${escHtml(n.title)}</div>
           </div>`;
         }).join('')}
       </div>

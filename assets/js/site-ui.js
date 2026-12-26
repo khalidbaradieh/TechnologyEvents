@@ -12,6 +12,7 @@ import { applyTickerSpeed }             from '/assets/js/site-ticker.js';
 import { _applyInteractionToggles }     from '/assets/js/site-article.js';
 import { getNewsData }                  from '/assets/js/site-state.js';
 import { db }                           from '/modules/firebase.js';
+import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { collection, addDoc,
          serverTimestamp }              from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -100,7 +101,7 @@ export function _applyIdentitySettings(identity) {
   if (!identity) return;
   document.querySelectorAll('.nav-logo-icon').forEach(el => {
     if (identity.logoImage) {
-      el.innerHTML = `<img src="${identity.logoImage}" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
+      el.innerHTML = `<img src="${escHtml(identity.logoImage)}" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
       el.style.background = 'var(--dark-3)';
       el.style.color = '';
     } else if (identity.logoIcon) {
@@ -124,7 +125,7 @@ export function _applyIdentitySettings(identity) {
       fav.setAttribute('href', identity.logoImage);
     } else {
       const letter = (identity.logoIcon || 'ت').replace(/[<>&"']/g, '');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="%23C9A84C"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%230D0D0F">${letter}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="%23C9A84C"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%230D0D0F">${escHtml(letter)}</text></svg>`;
       fav.setAttribute('type', 'image/svg+xml');
       fav.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/%2523/g, '%23'));
     }
@@ -176,12 +177,12 @@ export function _applyNavMenu(items) {
     let onclick = '';
     if      (item.type === 'home' || item.cat === 'الكل') onclick = "navFilter('الكل',this);return false;";
     else if (item.type === 'allnews')                      onclick = "openAllNewsPage();return false;";
-    else if (item.type === 'url')                          onclick = "window.open('" + (item.cat || '#') + "','_blank','noopener');return false;";
-    else                                                   onclick = "navFilter('" + (item.cat || item.label) + "',this);return false;";
+    else if (item.type === 'url')                          onclick = "window.open('" + escJs(safeUrl(item.cat) || '#') + "','_blank','noopener');return false;";
+    else                                                   onclick = "navFilter('" + escJs(item.cat || item.label) + "',this);return false;";
     const isHome  = item.type === 'home' || i === 0;
     const idAttr  = isHome ? ' class="active" id="nav-all"'
                            : (item.type === 'allnews' ? ' id="nav-allnews"' : '');
-    return '<li><a href="#"' + idAttr + ' onclick="_closeMobileNav();' + onclick + '">' + item.label + '</a></li>';
+    return '<li><a href="#"' + idAttr + ' onclick="_closeMobileNav();' + onclick + '">' + escHtml(item.label) + '</a></li>';
   }).join('');
   const contactLi = document.createElement('li');
   contactLi.className = 'nav-mobile-contact';
@@ -199,7 +200,7 @@ export function _applySocialMedia(socials) {
     const href   = s.url && s.url.startsWith('http') ? s.url : '#';
     const target = s.url && s.url.startsWith('http') ? ' target="_blank" rel="noopener"' : '';
     const fs     = s.icon && s.icon.length > 2 ? '11px' : '14px';
-    return `<a class="social-btn" href="${href}"${target} title="${s.name || ''}" style="font-size:${fs}">${s.icon || '🔗'}</a>`;
+    return `<a class="social-btn" href="${escHtml(href)}"${target} title="${escHtml(s.name || '')}" style="font-size:${escHtml(fs)}">${escHtml(s.icon || '🔗')}</a>`;
   }).join('');
   if (html) container.innerHTML = html;
 }
@@ -220,14 +221,14 @@ export function _applyFooterCol(colId, items) {
     let onclick;
     if (item.url && item.url.startsWith('http')) {
       window._footerLinks[customKey] = item.url;
-      onclick = `window.open('${item.url}','_blank','noopener');return false`;
+      onclick = `window.open('${escJs(item.url)}','_blank','noopener');return false`;
     } else if (item.url && item.url.startsWith('#filter:')) {
-      onclick = `navFilter('${item.url.replace('#filter:', '')}',null);window.scrollTo({top:0,behavior:'smooth'});return false`;
+      onclick = `navFilter('${escJs(item.url.replace('#filter:', ''))}',null);window.scrollTo({top:0,behavior:'smooth'});return false`;
     } else {
-      onclick = `openFooterNewWin('${customKey}');return false`;
+      onclick = `openFooterNewWin('${escJs(customKey)}');return false`;
     }
     const icon = item.icon ? item.icon + ' ' : '';
-    return `<li><a href="#" onclick="${onclick}">${icon}${item.label || ''}</a></li>`;
+    return `<li><a href="#" onclick="${onclick}">${escHtml(icon)}${escHtml(item.label || '')}</a></li>`;
   }).join('');
 }
 
@@ -241,12 +242,12 @@ export function openFooterNewWin(id) {
   let label, content, commentsEnabled = true;
   if (cached) {
     label           = cached.label || 'صفحة';
-    content         = cached.content || `<p>محتوى صفحة <strong>${label}</strong> سيُضاف قريباً.</p>`;
+    content         = cached.content || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
     commentsEnabled = cached.commentsEnabled !== false;
   } else {
     const el = document.getElementById(id);
     label   = el ? el.textContent.trim() : id;
-    content = `<p>محتوى صفحة <strong>${label}</strong> سيُضاف من لوحة التحكم في قسم إعدادات الفوتر.</p>`;
+    content = `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف من لوحة التحكم في قسم إعدادات الفوتر.</p>`;
   }
   if (typeof window.openArticle === 'function') {
     window.openArticle({

@@ -25,6 +25,7 @@ import {
   isSuperAdmin,
   DEFAULT_ROLES,
 } from '/assets/js/rbac-engine.js';
+import { escHtml } from '/modules/sanitize.js';
 
 // ── Internal state ────────────────────────────────────────────────
 let _siteSession = null;
@@ -267,17 +268,17 @@ function _mountAdminBar() {
     <div style="display:flex;align-items:center;gap:8px;margin-inline-end:auto">
       <span style="
         width:28px;height:28px;border-radius:50%;
-        background:${roleColor}22;color:${roleColor};
+        background:${escHtml(roleColor)}22;color:${escHtml(roleColor)};
         display:flex;align-items:center;justify-content:center;
         font-weight:700;font-size:13px;flex-shrink:0;
-        border:1px solid ${roleColor}44;
-      ">${(name[0]||'?').toUpperCase()}</span>
-      <span style="color:#fff;font-weight:600">${name}</span>
+        border:1px solid ${escHtml(roleColor)}44;
+      ">${escHtml((name[0]||'?').toUpperCase())}</span>
+      <span style="color:#fff;font-weight:600">${escHtml(name)}</span>
       <span style="
-        background:${roleColor}18;color:${roleColor};
-        border:1px solid ${roleColor}44;border-radius:4px;
+        background:${escHtml(roleColor)}18;color:${escHtml(roleColor)};
+        border:1px solid ${escHtml(roleColor)}44;border-radius:4px;
         padding:2px 7px;font-size:11px;
-      ">${roleName}</span>
+      ">${escHtml(roleName)}</span>
     </div>
     ${canNews      ? `<a href="${adminUrl}#news"      style="${_barLinkStyle()}" onclick="_siteRbacNav('news',event)">📝 الأخبار</a>` : ''}
     ${canBreaking  ? `<a href="${adminUrl}#breaking"  style="${_barLinkStyle()}" onclick="_siteRbacNav('breaking',event)">⚡ العاجلة</a>` : ''}

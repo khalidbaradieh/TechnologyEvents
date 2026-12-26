@@ -13,6 +13,7 @@ import {
   canManageUser,
 } from '/assets/js/rbac-engine.js';
 import { db as _db } from '/modules/firebase.js';
+import { escHtml, escJs, toNum } from '/modules/sanitize.js';
 import {
   MEMBERS, MIN_PASSWORD, memberFromSnap, signInMember, currentMember, buildSession, watchMembership,
   signOutMember, createSignIn, randomPassword, sendReset, changeOwnPassword, requestReset, authMessage, isBadCredentials,
@@ -174,9 +175,9 @@ function renderStats() {
     ...rbacRoles.map(r => ({ val: roleCounts[r.id] || 0, lbl: r.name, dot: r.color, clr: r.color })),
   ];
   el.innerHTML = stats.map(s => `
-    <div class="stat-card" style="${s.clr ? 'border-color:' + s.clr + '33' : ''}">
-      <div class="s-val" style="${s.clr ? 'color:' + s.clr : ''}">${s.val}</div>
-      <div class="s-lbl">${s.dot ? '<span class="s-dot" style="background:' + s.dot + '"></span>' : ''}${s.lbl}</div>
+    <div class="stat-card" style="${escHtml(s.clr ? 'border-color:' + s.clr + '33' : '')}">
+      <div class="s-val" style="${escHtml(s.clr ? 'color:' + s.clr : '')}">${escHtml(s.val)}</div>
+      <div class="s-lbl">${s.dot ? '<span class="s-dot" style="background:' + escHtml(s.dot) + '"></span>' : ''}${escHtml(s.lbl)}</div>
     </div>`).join('');
 }
 
@@ -205,37 +206,37 @@ function renderUsers() {
     const permPrev = pAll ? '<span class="perm-tag">جميع الصلاحيات</span>'
       : perms.slice(0,3).map(p => {
           const pm = PERMISSIONS.find(x => x.id === p);
-          return pm ? `<span class="perm-tag">${pm.label}</span>` : '';
-        }).join('') + (perms.length > 3 ? `<span class="perm-tag">+${perms.length - 3}</span>` : '');
+          return pm ? `<span class="perm-tag">${escHtml(pm.label)}</span>` : '';
+        }).join('') + (perms.length > 3 ? `<span class="perm-tag">+${escHtml(perms.length - 3)}</span>` : '');
 
     const initials = (u.name || '?').split(' ').slice(0,2).map(w => w[0]).join('');
     const canEdit   = curUser && (curUser.roleId === 'manager' || (hasPerm('manage_users') && role.level < (rbacRoles.find(r=>r.id===curUser.roleId)?.level||0)));
     const canDelete = curUser?.roleId === 'manager' && u.roleId !== 'manager';
 
-    return `<div class="user-card" style="--role-color:${role.color}">
+    return `<div class="user-card" style="--role-color:${escHtml(role.color)}">
       <div class="card-top">
-        <div class="avatar" style="background:${role.color}22;color:${role.color};width:42px;height:42px;font-size:15px">${initials}</div>
+        <div class="avatar" style="background:${escHtml(role.color)}22;color:${escHtml(role.color)};width:42px;height:42px;font-size:15px">${escHtml(initials)}</div>
         <div style="flex:1;overflow:hidden">
-          <div class="card-name">${u.name}</div>
-          <div class="card-username">@${u.user || '—'}</div>
+          <div class="card-name">${escHtml(u.name)}</div>
+          <div class="card-username">@${escHtml(u.user || '—')}</div>
         </div>
-        <span class="status-dot" style="background:${active ? '#3DDC84' : '#FF5252'}"></span>
+        <span class="status-dot" style="background:${escHtml(active ? '#3DDC84' : '#FF5252')}"></span>
       </div>
-      <div class="card-email" title="${u.email || ''}">${u.email || '—'}</div>
+      <div class="card-email" title="${escHtml(u.email || '')}">${escHtml(u.email || '—')}</div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span class="role-badge" style="background:${role.color}18;color:${role.color};border:1px solid ${role.color}44">${role.icon} ${role.name}</span>
-        <span style="font-size:11px;color:var(--text-dim)">${active ? '● نشط' : '○ موقوف'}</span>
+        <span class="role-badge" style="background:${escHtml(role.color)}18;color:${escHtml(role.color)};border:1px solid ${escHtml(role.color)}44">${escHtml(role.icon)} ${escHtml(role.name)}</span>
+        <span style="font-size:11px;color:var(--text-dim)">${escHtml(active ? '● نشط' : '○ موقوف')}</span>
       </div>
       <div class="perm-tags">${permPrev}</div>
       <div class="user-meta">
-        <span>${u.articles || 0} مقال</span>
-        <span>${u.allowedCats?.length ? u.allowedCats.length + ' قسم' : 'جميع الأقسام'}</span>
-        <span>${u.lastActive ? new Date(u.lastActive).toLocaleDateString('ar-EG') : '—'}</span>
+        <span>${escHtml(u.articles || 0)} مقال</span>
+        <span>${escHtml(u.allowedCats?.length ? u.allowedCats.length + ' قسم' : 'جميع الأقسام')}</span>
+        <span>${escHtml(u.lastActive ? new Date(u.lastActive).toLocaleDateString('ar-EG') : '—')}</span>
       </div>
       <div class="card-actions">
-        ${canEdit ? `<button class="btn-icon" onclick="editUser(${u.id})" title="تعديل">✏️ تعديل</button>` : ''}
-        ${canEdit ? `<button class="btn-icon ${active ? '' : 'success'}" onclick="toggleUserActive(${u.id})" title="${active ? 'تعليق' : 'تفعيل'}">${active ? '⏸ تعليق' : '▶ تفعيل'}</button>` : ''}
-        ${canDelete ? `<button class="btn-icon danger" onclick="deleteUser(${u.id})" title="حذف">🗑</button>` : ''}
+        ${canEdit ? `<button class="btn-icon" onclick="editUser(${toNum(u.id)})" title="تعديل">✏️ تعديل</button>` : ''}
+        ${canEdit ? `<button class="btn-icon ${escHtml(active ? '' : 'success')}" onclick="toggleUserActive(${toNum(u.id)})" title="${escHtml(active ? 'تعليق' : 'تفعيل')}">${escHtml(active ? '⏸ تعليق' : '▶ تفعيل')}</button>` : ''}
+        ${canDelete ? `<button class="btn-icon danger" onclick="deleteUser(${toNum(u.id)})" title="حذف">🗑</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -246,7 +247,7 @@ function renderRoles() {
   const rf = document.getElementById('role-filter');
   if (rf) {
     rf.innerHTML = '<option value="">كل الأدوار</option>' +
-      rbacRoles.map(r => `<option value="${r.id}">${r.icon} ${r.name}</option>`).join('');
+      rbacRoles.map(r => `<option value="${escHtml(r.id)}">${escHtml(r.icon)} ${escHtml(r.name)}</option>`).join('');
   }
 
   // Roles tab
@@ -258,19 +259,19 @@ function renderRoles() {
     const count = users.filter(u => u.roleId === r.id).length;
     const permCount = r.perms.includes('*') ? PERMISSIONS.length : r.perms.length;
     const pct = r.level;
-    return `<div class="role-row" style="--role-clr:${r.color}">
-      <div class="role-icon">${r.icon}</div>
+    return `<div class="role-row" style="--role-clr:${escHtml(r.color)}">
+      <div class="role-icon">${escHtml(r.icon)}</div>
       <div class="role-info">
-        <div class="role-name" style="color:${r.color}">${r.name}</div>
-        <div class="role-desc">${r.desc}</div>
-        <div class="role-level-bar"><div class="role-level-fill" style="width:${pct}%;background:${r.color}"></div></div>
+        <div class="role-name" style="color:${escHtml(r.color)}">${escHtml(r.name)}</div>
+        <div class="role-desc">${escHtml(r.desc)}</div>
+        <div class="role-level-bar"><div class="role-level-fill" style="width:${escHtml(pct)}%;background:${escHtml(r.color)}"></div></div>
       </div>
       <div class="role-stats">
-        <div class="role-stat"><strong>${count}</strong> عضو</div>
-        <div class="role-stat"><strong>${permCount}</strong> صلاحية</div>
-        <div class="role-stat"><strong>${r.level}</strong> مستوى</div>
+        <div class="role-stat"><strong>${escHtml(count)}</strong> عضو</div>
+        <div class="role-stat"><strong>${escHtml(permCount)}</strong> صلاحية</div>
+        <div class="role-stat"><strong>${escHtml(r.level)}</strong> مستوى</div>
       </div>
-      ${canEdit && !r.protected ? `<button class="btn-icon" onclick="editRole('${r.id}')" style="margin-right:8px">✏️</button>` : ''}
+      ${canEdit && !r.protected ? `<button class="btn-icon" onclick="editRole('${escJs(r.id)}')" style="margin-right:8px">✏️</button>` : ''}
     </div>`;
   }).join('');
 }
@@ -297,14 +298,14 @@ function renderMatrix() {
   }
 
   let html = `<tr><th style="text-align:right;min-width:180px">الصلاحية</th>` +
-    visibleRoles.map(r => `<th><span style="color:${r.color}">${r.icon}</span><br>${r.name}</th>`).join('') + '</tr>';
+    visibleRoles.map(r => `<th><span style="color:${escHtml(r.color)}">${escHtml(r.icon)}</span><br>${escHtml(r.name)}</th>`).join('') + '</tr>';
 
   groups.forEach(grp => {
-    html += `<tr class="group-row"><td colspan="${visibleRoles.length + 1}">◆ ${grp}</td></tr>`;
+    html += `<tr class="group-row"><td colspan="${escHtml(visibleRoles.length + 1)}">◆ ${escHtml(grp)}</td></tr>`;
     PERMISSIONS.filter(p => p.group === grp).forEach(p => {
       // manage_roles row: only editable by manager
       const isManageRolesPerm = p.id === 'manage_roles';
-      html += `<tr><td class="perm-label">${p.icon} ${p.label}${isManageRolesPerm && !_isManager() ? ' <span style="font-size:10px;color:var(--text-dim)">(للمدير العام فقط)</span>' : ''}</td>`;
+      html += `<tr><td class="perm-label">${escHtml(p.icon)} ${escHtml(p.label)}${isManageRolesPerm && !_isManager() ? ' <span style="font-size:10px;color:var(--text-dim)">(للمدير العام فقط)</span>' : ''}</td>`;
       visibleRoles.forEach(r => {
         const rPerms    = matrixEditing ? (draft[r.id] || r.perms) : r.perms;
         const has       = rPerms.includes('*') || rPerms.includes(p.id);
@@ -312,7 +313,7 @@ function renderMatrix() {
         // Cell is editable only if: editing mode is on AND role is below my level AND not manage_roles (unless manager)
         const cellEditable = matrixEditing && _canEditRole(r) && !(isManageRolesPerm && !_isManager());
         if (cellEditable) {
-          html += `<td><span class="perm-check editable" data-role="${r.id}" data-perm="${p.id}" onclick="toggleMatrixCell('${r.id}','${p.id}')">${sym}</span></td>`;
+          html += `<td><span class="perm-check editable" data-role="${escHtml(r.id)}" data-perm="${escHtml(p.id)}" onclick="toggleMatrixCell('${escJs(r.id)}','${escJs(p.id)}')">${sym}</span></td>`;
         } else {
           html += `<td><span class="perm-check">${sym}</span></td>`;
         }
@@ -338,10 +339,10 @@ function renderLog() {
 
   document.getElementById('log-tbody').innerHTML = list.length
     ? list.slice(0, 100).map(e => `<tr>
-        <td>${new Date(e.ts).toLocaleString('ar-EG')}</td>
-        <td><strong>${e.userName || '—'}</strong></td>
-        <td><span class="log-action ${cls[e.action] || ''}">${lbl[e.action] || e.action}</span></td>
-        <td>${e.details || '—'}</td>
+        <td>${escHtml(new Date(e.ts).toLocaleString('ar-EG'))}</td>
+        <td><strong>${escHtml(e.userName || '—')}</strong></td>
+        <td><span class="log-action ${escHtml(cls[e.action] || '')}">${escHtml(lbl[e.action] || e.action)}</span></td>
+        <td>${escHtml(e.details || '—')}</td>
       </tr>`).join('')
     : '<tr><td colspan="4" style="text-align:center;padding:28px;color:var(--text-dim)">لا توجد سجلات</td></tr>';
 }
@@ -414,12 +415,12 @@ function buildRoleSelector(selectedId) {
   document.getElementById('role-selector').innerHTML = allowedRoles
     .sort((a,b) => b.level - a.level)
     .map(r => `
-      <div class="role-opt ${r.id === (selectedId || _uSelectedRole) ? 'selected' : ''}"
-           style="--opt-color:${r.color};--opt-rgb:${colorMap[r.id] || '201,168,76'}"
-           onclick="selectRole('${r.id}')">
-        <div class="ro-icon">${r.icon}</div>
-        <div class="ro-name" style="color:${r.color}">${r.name}</div>
-        <div class="ro-level">مستوى ${r.level}</div>
+      <div class="role-opt ${escHtml(r.id === (selectedId || _uSelectedRole) ? 'selected' : '')}"
+           style="--opt-color:${escHtml(r.color)};--opt-rgb:${escHtml(colorMap[r.id] || '201,168,76')}"
+           onclick="selectRole('${escJs(r.id)}')">
+        <div class="ro-icon">${escHtml(r.icon)}</div>
+        <div class="ro-name" style="color:${escHtml(r.color)}">${escHtml(r.name)}</div>
+        <div class="ro-level">مستوى ${escHtml(r.level)}</div>
       </div>`).join('');
 
   _uSelectedRole = selectedId || allowedRoles[0]?.id || 'writer';
@@ -436,8 +437,8 @@ function buildCatsList(selected) {
   const set = new Set(selected);
   document.getElementById('u-cats-list').innerHTML = catsData.map(c =>
     `<label class="check-row">
-      <input type="checkbox" value="${c.name}" ${set.has(c.name) ? 'checked' : ''} style="accent-color:var(--gold)">
-      <span>${c.icon || '📂'} ${c.name}</span>
+      <input type="checkbox" value="${escHtml(c.name)}" ${escHtml(set.has(c.name) ? 'checked' : '')} style="accent-color:var(--gold)">
+      <span>${escHtml(c.icon || '📂')} ${escHtml(c.name)}</span>
     </label>`).join('') || '<span style="font-size:11px;color:var(--text-dim)">لا توجد أقسام</span>';
 }
 
@@ -453,16 +454,16 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   function _permRow(p, cbClass, isChecked, isEnabled, accentColor) {
     const isProtected = p.id === 'manage_roles' && !_isManager();
     const disabled    = isProtected || !isEnabled;
-    return `<label class="check-row" ${isProtected ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${isProtected ? 'opacity:0.45;cursor:not-allowed' : ''}">
-      <input type="checkbox" class="${cbClass}" value="${p.id}" ${isChecked ? 'checked' : ''} ${disabled ? 'disabled' : ''} style="accent-color:${accentColor}">
-      <span style="font-size:12px">${p.icon} ${p.label}${isProtected ? ' 🔒' : ''}</span>
+    return `<label class="check-row" ${isProtected ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${escHtml(isProtected ? 'opacity:0.45;cursor:not-allowed' : '')}">
+      <input type="checkbox" class="${escHtml(cbClass)}" value="${escHtml(p.id)}" ${escHtml(isChecked ? 'checked' : '')} ${escHtml(disabled ? 'disabled' : '')} style="accent-color:${escHtml(accentColor)}">
+      <span style="font-size:12px">${escHtml(p.icon)} ${escHtml(p.label)}${escHtml(isProtected ? ' 🔒' : '')}</span>
     </label>`;
   }
 
   // ── Override permissions (customPerms) ────────────────────────
   let html = '';
   grps.forEach(g => {
-    html += `<div class="section-label" style="grid-column:1/-1">${g}</div>`;
+    html += `<div class="section-label" style="grid-column:1/-1">${escHtml(g)}</div>`;
     PERMISSIONS.filter(p => p.group === g).forEach(p => {
       html += _permRow(p, 'perm-custom-cb', set.has(p.id), enabled, 'var(--gold)');
     });
@@ -476,7 +477,7 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   if (addEl) {
     let addHtml = '';
     grps.forEach(g => {
-      addHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--green)">${g}</div>`;
+      addHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--green)">${escHtml(g)}</div>`;
       PERMISSIONS.filter(p => p.group === g).forEach(p => {
         addHtml += _permRow(p, 'perm-add-cb', addSet.has(p.id), true, 'var(--green)');
       });
@@ -489,12 +490,12 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   if (denyEl) {
     let denyHtml = '';
     grps.forEach(g => {
-      denyHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--red)">${g}</div>`;
+      denyHtml += `<div class="section-label" style="grid-column:1/-1;font-size:11px;color:var(--red)">${escHtml(g)}</div>`;
       PERMISSIONS.filter(p => p.group === g).forEach(p => {
         // manage_roles: non-managers CAN deny it (denying is always safe); only granting is restricted
         denyHtml += `<label class="check-row">
-          <input type="checkbox" class="perm-deny-cb" value="${p.id}" ${denySet.has(p.id) ? 'checked' : ''} style="accent-color:var(--red)">
-          <span style="font-size:12px">${p.icon} ${p.label}</span>
+          <input type="checkbox" class="perm-deny-cb" value="${escHtml(p.id)}" ${escHtml(denySet.has(p.id) ? 'checked' : '')} style="accent-color:var(--red)">
+          <span style="font-size:12px">${escHtml(p.icon)} ${escHtml(p.label)}</span>
         </label>`;
       });
     });
@@ -688,13 +689,13 @@ function buildRolePermsGrid(selected) {
   const grps = [...new Set(PERMISSIONS.map(p => p.group))];
   let html = '';
   grps.forEach(g => {
-    html += `<div class="section-label" style="grid-column:1/-1">${g}</div>`;
+    html += `<div class="section-label" style="grid-column:1/-1">${escHtml(g)}</div>`;
     PERMISSIONS.filter(p => p.group === g).forEach(p => {
       // manage_roles: only manager can grant; others see it locked
       const isProtectedPerm = p.id === 'manage_roles' && !_isManager();
-      html += `<label class="check-row" ${isProtectedPerm ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${isProtectedPerm ? 'opacity:0.45;cursor:not-allowed' : ''}">
-        <input type="checkbox" value="${p.id}" ${set.has(p.id) ? 'checked' : ''} ${isProtectedPerm ? 'disabled' : ''} style="accent-color:var(--gold)">
-        <span>${p.icon} ${p.label}${isProtectedPerm ? ' 🔒' : ''}</span>
+      html += `<label class="check-row" ${isProtectedPerm ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${escHtml(isProtectedPerm ? 'opacity:0.45;cursor:not-allowed' : '')}">
+        <input type="checkbox" value="${escHtml(p.id)}" ${escHtml(set.has(p.id) ? 'checked' : '')} ${escHtml(isProtectedPerm ? 'disabled' : '')} style="accent-color:var(--gold)">
+        <span>${escHtml(p.icon)} ${escHtml(p.label)}${escHtml(isProtectedPerm ? ' 🔒' : '')}</span>
       </label>`;
     });
   });
@@ -870,7 +871,7 @@ window.changeRbacPassword = changeRbacPassword;
 
 function _buildAdminPwUserList() {
   const sel = document.getElementById('admin-pw-user'); if (!sel) return;
-  sel.innerHTML = users.map(u => `<option value="${u.uid}">${u.name} (${u.email})</option>`).join('');
+  sel.innerHTML = users.map(u => `<option value="${escHtml(u.uid)}">${escHtml(u.name)} (${escHtml(u.email)})</option>`).join('');
 }
 
 // Browsers cannot set someone else's Firebase password; email them a link.
