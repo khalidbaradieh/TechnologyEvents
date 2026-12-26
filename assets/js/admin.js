@@ -985,7 +985,7 @@ function renderNewsTable(data) {
       const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? '🗓 مجدول - تم النشر' : null;
       const displayLabel = schedLabel || (wf.icon + ' ' + wf.label);
       const statusBadge = isPublished
-        ? `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap;cursor:pointer" title="انقر لمعاينة الخبر على الموقع" onclick="_previewNewsOnSite(${n.id})">${displayLabel} ↗</span>`
+        ? `<a href="/index.html#article-${n.id}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${displayLabel} ↗</a>`
         : `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:${wf.bg};color:${wf.color};white-space:nowrap">${wf.icon} ${wf.label}</span>`;
 
       // ── Review note tooltip if present ─────────────────────
@@ -5239,13 +5239,3 @@ setInterval(_checkScheduledArticles, 60 * 1000);
 window._checkScheduledArticles = _checkScheduledArticles;
 window._restoreSessionOnLoad   = _restoreSessionOnLoad;
 window._startActivityTracker   = _startActivityTracker;
-
-
-// Fix 8: Open published article on public site in new tab
-function _previewNewsOnSite(id) {
-  const n = newsData.find(x => x.id === id);
-  if (!n) return;
-  const siteUrl = window.location.origin.replace('/admin.html','').replace('admin.html','') + '/index.html#article-' + id;
-  window.open(siteUrl, '_blank', 'noopener');
-}
-window._previewNewsOnSite = _previewNewsOnSite;
