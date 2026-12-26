@@ -59,7 +59,6 @@ const LS = {
   RBAC_USER:  'atq_rbac_user',
   RBAC_ROLES: 'atq_rbac_roles',
   EDITORS:    'atq_editors',
-  PASSWORDS:  'atq_user_passwords',
 };
 
 // ── Load roles from localStorage cache ───────────────────────────

@@ -4,7 +4,7 @@
 // TDZ fix: _siteSettingsCache declaration moved before referencing IIFE.
 // ================================================================
 
-import { FIREBASE_CONFIG, DB, VERSION, STORE } from '/config.js';
+import { DB, VERSION, STORE } from '/config.js';
 import {
   DEFAULT_ROLES   as _ENGINE_DEFAULT_ROLES,
   PERM_PAGE_MAP   as _ENGINE_PERM_PAGE_MAP,
@@ -17,12 +17,14 @@ import {
   getCheckedCustomSections, setCustomSectionCheckboxes, resetCustomSectionCheckboxes,
   renderBuiltInSections,
 } from '/assets/js/admin-sections.js';
-import { initializeApp }  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy }
+import { db as _db } from '/modules/firebase.js';
+import {
+  signInMember, currentMember, listMembers, buildSession, watchMembership,
+  signOutMember, changeOwnPassword, authMessage, isBadCredentials, MIN_PASSWORD,
+} from '/modules/auth.js';
+import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-const _fbApp = initializeApp(FIREBASE_CONFIG);
-const _db    = getFirestore(_fbApp);
 
 // ── Cache Busting ─────────────────────────────────────────────
 // If VERSION changed since last visit, wipe stale localStorage caches
@@ -44,25 +46,31 @@ const _db    = getFirestore(_fbApp);
 
 // ── Low-level Firebase helpers ────────────────────────────────
 
+// Tell the user when the server refuses a write, instead of failing silently.
+function _fbWriteFailed(label, e) {
+  console.warn('[FB]', label, e);
+  if (e?.code === 'permission-denied') showToast('🚫 لم يُحفظ التغيير: ليس لديك صلاحية');
+}
+
 // Save one news article doc: news/{id}
 async function _fbSetNews(item) {
   try {
     const d = JSON.parse(JSON.stringify(item)); // strip undefined values
     if (!d.id) return;
     await setDoc(doc(_db, DB.NEWS, String(d.id)), d);
-  } catch(e) { console.warn('[FB] setNews:', e); }
+  } catch(e) { _fbWriteFailed('setNews', e); }
 }
 
 // Delete one news article doc: news/{id}
 async function _fbDelNews(id) {
   try { await deleteDoc(doc(_db, DB.NEWS, String(id))); }
-  catch(e) { console.warn('[FB] delNews:', e); }
+  catch(e) { _fbWriteFailed('delNews', e); }
 }
 
 // Save a settings document: settings/{key}
 async function _fbSetSetting(key, data) {
   try { await setDoc(doc(_db, DB.SETTINGS, key), data); }
-  catch(e) { console.warn('[FB] setSetting', key, e); }
+  catch(e) { _fbWriteFailed('setSetting ' + key, e); }
 }
 
 // Read a settings document
@@ -139,8 +147,8 @@ let catsData = [
   {id:9,name:'التقنية الحيوية',  slug:'biotech',  icon:'🧬',color:'#A078FF',desc:'التقنية الحيوية',articles:14},
 ];
 let editorsData = [
-  {id:1,name:'أحمد الرشيدي',    user:'ahmed.r',  pass:'editor123', email:'ahmed@alahdat.tech',  role:'مدير', dept:'كل الأقسام',         articles:89,color:'#C9A84C',canAddNews:true,active:true},
-  {id:2,name:'د. سارة المنصوري',user:'sara.m',   pass:'editor456', email:'sara@alahdat.tech',   role:'محرر', dept:'الذكاء الاصطناعي',    articles:63,color:'#4A9EFF',canAddNews:true,active:true},
+  {id:1,name:'أحمد الرشيدي',    user:'ahmed.r',  email:'ahmed@alahdat.tech',  role:'مدير', dept:'كل الأقسام',         articles:89,color:'#C9A84C',canAddNews:true,active:true},
+  {id:2,name:'د. سارة المنصوري',user:'sara.m',   email:'sara@alahdat.tech',   role:'محرر', dept:'الذكاء الاصطناعي',    articles:63,color:'#4A9EFF',canAddNews:true,active:true},
   {id:3,name:'خالد العتيبي',     user:'khalid.a', email:'khalid@alahdat.tech', role:'محرر', dept:'الفضاء والعلوم',      articles:41,color:'#A078FF'},
   {id:4,name:'منى الزهراني',     user:'mona.z',   email:'mona@alahdat.tech',   role:'كاتب', dept:'السيارات الكهربائية', articles:28,color:'#3DDC84'},
   {id:5,name:'عمر الحسيني',      user:'omar.h',   email:'omar@alahdat.tech',   role:'محرر', dept:'الأمن الرقمي',        articles:35,color:'#FF5252'},
@@ -150,7 +158,10 @@ let editorsData = [
 let _delTarget = null;
 let _delType   = null;
 let _selColor  = '#4A9EFF';
-let _curUser   = {name:'المدير العام', avatar:'أ'};
+let _curUser   = null;
+
+// Full access comes from the role, never from the username.
+function _isFullAccess() { return _curUser?.roleId === 'manager'; }
 
 function saveAll() {
   // 1. localStorage (instant, keeps admin UI fast)
@@ -159,9 +170,10 @@ function saveAll() {
   try { localStorage.setItem(STORE.BREAKING, JSON.stringify(breakingData)); } catch(_) {}
   try { localStorage.setItem(STORE.CATS,     JSON.stringify(catsData)); }     catch(_) {}
   // 2. Firestore (async background — index.html reads from here)
-  _fbSetSetting(DB.S.LATEST,   { items: latestData });
-  _fbSetSetting(DB.S.BREAKING, { items: breakingData });
-  _fbSetSetting(DB.S.CATS,     { items: catsData });
+  // Only the parts this member may change; the rules refuse the rest.
+  if (_hasPerm('manage_ticker'))   _fbSetSetting(DB.S.LATEST,   { items: latestData });
+  if (_hasPerm('manage_breaking')) _fbSetSetting(DB.S.BREAKING, { items: breakingData });
+  if (_hasPerm('manage_cats'))     _fbSetSetting(DB.S.CATS,     { items: catsData });
   // Note: individual news docs saved via _fbSetNews() in saveNews() etc.
 }
 
@@ -171,25 +183,40 @@ function loadAll() {
   try { latestData   = JSON.parse(localStorage.getItem(STORE.LATEST))   || DEF_LATEST;  } catch(e) { latestData   = DEF_LATEST;  }
   try { breakingData = JSON.parse(localStorage.getItem(STORE.BREAKING)) || DEF_BREAKING;} catch(e) { breakingData = DEF_BREAKING;}
   try { const sc = JSON.parse(localStorage.getItem(STORE.CATS)); if(sc&&sc.length) catsData = sc; } catch(e) {}
-  // Merge rbac.html-saved users (atq_editors) into editorsData so passwords + names are known
-  try {
-    const rbacEditors = JSON.parse(localStorage.getItem(STORE.EDITORS) || '[]');
-    if (rbacEditors && rbacEditors.length) {
-      const existing = new Set(editorsData.map(e => e.user));
-      rbacEditors.forEach(e => { if (!existing.has(e.user)) editorsData.push(e); });
-      // Also update existing users with latest data from rbac (name, role, pass, etc.)
-      rbacEditors.forEach(re => {
-        const idx = editorsData.findIndex(e => e.user === re.user);
-        if (idx !== -1) editorsData[idx] = { ...editorsData[idx], ...re };
-      });
-    }
-  } catch(_) {}
+  // Members cached from the last visit; refreshed from Firestore below
+  try { _mergeMembers(JSON.parse(localStorage.getItem(STORE.EDITORS) || '[]')); } catch(_) {}
   // Then refresh from Firestore (authoritative source)
   _loadAllFromFirestore();
 }
 
+// Member records override the built-in author names with the same username.
+function _mergeMembers(list) {
+  if (!Array.isArray(list)) return;
+  list.forEach(m => {
+    const idx = editorsData.findIndex(e => (m.uid && e.uid === m.uid) || e.user === m.user);
+    if (idx !== -1) editorsData[idx] = { ...editorsData[idx], ...m };
+    else editorsData.push(m);
+  });
+}
+
+async function _refreshMembers() {
+  try {
+    const members = await listMembers();
+    editorsData = editorsData.filter(e => !e.uid);  // drop members deleted since last load
+    _mergeMembers(members);
+    localStorage.setItem(STORE.EDITORS, JSON.stringify(members));
+  } catch(e) { console.warn('[FB] members:', e); }
+}
+
+// Roles are needed to work out what this member can do.
+async function _refreshRoles() {
+  const rbac = await _fbGetSetting('rbac');
+  if (rbac?.roles?.length) localStorage.setItem(STORE.RBAC_ROLES, JSON.stringify(rbac.roles));
+}
+
 async function _loadAllFromFirestore() {
   try {
+    await _refreshMembers();
     // Load news collection
     const newsSnap = await getDocs(collection(_db, DB.NEWS));
     const fbNews = [];
@@ -198,7 +225,7 @@ async function _loadAllFromFirestore() {
     if (fbNews.length) {
       newsData = fbNews;
       localStorage.setItem('atq_news', JSON.stringify(newsData));
-    } else if (newsData.length && newsData !== DEF_NEWS) {
+    } else if (newsData.length && newsData !== DEF_NEWS && _isFullAccess()) {
       // Firestore empty but localStorage has real data → push it up
       newsData.forEach(item => _fbSetNews(item));
     }
@@ -212,13 +239,13 @@ async function _loadAllFromFirestore() {
     ]);
 
     if (fbLatest?.items)   { latestData   = fbLatest.items;   localStorage.setItem('atq_latest',   JSON.stringify(latestData)); }
-    else if (latestData.length)  _fbSetSetting(DB.S.LATEST,   { items: latestData });
+    else if (latestData.length && _hasPerm('manage_ticker'))  _fbSetSetting(DB.S.LATEST,   { items: latestData });
 
     if (fbBreaking?.items) { breakingData = fbBreaking.items; localStorage.setItem('atq_breaking', JSON.stringify(breakingData)); }
-    else if (breakingData.length) _fbSetSetting(DB.S.BREAKING, { items: breakingData });
+    else if (breakingData.length && _hasPerm('manage_breaking')) _fbSetSetting(DB.S.BREAKING, { items: breakingData });
 
     if (fbCats?.items)     { catsData     = fbCats.items;     localStorage.setItem('atq_cats',     JSON.stringify(catsData)); }
-    else if (catsData.length)    _fbSetSetting(DB.S.CATS,     { items: catsData });
+    else if (catsData.length && _hasPerm('manage_cats'))    _fbSetSetting(DB.S.CATS,     { items: catsData });
 
     // Restore site settings cache
     if (fbSite) {
@@ -230,7 +257,7 @@ async function _loadAllFromFirestore() {
       if (fbSite.ticker_visible !== undefined) localStorage.setItem('atq_ticker_visible', fbSite.ticker_visible ? '1' : '0');
       if (fbSite.site_title)    localStorage.setItem('atq_site_title', fbSite.site_title);
       if (fbSite.subscribe_text) localStorage.setItem('atq_subscribe_text', fbSite.subscribe_text);
-    } else {
+    } else if (_isFullAccess()) {
       // Push current localStorage site settings to Firestore
       _syncSiteSettingsToFirestore();
     }
@@ -242,7 +269,7 @@ async function _loadAllFromFirestore() {
     // Update approval queue badge with fresh data
     _updateApprovalBadge();
     // Re-apply sidebar user display now that editorsData is authoritative
-    if (_curUser && _curUser.username && _curUser.username !== 'admin') {
+    if (_curUser && _curUser.username && !_isFullAccess()) {
       const _fbEd = editorsData.find(e => e.user === _curUser.username);
       if (_fbEd) {
         _curUser.name = _fbEd.name || _curUser.name;
@@ -260,7 +287,7 @@ async function _loadAllFromFirestore() {
           if (_ss && _ss.username === _curUser.username) {
             _ss.name        = _curUser.name;
             _ss.roleId      = _fbEd.roleId || _ss.roleId;
-            _ss.customPerms = _fbEd.customPerms || _ss.customPerms || null;
+            _ss.customPerms = _fbEd.customPerms || null;
             localStorage.setItem('atq_rbac_user', JSON.stringify(_ss));
           }
         } catch(_) {}
@@ -282,116 +309,79 @@ function _syncSiteSettingsToFirestore() {
 }
 
 // ─── LOGIN ────────────────────────────────────────────────────
-const USERS = {admin:'admin123', editor:'editor456'};
+const _LEGACY_ROLE = { manager:'مدير', admin:'مسؤول', supervisor:'مشرف', editor:'محرر', writer:'كاتب', viewer:'مراقب' };
 
-function _getPasswords() {
-  // Start with default admin users
-  let passwords = {...USERS};
-  // Merge stored overrides (password changes)
-  try {
-    const stored = JSON.parse(localStorage.getItem('atq_user_passwords'));
-    if (stored && typeof stored === 'object') passwords = {...passwords, ...stored};
-  } catch(_) {}
-  // Add ALL active editors with credentials from editorsData
-  if (typeof editorsData !== 'undefined') {
-    editorsData.forEach(e => {
-      if (e.active !== false && e.user && e.pass) {
-        passwords[e.user] = e.pass;
-      }
-    });
-  }
-  return passwords;
+function _showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  if (msg) el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
 }
 
-function doLogin() {
-  const u = document.getElementById('login-user').value.trim();
-  const p = document.getElementById('login-pass').value;
-  const passwords = _getPasswords();
-  if (passwords[u] && passwords[u] === p) {
-    document.getElementById('login-error').style.display = 'none';
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('dashboard').style.display = 'block';
-
-    // Determine display name and role from editorsData
-    let displayName = 'المدير العام';
-    let legacyRole  = 'مدير';
-    let rbacRoleId  = 'manager';
-    let editorObj   = null;
-
-    if (u !== 'admin') {
-      editorObj = (typeof editorsData !== 'undefined')
-        ? editorsData.find(e => e.user === u) : null;
-      if (editorObj) {
-        displayName = editorObj.name || u;
-        legacyRole  = editorObj.role || 'محرر';
-        // Prefer explicit roleId (set by rbac.html), else infer from legacy role
-        rbacRoleId  = editorObj.roleId
-          || (legacyRole === 'مدير' ? 'admin'
-            : legacyRole === 'محرر' ? 'editor'
-            : legacyRole === 'مشرف' ? 'supervisor'
-            : legacyRole === 'كاتب' ? 'writer' : 'editor');
-      } else {
-        displayName = u;
-        rbacRoleId  = 'editor';
-      }
-    }
-
-    _curUser = { name: displayName, avatar: u[0].toUpperCase(), role: legacyRole, username: u };
-    document.getElementById('sidebar-name').textContent   = _curUser.name;
-    document.getElementById('sidebar-avatar').textContent = _curUser.avatar;
-    const roleBadge = document.getElementById('sidebar-role');
-    // Show friendly role name from loaded RBAC roles
-    const _roles = _loadRoles();
-    const _roleObj = _roles.find(r => r.id === rbacRoleId);
-    if (roleBadge) roleBadge.textContent = (_roleObj && _roleObj.name) || legacyRole;
-
-    // ── Save RBAC session with timestamp (Change 6: 30-min session persistence) ──
-    const rbacSession = {
-      id:           editorObj ? (editorObj.id || u) : u,
-      username:     u,
-      name:         displayName,
-      roleId:       rbacRoleId,
-      customPerms:  editorObj ? (editorObj.customPerms  || null) : null,
-      addPerms:     editorObj ? (editorObj.addPerms     || null) : null,
-      denyPerms:    editorObj ? (editorObj.denyPerms    || null) : null,
-      allowedCats:  editorObj ? (editorObj.allowedCats  || null) : null,
-      loginAt:      Date.now(),
-      lastActivity: Date.now(),
-    };
-    try { localStorage.setItem('atq_rbac_user', JSON.stringify(rbacSession)); } catch(_) {}
-
-    initDashboard();
-    applyRolePermissions();
-    // Change 6: start activity tracker
-    _startActivityTracker();
-    // Re-apply after async Firestore data loads
-    setTimeout(applyRolePermissions, 500);
-    setTimeout(applyRolePermissions, 1800);
-    // Re-apply category scope filter
-    const _refreshScope = () => {
-      if (typeof refreshNewsCatDropdown === 'function') refreshNewsCatDropdown();
-      if (typeof newsData !== 'undefined' && typeof renderNewsTable === 'function') renderNewsTable(newsData);
-    };
-    _refreshScope();
-    setTimeout(_refreshScope, 600);
-    setTimeout(_refreshScope, 1900);
-  } else {
-    document.getElementById('login-error').style.display = 'block';
+let _loginBusy = false;
+async function doLogin() {
+  if (_loginBusy) return;
+  const email = document.getElementById('login-user').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (!email || !pass) { _showLoginError('⚠️ أدخل البريد الإلكتروني وكلمة المرور'); return; }
+  const btn = document.getElementById('login-button-text');
+  _loginBusy = true; btn.disabled = true; _showLoginError('');
+  try {
+    const member = await signInMember(email, pass);
+    await _enterDashboard(member);
+  } catch(e) {
+    // Bad credentials use the wording set in the login-screen editor.
+    const custom = _siteSettingsCache?.login_screen?.error;
+    _showLoginError(isBadCredentials(e) && custom && custom !== _OLD_LOGIN_TEXT.error ? custom : authMessage(e));
+  } finally {
     document.getElementById('login-pass').value = '';
+    _loginBusy = false; btn.disabled = false;
   }
+}
+
+// Open the dashboard for a member Firebase has already signed in.
+async function _enterDashboard(member, previousSession) {
+  const session = buildSession(member, previousSession);
+  localStorage.setItem('atq_rbac_user', JSON.stringify(session));
+  await _refreshRoles();
+
+  const roleObj    = _loadRoles().find(r => r.id === member.roleId);
+  const legacyRole = _LEGACY_ROLE[member.roleId] || 'محرر';
+  _curUser = {
+    name: session.name, avatar: session.name[0].toUpperCase(),
+    role: legacyRole, roleId: member.roleId, username: session.username,
+  };
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display    = 'block';
+  document.getElementById('sidebar-name').textContent   = _curUser.name;
+  document.getElementById('sidebar-avatar').textContent = _curUser.avatar;
+  const roleBadge = document.getElementById('sidebar-role');
+  if (roleBadge) roleBadge.textContent = roleObj?.name || legacyRole;
+
+  initDashboard();
+  applyRolePermissions();
+  _startActivityTracker();
+  watchMembership(() => {
+    showToast('🚫 تم إيقاف وصولك إلى لوحة التحكم');
+    setTimeout(doLogout, 1500);
+  });
+  // Re-apply after async Firestore data loads
+  const _refreshScope = () => {
+    applyRolePermissions();
+    if (typeof refreshNewsCatDropdown === 'function') refreshNewsCatDropdown();
+    renderNewsTable(newsData);
+  };
+  _refreshScope();
+  setTimeout(_refreshScope, 600);
+  setTimeout(_refreshScope, 1900);
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 
-function doLogout() {
-  // Clear RBAC session
+async function doLogout() {
   try { localStorage.removeItem('atq_rbac_user'); } catch(_) {}
-  _curUser = null;
-  document.getElementById('dashboard').style.display = 'none';
-  document.getElementById('login-screen').style.display = 'flex';
-  ['login-user','login-pass'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
-  // Reset all rbac-hidden elements so next login starts clean
-  document.querySelectorAll('.rbac-hidden').forEach(el => el.classList.remove('rbac-hidden'));
+  try { await signOutMember(); } catch(_) {}
+  // Reload so no data or listeners from this session stay on the page
+  location.reload();
 }
 
 // ─── ROLE-BASED PERMISSIONS ───────────────────────────────────────
@@ -427,7 +417,7 @@ const PENDING_STATUSES = ['مقدم','قيد المراجعة'];
 // Get allowed workflow statuses for current user
 function _getAllowedStatuses() {
   const session = _loadRbacSession();
-  if (!session) return Object.keys(NEWS_WORKFLOW);
+  if (!session) return [];
   const roles = _loadRoles();
   const perms = _getEffectivePerms(session, roles);
   if (perms.includes('*')) return Object.keys(NEWS_WORKFLOW);
@@ -536,7 +526,7 @@ function _getEffectivePerms(session, roles) {
 // Check if current session has a given permission
 function _hasPerm(perm) {
   const session = _loadRbacSession();
-  if (!session) return true; // no RBAC session = full access (main admin)
+  if (!session) return false; // signed out = no access
   const roles = _loadRoles();
   const perms = _getEffectivePerms(session, roles);
   return perms.includes('*') || perms.includes(perm);
@@ -545,7 +535,7 @@ function _hasPerm(perm) {
 // Compute allowed page IDs (null = all access)
 function _getRbacAllowedPages() {
   const session = _loadRbacSession();
-  if (!session || !session.roleId) return null;
+  if (!session || !session.roleId) return ['analytics'];
   if (session.roleId === 'manager') return null;
   const roles = _loadRoles();
   const perms = _getEffectivePerms(session, roles);
@@ -568,7 +558,7 @@ function _canAccessNewsSubTab(tabId) {
 function applyRolePermissions() {
   // Determine allowed page list
   const session  = _loadRbacSession();
-  const isAdmin  = !_curUser || _curUser.username === 'admin';
+  const isAdmin  = _isFullAccess();
   const allowed  = isAdmin ? null : _getRbacAllowedPages();
 
   // ── 1. Sidebar nav items ───────────────────────────────────
@@ -674,7 +664,7 @@ function _updateNewsRoleBanner() {
   const banner  = document.getElementById('news-role-banner');
   if (!banner) return;
   // Only show for non-admin RBAC users (admin sees everything, no need for banner)
-  const isAdmin = !_curUser || _curUser.username === 'admin';
+  const isAdmin = _isFullAccess();
   if (isAdmin) { banner.style.display = 'none'; return; }
 
   const session = _loadRbacSession();
@@ -729,7 +719,7 @@ function _updateNewsRoleBanner() {
 // or null if the user has unrestricted access (مدير, or no allowedCats set, or no logged-in user).
 function _currentAllowedCats() {
   if (!_curUser || !_curUser.username) return null;
-  if (_curUser.username === 'admin') return null;
+  if (_isFullAccess()) return null;
   const session = _loadRbacSession();
   if (!session) return null;
   const roles = _loadRoles();
@@ -745,7 +735,6 @@ function _currentAllowedCats() {
 // ─── INIT ─────────────────────────────────────────────────────
 function initDashboard() {
   loadAll();
-  _syncEditorPasswords();
   refreshNewsCatDropdown();
   renderCats();
   renderEditors();
@@ -803,7 +792,7 @@ const PAGE_TITLES = {
 
 function showPage(id, el) {
   // RBAC access check — block navigation to forbidden pages
-  const isAdmin = !_curUser || _curUser.username === 'admin';
+  const isAdmin = _isFullAccess();
   if (!isAdmin) {
     const allowed = _getRbacAllowedPages();
     if (allowed !== null && !allowed.includes(id)) {
@@ -2153,7 +2142,9 @@ function saveDuration() {
 // ─── EDITORS ──────────────────────────────────────────────────
 function renderEditors() {
   const roleClass = r => r==='مدير'?'badge-admin':r==='محرر'?'badge-editor':'badge-writer';
-  document.getElementById('editors-grid').innerHTML = editorsData.map(e => `
+  const grid = document.getElementById('editors-grid');
+  if (!grid) return; // members are managed in rbac.html
+  grid.innerHTML = editorsData.map(e => `
     <div class="editor-card" style="position:relative;${e.active===false?'opacity:.55':''}">
       <div style="position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center">
         <label class="toggle-switch" title="${e.active===false?'غير نشط':'نشط'}">
@@ -2186,7 +2177,7 @@ function renderEditors() {
 }
 
 function resetEditorForm() {
-  ['e-name','e-user','e-email','e-pass'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  ['e-name','e-user','e-email'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
   const cn=document.getElementById('e-can-news'); if(cn) cn.checked=true;
   const ac=document.getElementById('e-active'); if(ac) ac.checked=true;
   document.getElementById('e-edit-id').value='';
@@ -2296,109 +2287,12 @@ function loadAnalytics() {
     }).join('');
 }
 
-function toggleEditorActive(id, active) {
-  const e = editorsData.find(x => x.id===id);
-  if (!e) return;
-  e.active = active;
-  saveAll();
-  renderEditors();
-  // Update login passwords
-  const passwords = _getPasswords();
-  if (!active) {
-    delete passwords[e.user];
-  } else if (e.user && e.pass) {
-    passwords[e.user] = e.pass;
-  }
-  localStorage.setItem('atq_user_passwords', JSON.stringify(passwords));
-  showToast(active ? '✅ تم تفعيل المحرر' : '🚫 تم إيقاف وصول المحرر');
-}
-
-function toggleEditorNewsAccess(id) {
-  const e = editorsData.find(x => x.id===id);
-  if (!e) return;
-  e.canAddNews = e.canAddNews === false ? true : false;
-  saveAll();
-  renderEditors();
-  showToast(e.canAddNews ? '✅ تم تفعيل إضافة الأخبار' : '🚫 تم إيقاف إضافة الأخبار');
-}
-
-function saveEditor() {
-  const name  = document.getElementById('e-name').value.trim();
-  const email = document.getElementById('e-email').value.trim();
-  if (!name||!email) { showToast('⚠️ أدخل الاسم والبريد'); return; }
-  const eid       = document.getElementById('e-edit-id').value;
-  const passVal   = document.getElementById('e-pass')?.value || '';
-  const canNews   = document.getElementById('e-can-news')?.checked !== false;
-  const isActive  = document.getElementById('e-active')?.checked !== false;
-  const colors    = ['#C9A84C','#4A9EFF','#A078FF','#3DDC84','#FF5252','#FF9A3C','#40C8F0'];
-  // Read allowed cats from the checkbox list
-  const allowedCats = Array.from(document.querySelectorAll('#e-cats-list input:checked'))
-    .map(c => c.value);
-
-  // Read RBAC role selection (from editor modal)
-  const rbacRoleId = document.getElementById('e-rbac-role')?.value
-    || document.getElementById('e-role')?.value || 'editor';
-
-  // Map RBAC roleId back to legacy Arabic role for backward compat
-  const _roleNameMap = {manager:'مدير',admin:'مسؤول',editor:'محرر',writer:'كاتب',viewer:'مراقب'};
-  const legacyRole = _roleNameMap[rbacRoleId] || rbacRoleId;
-
-  const obj = {
-    name, email,
-    user:         document.getElementById('e-user').value.trim(),
-    role:         legacyRole,      // legacy Arabic field
-    roleId:       rbacRoleId,      // RBAC field (new)
-    dept:         document.getElementById('e-dept').value,
-    canAddNews:   canNews,
-    active:       isActive,
-    color:        colors[Math.floor(Math.random()*colors.length)],
-    allowedCats:  allowedCats,
-  };
-  if (passVal) obj.pass = passVal;
-
-  if (eid) {
-    const idx = editorsData.findIndex(e=>e.id==eid);
-    if (idx !== -1) {
-      obj.color    = editorsData[idx].color;
-      obj.articles = editorsData[idx].articles || 0;
-      if (!passVal) obj.pass = editorsData[idx].pass || '';
-      editorsData[idx] = {...editorsData[idx], ...obj};
-    }
-    showToast('✅ تم تحديث بيانات المستخدم');
-  } else {
-    obj.id = Date.now();
-    obj.articles = 0;
-    if (!obj.color) obj.color = colors[Math.floor(Math.random()*colors.length)];
-    editorsData.push(obj);
-    showToast('✅ تم إضافة المستخدم');
-  }
-
-  // Persist passwords
-  _syncEditorPasswords();
-  // Persist to Firestore (editors collection via settings/editors)
-  _fbSetSetting('editors', { items: editorsData });
-
-  saveAll();
-  renderEditors();
-  refreshAuthorSelect();
-  closeModal('editor-modal');
-}
-
-function _syncEditorPasswords() {
-  // Start with existing passwords (preserves admin password changes + rbac-created users)
-  let stored = {};
-  try { stored = JSON.parse(localStorage.getItem('atq_user_passwords') || '{}'); } catch(_) {}
-  // Merge from editorsData (current session)
-  editorsData.forEach(e => {
-    if (e.user && e.pass && e.active !== false) stored[e.user] = e.pass;
-  });
-  // Also merge from rbac.html-saved editors (atq_editors) — these may not be in editorsData yet
-  try {
-    const rbacEds = JSON.parse(localStorage.getItem('atq_editors') || '[]');
-    rbacEds.forEach(e => { if (e.user && e.pass && e.active !== false) stored[e.user] = e.pass; });
-  } catch(_) {}
-  localStorage.setItem('atq_user_passwords', JSON.stringify(stored));
-}
+// Members are created, edited and suspended in rbac.html, which talks to
+// Firebase Authentication. These remain only for old onclick handlers.
+function _openMembersPage() { window.open('rbac.html', '_blank', 'noopener'); }
+function toggleEditorActive()     { _openMembersPage(); }
+function toggleEditorNewsAccess() { _openMembersPage(); }
+function saveEditor()             { closeModal('editor-modal'); _openMembersPage(); }
 
 function editEditor(id) {
   const e = editorsData.find(x=>x.id===id); if(!e) return;
@@ -2408,8 +2302,6 @@ function editEditor(id) {
   document.getElementById('e-email').value    = e.email;
   document.getElementById('e-role').value     = e.role;
   document.getElementById('e-dept').value     = e.dept;
-  const passEl = document.getElementById('e-pass');
-  if (passEl) passEl.value = '';  // don't show existing password
   const canEl = document.getElementById('e-can-add-news');
   const canEl2 = document.getElementById('e-can-news'); if (canEl2) canEl2.checked = e.canAddNews !== false;
   const actEl = document.getElementById('e-active'); if (actEl) actEl.checked = e.active !== false;
@@ -2480,7 +2372,7 @@ function confirmDelete() {
   }
   if (_delType==='news')    { newsData    =newsData.filter(n=>n.id!==_delTarget); renderNewsTable(newsData); _fbDelNews(_delTarget); }
   if (_delType==='cat')     { catsData    =catsData.filter(c=>c.id!==_delTarget); renderCats(); }
-  if (_delType==='editor')  { editorsData =editorsData.filter(e=>e.id!==_delTarget); renderEditors(); refreshAuthorSelect(); }
+  if (_delType==='editor')  { closeModal('del-modal'); _openMembersPage(); return; }
   if (_delType==='latest')  { latestData  =latestData.filter(l=>l.id!==_delTarget); renderLatest(); }
   if (_delType==='breaking'){ breakingData=breakingData.filter(b=>b.id!==_delTarget); renderBreaking(); }
   saveAll(); closeModal('del-modal'); showToast('🗑️ تم الحذف');
@@ -2686,15 +2578,29 @@ const _LOGIN_DEFAULTS = {
   icon:       'ت',
   brand:      'الأحداث التقنية',
   title:      'تسجيل الدخول إلى لوحة التحكم',
-  userLabel:  'اسم المستخدم',
+  userLabel:  'البريد الإلكتروني',
   passLabel:  'كلمة المرور',
   button:     'دخول إلى لوحة التحكم',
-  error:      '❌ اسم المستخدم أو كلمة المرور غير صحيحة',
-  hint:       'بيانات الدخول التجريبية: admin / admin123'
+  error:      '❌ البريد الإلكتروني أو كلمة المرور غير صحيحة',
+  hint:       ''
 };
 
+// Wording saved before sign-in moved to email. Swapped for the new defaults,
+// and any saved hint that shows a login is dropped.
+const _OLD_LOGIN_TEXT = {
+  userLabel: 'اسم المستخدم',
+  error:     '❌ اسم المستخدم أو كلمة المرور غير صحيحة',
+};
+function _cleanLoginScreen(saved) {
+  const s = { ...(saved || {}) };
+  if (s.userLabel === _OLD_LOGIN_TEXT.userLabel) s.userLabel = _LOGIN_DEFAULTS.userLabel;
+  if (s.error === _OLD_LOGIN_TEXT.error)         s.error     = _LOGIN_DEFAULTS.error;
+  if (/admin\s*\/\s*\S+/i.test(s.hint || ''))    s.hint      = '';
+  return s;
+}
+
 function loadLoginScreenControls() {
-  const s = (_siteSettingsCache && _siteSettingsCache.login_screen) || {};
+  const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
   set('ctrl-login-icon',       s.icon       || _LOGIN_DEFAULTS.icon);
   set('ctrl-login-brand',      s.brand      || _LOGIN_DEFAULTS.brand);
@@ -2730,7 +2636,7 @@ function saveLoginScreen() {
 // Apply the stored login-screen content BEFORE any login attempt
 // (runs at startup when _siteSettingsCache is first populated by Firebase).
 function applyLoginScreenFromCache() {
-  const s = (_siteSettingsCache && _siteSettingsCache.login_screen) || {};
+  const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
   const setText = (id, txt) => { const el = document.getElementById(id); if (el && txt) el.textContent = txt; };
   setText('login-logo-icon',   s.icon);
   setText('login-logo-text',   s.brand);
@@ -2738,11 +2644,10 @@ function applyLoginScreenFromCache() {
   setText('login-user-label',  s.userLabel);
   setText('login-pass-label',  s.passLabel);
   setText('login-button-text', s.button);
-  setText('login-error',       s.error);
   const hintEl = document.getElementById('login-hint-text');
   if (hintEl) {
-    if (s.hint === '' || s.hint === null) { hintEl.style.display = 'none'; }
-    else if (s.hint) { hintEl.textContent = s.hint; hintEl.style.display = ''; }
+    if (!s.hint) { hintEl.style.display = 'none'; }
+    else { hintEl.textContent = s.hint; hintEl.style.display = ''; }
   }
 }
 
@@ -3410,7 +3315,7 @@ let _inboxUnsub = null;
 
 // Start a snapshot listener for live unread-count badge (called once at init)
 function _startInboxListener() {
-  if (_inboxUnsub) return; // already listening
+  if (_inboxUnsub || !_hasPerm('manage_inbox')) return;
   try {
     _inboxUnsub = onSnapshot(collection(_db, 'contact_messages'), snap => {
       let unread = 0;
@@ -4297,7 +4202,7 @@ function checkPw(v) {
 }
 
 // ─── CHANGE ADMIN PASSWORD ────────────────────────────────────
-function changeAdminPassword() {
+async function changeAdminPassword() {
   const errEl  = document.getElementById('pw-change-error');
   const okEl   = document.getElementById('pw-change-success');
   const hide   = el => { if(el) el.style.display='none'; };
@@ -4309,20 +4214,12 @@ function changeAdminPassword() {
   const newPw   = document.getElementById('pw-new')?.value || '';
   const confirm = document.getElementById('pw-confirm')?.value || '';
 
-  // Load current stored passwords (may have been updated before)
-  const stored = JSON.parse(localStorage.getItem('atq_user_passwords') || 'null') || USERS;
-
-  // Determine which user is logged in
-  const loginUser = document.getElementById('sidebar-name')?.textContent === 'المدير العام' ? 'admin' : 'editor';
-
   if (!current) { show(errEl, '⚠️ أدخل كلمة المرور الحالية'); return; }
-  if (stored[loginUser] !== current) { show(errEl, '❌ كلمة المرور الحالية غير صحيحة'); return; }
-  if (newPw.length < 6) { show(errEl, '⚠️ كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل'); return; }
+  if (newPw.length < MIN_PASSWORD) { show(errEl, `⚠️ كلمة المرور الجديدة يجب أن تكون ${MIN_PASSWORD} أحرف على الأقل`); return; }
   if (newPw !== confirm) { show(errEl, '❌ كلمة المرور الجديدة غير متطابقة'); return; }
 
-  // Update stored passwords
-  const updated = {...stored, [loginUser]: newPw};
-  localStorage.setItem('atq_user_passwords', JSON.stringify(updated));
+  try { await changeOwnPassword(current, newPw); }
+  catch(e) { show(errEl, isBadCredentials(e) ? '❌ كلمة المرور الحالية غير صحيحة' : authMessage(e)); return; }
 
   // Clear fields
   ['pw-current','pw-new','pw-confirm'].forEach(id => {
@@ -5021,7 +4918,6 @@ window.saveEditor            = saveEditor;
 window.disableAllComments    = disableAllComments;
 window.loadSubscribers       = loadSubscribers;
 window.loadAnalytics         = loadAnalytics;
-window._syncEditorPasswords  = _syncEditorPasswords;
 window.refreshNewsCatDropdown = refreshNewsCatDropdown;
 window.openEmailModal        = openEmailModal;
 window.sendEmailToSubs       = sendEmailToSubs;
@@ -5169,7 +5065,7 @@ if (!window.saveFooterCol)    window.saveFooterCol    = saveFooterCol;
 
 // ── Messages from rbac.html ──────────────────────────────────────────────────
 window.addEventListener('message', function(ev) {
-  if (!ev.data) return;
+  if (!ev.data || ev.origin !== window.location.origin) return;
   if (ev.data === 'rbac:back') {
     const ov = document.querySelector('.sidebar-nav .nav-item[data-page="overview"]');
     if (ov && typeof showPage === 'function') showPage('overview', ov);
@@ -5182,7 +5078,7 @@ window.addEventListener('message', function(ev) {
     _loadAllFromFirestore().then(function() {
       refreshAuthorSelect();
       // If current user's own record changed, update session + re-apply
-      if (_curUser && _curUser.username && _curUser.username !== 'admin') {
+      if (_curUser && _curUser.username && !_isFullAccess()) {
         const updatedEd = editorsData.find(e => e.user === _curUser.username);
         if (updatedEd && updatedEd.roleId) {
           try {
@@ -5224,6 +5120,7 @@ window.addEventListener('message', function(ev) {
 // Auto-publishes when scheduledAt <= now, sets status to 'مجدول - تم النشر'.
 // ================================================================
 function _checkScheduledArticles() {
+  if (!_curUser || !_hasPerm('publish_articles') || !_hasPerm('edit_any_article')) return;
   if (!Array.isArray(newsData) || !newsData.length) return;
   const now = Date.now();
   let changed = false;
@@ -5264,55 +5161,19 @@ function _isSessionValid(session) {
   return (Date.now() - lastAct) < _SESSION_DURATION_MS;
 }
 
-function _restoreSessionOnLoad() {
+async function _restoreSessionOnLoad() {
   try {
-    const stored = localStorage.getItem('atq_rbac_user');
-    if (!stored) return;
-    const session = JSON.parse(stored);
-    if (!_isSessionValid(session)) {
-      // Session expired — clear and show login
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem('atq_rbac_user') || 'null'); } catch(_) {}
+    // Firebase decides who is signed in; the stored session only tracks idle time.
+    const member = await currentMember();
+    if (_loginBusy || _curUser) return;
+    if (!member || !_isSessionValid(session) || session.uid !== member.uid) {
       localStorage.removeItem('atq_rbac_user');
-      console.info('[Session] Expired — login required');
+      await signOutMember();
       return;
     }
-    // Valid session — restore dashboard without re-entering password
-    const u = session.username;
-    if (!u) return;
-
-    // Rebuild _curUser from session
-    const roles     = _loadRoles();
-    const roleObj   = roles.find(r => r.id === session.roleId);
-    let legacyRole  = session.roleId === 'manager' ? 'مدير'
-                    : session.roleId === 'admin'    ? 'مسؤول'
-                    : session.roleId === 'editor'   ? 'محرر'
-                    : session.roleId === 'writer'   ? 'كاتب'
-                    : session.roleId === 'viewer'   ? 'مراقب' : 'محرر';
-
-    _curUser = {
-      name:     session.name || u,
-      avatar:   (session.name || u)[0].toUpperCase(),
-      role:     legacyRole,
-      username: u,
-    };
-
-    // Show dashboard
-    document.getElementById('login-screen').style.display  = 'none';
-    document.getElementById('dashboard').style.display     = 'block';
-    document.getElementById('sidebar-name').textContent    = _curUser.name;
-    document.getElementById('sidebar-avatar').textContent  = _curUser.avatar;
-    const roleBadge = document.getElementById('sidebar-role');
-    if (roleBadge) roleBadge.textContent = (roleObj && roleObj.name) || legacyRole;
-
-    // Refresh activity timestamp
-    session.lastActivity = Date.now();
-    try { localStorage.setItem('atq_rbac_user', JSON.stringify(session)); } catch(_) {}
-
-    initDashboard();
-    applyRolePermissions();
-    setTimeout(applyRolePermissions, 500);
-    setTimeout(applyRolePermissions, 1800);
-    _startActivityTracker();
-    console.info('[Session] Restored for:', _curUser.name);
+    await _enterDashboard(member, session);
   } catch(e) {
     console.warn('[Session] Restore error:', e.message);
   }

@@ -24,21 +24,21 @@
     </div>
     <p class="login-title" id="login-title-text">تسجيل الدخول إلى لوحة التحكم</p>
 
-    <div class="login-error" id="login-error">❌ اسم المستخدم أو كلمة المرور غير صحيحة</div>
+    <div class="login-error" id="login-error">❌ البريد الإلكتروني أو كلمة المرور غير صحيحة</div>
 
     <div class="form-group">
-      <label class="form-label" id="login-user-label">اسم المستخدم</label>
-      <input class="form-input" type="text" id="login-user" placeholder="أدخل اسم المستخدم" autocomplete="off">
+      <label class="form-label" id="login-user-label">البريد الإلكتروني</label>
+      <input class="form-input" type="email" id="login-user" placeholder="name@example.com" autocomplete="username" dir="ltr">
     </div>
 
     <div class="form-group">
       <label class="form-label" id="login-pass-label">كلمة المرور</label>
-      <input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور">
+      <input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور" autocomplete="current-password">
     </div>
 
     <button class="btn-login" id="login-button-text" onclick="doLogin()">دخول إلى لوحة التحكم</button>
 
-    <p class="login-hint" id="login-hint-text">بيانات الدخول التجريبية: admin / admin123</p>
+    <p class="login-hint" id="login-hint-text" style="display:none"></p>
   </div>
 </div>
 
@@ -1344,8 +1344,8 @@
                 <input class="form-input" id="ctrl-login-title" placeholder="تسجيل الدخول إلى لوحة التحكم" oninput="saveLoginScreen()">
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">تسمية اسم المستخدم</label>
-                <input class="form-input" id="ctrl-login-user-label" placeholder="اسم المستخدم" oninput="saveLoginScreen()">
+                <label class="form-label">تسمية حقل البريد</label>
+                <input class="form-input" id="ctrl-login-user-label" placeholder="البريد الإلكتروني" oninput="saveLoginScreen()">
               </div>
               <div class="form-group" style="margin:0">
                 <label class="form-label">تسمية كلمة المرور</label>
@@ -1357,11 +1357,11 @@
               </div>
               <div class="form-group" style="margin:0">
                 <label class="form-label">نص رسالة الخطأ</label>
-                <input class="form-input" id="ctrl-login-error" placeholder="❌ اسم المستخدم أو كلمة المرور غير صحيحة" oninput="saveLoginScreen()">
+                <input class="form-input" id="ctrl-login-error" placeholder="❌ البريد الإلكتروني أو كلمة المرور غير صحيحة" oninput="saveLoginScreen()">
               </div>
               <div class="form-group" style="margin:0;grid-column:1/-1">
                 <label class="form-label">نص التلميح أسفل الزر (اتركه فارغاً للإخفاء)</label>
-                <input class="form-input" id="ctrl-login-hint" placeholder="بيانات الدخول التجريبية: admin / admin123" oninput="saveLoginScreen()">
+                <input class="form-input" id="ctrl-login-hint" placeholder="نص اختياري. لا تكتب بيانات دخول هنا" oninput="saveLoginScreen()">
               </div>
               <div style="grid-column:1/-1;background:rgba(74,158,255,.08);border:1px solid rgba(74,158,255,.2);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text-muted)">
                 💡 التغييرات تُحفظ تلقائياً وتظهر فوراً على شاشة تسجيل الدخول في المرة القادمة.
@@ -1941,14 +1941,6 @@
             <option>الشركات والأعمال</option>
           </select>
         </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">كلمة المرور</label>
-        <div style="display:flex;gap:8px">
-          <input class="form-input" id="e-pass" type="password" placeholder="كلمة مرور قوية" style="flex:1">
-          <button type="button" onclick="const p=document.getElementById('e-pass');p.type=p.type==='password'?'text':'password'" style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:8px;padding:6px 12px;color:var(--text-dim);cursor:pointer;font-size:12px">👁</button>
-        </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px">سيُستخدم هذا لتسجيل دخول المحرر</div>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">

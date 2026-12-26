@@ -224,7 +224,7 @@ export function hasPerm(perm, session, roles) {
  * @returns {string[]|null}
  */
 export function getAllowedPages(session, roles) {
-  if (!session || !session.roleId) return null; // no session → full access
+  if (!session || !session.roleId) return ['overview']; // no session → no access
   const perms = getEffectivePerms(session, roles);
   if (!perms.length) return ['overview'];
   if (perms.includes('*')) return null; // wildcard → full access

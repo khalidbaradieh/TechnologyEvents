@@ -34,7 +34,7 @@ export const DB = {
 };
 
 // ── رقم الإصدار (زِد هذا الرقم عند كل نشر لمسح الكاش) ──────
-export const VERSION = "2.1.0";
+export const VERSION = "2.2.0";
 
 // ── مفاتيح localStorage (مركزية لمنع الأخطاء المتناثرة) ─────
 export const STORE = {
@@ -45,7 +45,6 @@ export const STORE = {
   RBAC_USER:   'atq_rbac_user',
   RBAC_ROLES:  'atq_rbac_roles',
   EDITORS:     'atq_editors',
-  PW:          'atq_user_passwords',
   SITE_BTN:    'atq_site_buttons',
   TICKER_SPD:  'atq_ticker_speed',
   TICKER_VIS:  'atq_ticker_visible',
