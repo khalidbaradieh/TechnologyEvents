@@ -157,8 +157,8 @@ a.lead:hover h1, .story a:hover h3 { text-decoration: underline; text-decoration
 .home-side li a { display: block; padding: 14px 0; font: 600 17px/1.7 var(--font-head); }
 .home-side li a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: .28em; }
 .home-side ol { counter-reset: read; list-style: none; padding: 0; }
-.home-side ol a { display: grid; grid-template-columns: 34px 1fr; counter-increment: read; }
-.home-side ol a::before { content: counter(read, arabic-indic); font-size: 25px; line-height: 1.25; color: var(--brand); }
+.home-side ol a { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; counter-increment: read; }
+.home-side ol a::before { content: counter(read, arabic-indic); display: grid; place-items: center; box-sizing: border-box; height: 40px; padding-top: 4px; border-radius: var(--radius); background: var(--lead); font-size: 22px; line-height: 1; color: var(--brand); }
 @media (max-width: 1099px) { .home-side { margin-top: 44px; } }
 @media (min-width: 1100px) {
   .more-layout:not(:has(> [hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 60px; }
