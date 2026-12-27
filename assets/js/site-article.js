@@ -5,7 +5,7 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
-import { storyCard }                from '/assets/js/site-cards.js';
+import { storyRow }                from '/assets/js/site-cards.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
 import { calcReadTime, showToast,
          toArabicDigits, parseCount,
@@ -381,12 +381,13 @@ export function renderSuggestedNews(article) {
   const scroll = document.getElementById('suggested-scroll');
   if (!wrap || !scroll) return;
   if (window._relatedEnabled === false) { wrap.style.display = 'none'; return; }
-  const pub      = getNewsData().filter(n => n.status === 'منشور' && String(n.id) !== String(article.id));
+  const pub      = getNewsData().filter(n => n.status === 'منشور' && String(n.id) !== String(article.id))
+    .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
   const sameCat  = pub.filter(n => n.cat === article.cat);
   const others   = pub.filter(n => n.cat !== article.cat);
   const count    = Math.max(1, Math.min(20, Number(window._relatedCount) || 8));
   const pool     = [...sameCat, ...others].slice(0, count);
   if (!pool.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  scroll.innerHTML = pool.map(n => storyCard(n, 'g')).join('');
+  scroll.innerHTML = pool.map(storyRow).join('');
 }

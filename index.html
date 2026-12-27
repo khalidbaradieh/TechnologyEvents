@@ -102,6 +102,7 @@
     <button class="btn-back" onclick="closeArticle()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
     <div class="article-topbar-title" id="article-topbar-title"></div>
   </div>
+  <div class="article-layout">
   <div class="article-wrap">
     <p class="article-cat" id="article-cat"></p>
     <h1 class="article-title" id="article-title"></h1>
@@ -137,11 +138,12 @@
     </section>
   </div>
 
-  <!-- RELATED NEWS -->
-  <section class="wrap article-related" id="article-suggested">
-    <h2 class="day-title">أخبار ذات صلة</h2>
-    <div class="story-grid" id="suggested-scroll"></div>
-  </section>
+  <!-- RELATED NEWS: beside the article, below it on small screens -->
+  <aside class="article-related" id="article-suggested" aria-labelledby="related-title">
+    <h2 class="day-title" id="related-title">أخبار ذات صلة</h2>
+    <div class="story-rows" id="suggested-scroll"></div>
+  </aside>
+  </div>
 </div>
 
 <main>
@@ -158,12 +160,14 @@
 <div class="wrap" id="home">
   <div class="ad-banner" id="ad-top"><div class="ad-banner-inner" id="ad-top-inner"></div></div>
 
-  <!-- ─── LATEST NEWS: the newest story large, the next ones below (renderSite) ─── -->
+  <!-- ─── MAIN STORY: always the newest one (renderSite) ─── -->
+  <section id="site-hero" aria-label="أحدث خبر"><div class="lead skeleton"></div></section>
+
+  <!-- ─── LATEST NEWS: the six stories after it ─── -->
   <div class="results-head latest-head">
     <h2 class="day-title">آخر الأخبار</h2>
     <button class="text-btn" onclick="openAllNewsPage()">كل الأخبار</button>
   </div>
-  <section id="site-hero" aria-label="أحدث خبر"><div class="lead skeleton"></div></section>
   <section class="latest-list" id="site-latest" aria-label="آخر الأخبار"></section>
 
   <div class="ad-banner" id="ad-bottom"><div class="ad-banner-inner" id="ad-bottom-inner"></div></div>
@@ -174,13 +178,13 @@
     <div id="topic-list"></div>
   </section>
 
-  <!-- ─── NEWS BY DAY ─── -->
-  <section class="grid-section">
-    <h2 class="sr-only" id="section-title-el">أبرز المقالات</h2>
-    <div id="main-news-grid"></div>
+  <!-- ─── MORE NEWS: everything older, as a list ─── -->
+  <section class="grid-section" aria-labelledby="section-title-el">
+    <h2 class="day-title more-title" id="section-title-el">المزيد من الأخبار</h2>
+    <div class="story-rows" id="main-news-grid"></div>
     <div class="ad-banner" id="ad-grid"><div class="ad-banner-inner" id="ad-grid-inner"></div></div>
     <div class="more-row">
-      <span id="show-more-wrap" hidden><button class="btn" id="show-more-btn" onclick="showMoreNews()">عرض أيام أقدم</button></span>
+      <span id="show-more-wrap" hidden><button class="btn" id="show-more-btn" onclick="showMoreNews()">عرض المزيد</button></span>
       <button class="btn btn-quiet" onclick="openAllNewsPage()">كل الأخبار</button>
     </div>
   </section>

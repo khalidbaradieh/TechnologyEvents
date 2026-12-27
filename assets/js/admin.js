@@ -3934,7 +3934,7 @@ const _INTERACTION_DEFAULTS = {
   print:    { label: 'طباعة',     desc: 'طباعة المقال' },
   bookmark: { label: 'حفظ',       desc: 'حفظ للقراءة لاحقاً' },
   like:     { label: 'إعجاب',     desc: 'زر الإعجاب مع العداد' },
-  related:  { label: 'أخبار ذات صلة', desc: 'قسم الأخبار المقترحة أسفل المقال' },
+  related:  { label: 'أخبار ذات صلة', desc: 'قائمة الأخبار بجانب المقال، وأسفله على الهاتف' },
 };
 
 function _renderInteractionsEditor() {

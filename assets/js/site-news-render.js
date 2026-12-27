@@ -4,14 +4,14 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
-import { storyCard, groupByDay, dayHtml, storyDay, todayKey, storyLink, latestMeta } from '/assets/js/site-cards.js';
+import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta } from '/assets/js/site-cards.js';
 import { stripTags, lsGet, lsSet, jsonParse } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
 const LATEST_CARDS = 6;  // stories shown under the large one
 const STORIES_STEP = 10;
-let _storiesWanted = STORIES_STEP; // whole days are shown until at least this many stories
+let _storiesWanted = STORIES_STEP; // rows shown in the "more news" list
 
 const $         = id => document.getElementById(id);
 const _isPub    = n => n.status === 'منشور';
@@ -75,29 +75,26 @@ $('topic-list')?.addEventListener('click', e => {
   lsSet(TOPICS_KEY, JSON.stringify([..._topics]));
   _storiesWanted = STORIES_STEP;
   _syncTopics();
-  _renderDays();
+  _renderMore();
 });
 
-// ── DAYS ──────────────────────────────────────────────────────────
-function _renderDays() {
-  const pub   = published().sort(byNewest);
-  // Without a topic choice, the days carry on from where the latest news stops.
-  const list  = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.slice(1 + LATEST_CARDS);
-  const days  = groupByDay(list);
-  let shown = 0;
-  for (let n = 0; shown < days.length && n < _storiesWanted; shown++) n += days[shown].items.length;
-  _setHtml($('main-news-grid'), days.length
-    ? days.slice(0, shown).map(dayHtml).join('')
+// ── MORE NEWS ─────────────────────────────────────────────────────
+function _renderMore() {
+  const pub  = published().sort(byNewest);
+  // Without a topic choice, the list carries on from where the latest news stops.
+  const list = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.slice(1 + LATEST_CARDS);
+  _setHtml($('main-news-grid'), list.length
+    ? list.slice(0, _storiesWanted).map(storyRow).join('')
     : (_topics.size ? '<p class="empty">لا توجد أخبار في المواضيع التي اخترتها. اختر موضوعاً آخر أو اضغط «الكل».</p>' : ''));
-  const more = $('show-more-wrap');
-  if (more) more.hidden = days.length <= shown;
+  $('section-title-el').hidden = !list.length && !_topics.size;
+  $('show-more-wrap').hidden   = list.length <= _storiesWanted;
 }
 
 export function showMoreNews() {
-  const before = document.querySelectorAll('#main-news-grid .day').length;
-  _storiesWanted = document.querySelectorAll('#main-news-grid .story').length + STORIES_STEP;
-  _renderDays();
-  document.querySelectorAll('#main-news-grid .day')[before]?.querySelector('a')?.focus({ preventScroll: true });
+  const before = document.querySelectorAll('#main-news-grid .story').length;
+  _storiesWanted = before + STORIES_STEP;
+  _renderMore();
+  document.querySelectorAll('#main-news-grid .story')[before]?.querySelector('a')?.focus({ preventScroll: true });
 }
 
 // ── MAIN RENDER (called by Firebase onSnapshot) ───────────────────
@@ -114,7 +111,7 @@ export function renderSite() {
   pub.forEach(_reg);
   _setHtml(hero, _leadHtml(pub[0]));
   _setHtml($('site-latest'), pub.slice(1, 1 + LATEST_CARDS).map(n => storyCard(n, 'r')).join(''));
-  _renderDays();
+  _renderMore();
 }
 
 // ── RESULTS (category or search) ──────────────────────────────────
