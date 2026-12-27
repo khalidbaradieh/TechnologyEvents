@@ -18,6 +18,7 @@ import {
   renderBuiltInSections,
 } from '/assets/js/admin-sections.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
+import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import { defaultPhoto } from '/modules/photos.js';
@@ -115,15 +116,7 @@ async function _fbUpdateSite(updates) {
 // ═══════════════════════════════════════════════════════════════
 // DATA & LOCALSTORAGE
 // ═══════════════════════════════════════════════════════════════
-const DEF_NEWS = [
-  {id:1,  title:'GPT-5 يُحقق أداءً يفوق البشر في 87% من الاختبارات', cat:'الذكاء الاصطناعي', author:'أحمد الرشيدي',    date:'٢٠٢٥/٠٤/٠٥', views:'٢٤,٥٠٠', status:'منشور', priority:'عاجل',  excerpt:'أعلنت شركة OpenAI عن إطلاق نموذجها الجديد GPT-5.'},
-  {id:2,  title:'كيف ستُعيد الروبوتات رسم ملامح سوق العمل العالمي',  cat:'الذكاء الاصطناعي', author:'د. سارة المنصوري', date:'٢٠٢٥/٠٤/٠٤', views:'١٨,٢٠٠', status:'منشور', priority:'مميز',  excerpt:'تقرير حول تأثير الأتمتة والذكاء الاصطناعي على الوظائف.'},
-  {id:3,  title:'ناسا تعلن اكتشاف مواد عضوية على سطح المريخ',        cat:'الفضاء',    author:'خالد العتيبي',    date:'٢٠٢٥/٠٤/٠٤', views:'١٢,٧٠٠', status:'منشور', priority:'عادي',  excerpt:'اكتشاف يعيد رسم خارطة البحث عن الحياة في الفضاء.'},
-  {id:4,  title:'بطارية CATL توفر شحناً كاملاً في ٥ دقائق',          cat:'السيارات الكهربائية',author:'منى الزهراني',   date:'٢٠٢٥/٠٤/٠٣', views:'٩,٤٠٠',  status:'منشور', priority:'عادي',  excerpt:'تقنية ثورية تنهي أزمة شحن السيارات الكهربائية.'},
-  {id:5,  title:'هجوم إلكتروني ضخم يستهدف المصارف الأوروبية',        cat:'الأمن الرقمي',      author:'عمر الحسيني',    date:'٢٠٢٥/٠٤/٠٢', views:'٧,٨٠٠',  status:'منشور', priority:'عاجل',  excerpt:'موجة هجمات تستخدم أدوات ذكاء اصطناعي.'},
-  {id:6,  title:'آبل تختبر iPhone بشاشة قابلة للطي',                  cat:'الهواتف والأجهزة',  author:'فيصل الدوسري',   date:'٢٠٢٥/٠٤/٠١', views:'٦,٢٠٠',  status:'مسودة',  priority:'عادي',  excerpt:'صور مسربة تكشف عن نموذج أولي.'},
-  {id:7,  title:'PlayStation 6 رسمياً بقدرات 8K',                     cat:'ألعاب الفيديو',     author:'نورة السبيعي',   date:'٢٠٢٥/٠٣/٣١', views:'٥,١٠٠',  status:'مؤرشف',  priority:'عادي',  excerpt:'سوني تعلن تفاصيل الجيل القادم.'},
-];
+const DEF_NEWS = []; // nothing is shown until the real stories load
 const DEF_LATEST = [
   {id:1, text:'جوجل تطلق Gemini 2.0 بقدرات متطورة',              status:'نشط'},
   {id:2, text:'آبل تؤكد موعد مؤتمر WWDC 2025 في يونيو المقبل',   status:'نشط'},
@@ -215,7 +208,7 @@ async function _refreshRoles() {
 
 async function _loadAllFromFirestore() {
   try {
-    await _refreshMembers();
+    await Promise.all([_refreshMembers(), loadReadCounts()]);
     // Load news collection
     const newsSnap = await getDocs(collection(_db, DB.NEWS));
     const fbNews = [];
@@ -353,6 +346,7 @@ async function doLogin() {
 async function _enterDashboard(member, previousSession) {
   const session = buildSession(member, previousSession);
   localStorage.setItem('atq_rbac_user', JSON.stringify(session));
+  localStorage.setItem('atq_staff', '1'); // visits from this browser are not counted (site-stats.js)
   await _refreshRoles();
 
   const roleObj    = _loadRoles().find(r => r.id === member.roleId);
@@ -830,6 +824,7 @@ function showPage(id, el) {
   if (id === 'custom-sections') { if (typeof renderBuiltInSections === 'function') renderBuiltInSections(); renderSideLists(); if (typeof initAdminSections === 'function') initAdminSections(); }
   if (id === 'general-settings') { loadInteractionToggles(); loadCommentsControl(); }
   if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); loadMaintenance(); }
+  if (id !== 'analytics') stopVisitStats();
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
 
@@ -1049,7 +1044,7 @@ function renderNewsTable(data) {
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}</td>
         <td style="color:var(--text-dim);font-size:12px">${escHtml(n.date)}</td>
-        <td style="font-size:12px">${escHtml(n.views||'٠')}</td>
+        <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
           ${statusBadge}
           ${reviewTooltip}
@@ -2311,7 +2306,7 @@ function renderEditors() {
         </span>
       </div>
       <div class="editor-stats">
-        <div class="editor-stat"><strong>${escHtml(e.articles||0)}</strong> مقال</div>
+        <div class="editor-stat"><strong>${newsData.filter(n => n.author === e.name || (n.createdBy && n.createdBy === e.user)).length}</strong> مقال</div>
         <div class="editor-stat"><strong>${escHtml(e.dept||'—')}</strong></div>
       </div>
       <div class="actions" style="justify-content:center;margin-top:8px">
@@ -2360,7 +2355,7 @@ function _renderEditorCatsList(allowed) {
 
 // ─── ANALYTICS ────────────────────────────────────────────────
 function loadAnalytics() {
-  const pub      = newsData.filter(n => n.status === 'منشور');
+  const pub      = newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر');
   const drafts   = newsData.filter(n => n.status === 'مسودة');
   const pending  = newsData.filter(n => ['مقدم','قيد المراجعة','يحتاج تعديل'].includes(n.status));
   const scheduled = newsData.filter(n => n.status === 'مجدول');
@@ -2374,6 +2369,8 @@ function loadAnalytics() {
   _s('an-pending-news',  pending.length);
   _s('an-scheduled-news',scheduled.length);
   _s('an-drafts-news',   drafts.length);
+  _s('ov-stat-total', newsData.length); _s('ov-stat-published', pub.length); _s('ov-stat-pending', pending.length);
+  _s('ov-stat-scheduled', scheduled.length); _s('ov-stat-editors', editorsData.length); _s('ov-stat-drafts', drafts.length);
 
   // Rebuild recent activity from real news data (last 8 published)
   const recentNews = [...pub].sort((a,b) => Number(b.id||0)-Number(a.id||0)).slice(0, 8);
@@ -2396,21 +2393,13 @@ function loadAnalytics() {
   // Subscriber count
   _refreshSubscriberCount();
 
-  // Top news by views
-  const sorted = [...newsData].sort((a,b) => {
-    const av = parseInt((a.views||'0').replace(/[^0-9]/g,''))||0;
-    const bv = parseInt((b.views||'0').replace(/[^0-9]/g,''))||0;
-    return bv - av;
-  }).slice(0, 8);
-  document.getElementById('an-top-news').innerHTML = sorted.map((n,i) =>
-    `<tr><td>${escHtml(i+1)}</td><td class="td-title">${escHtml(n.title)}</td><td>${escHtml(n.cat)}</td><td>${escHtml(n.views||'٠')}</td></tr>`
-  ).join('');
+  loadVisitStats();
 
   // Editors table
   document.getElementById('an-editors-table').innerHTML = editorsData.map(e =>
     `<tr>
       <td><strong>${escHtml(e.name)}</strong><br><span style="font-size:12px;color:var(--text-dim)">${escHtml(e.user||'')}</span></td>
-      <td>${escHtml(e.articles||0)}</td>
+      <td>${pub.filter(n => n.author === e.name || (n.createdBy && n.createdBy === e.user)).length}</td>
       <td><span class="badge ${escHtml(e.role==='مدير'?'badge-admin':e.role==='محرر'?'badge-editor':'badge-writer')}">${escHtml(e.role)}</span></td>
       <td><span style="color:${escHtml(e.active!==false?'var(--green)':'var(--red)')}">${escHtml(e.active!==false?'نشط':'موقوف')}</span></td>
     </tr>`
@@ -2569,10 +2558,13 @@ function savePageControl(key, value) {
 }
 
 // ── The lists beside «المزيد من الأخبار» ──────────────────────────
+initVisitStats({ news: () => newsData, allowed: () => ['view_analytics', 'view_reports', 'view_audit_log'].some(_hasPerm) });
 initSideLists({
   read: () => _siteSettingsCache,
   save: list => _fbUpdateSite({ side_lists: list }),
   cats: () => catsData.map(c => c.name).filter(Boolean),
+  news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
+  views: () => readCounts(),
 });
 
 // ── The site's theme colour ('' = the default petrol) ─────────────

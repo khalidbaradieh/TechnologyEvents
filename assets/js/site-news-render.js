@@ -9,7 +9,7 @@ import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoIm
 import { stripTags, lsGet, lsSet, jsonParse, showToast } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
-import { sideLists, isMarked }           from '/modules/side-lists.js';
+import { sideLists, listStories }        from '/modules/side-lists.js';
 import { setBasePage, openArticle }      from '/assets/js/site-article.js';
 import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
@@ -105,20 +105,10 @@ function _renderMore() {
 }
 
 // ── BESIDE THE LIST: the lists set up in the panel ────────────────
-const MONTH = 30 * 864e5;
-function _sideStories(list, pub) {
-  const views = _fb.views || {};
-  if (list.source === 'read') return pub.filter(n => views[n.id] && Number(n.id) > Date.now() - MONTH).sort((a, b) => views[b.id] - views[a.id]);
-  const own = list.source === 'marked' ? pub.filter(n => isMarked(n, list.id))
-    : list.source === 'cat' ? pub.filter(n => n.cat === list.cat) : [...pub];
-  return own.sort(byNewest);
-}
-
 function _renderSide(pub) {
   const html = sideLists(_fb.site).filter(l => l.active).map(l => {
-    const stories = _sideStories(l, pub).slice(0, l.count);
-    // An empty list stays hidden; "most read" waits until there is something to compare.
-    if (stories.length < (l.source === 'read' ? Math.min(3, l.count) : 1)) return '';
+    const stories = listStories(l, pub, _fb.views);
+    if (!stories.length) return '';
     const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
     return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2><ol>${
       stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol></section>`;

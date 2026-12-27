@@ -133,6 +133,42 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['count'])
                     && request.resource.data.count - resource.data.count == 1;
     }
+    // ── Visit statistics (modules/stats.js) ────────────────────
+    // Visitors can only add one at a time to today's numbers; the panel reads them.
+    function seesStats() { return has('view_analytics') || has('view_reports') || has('view_audit_log'); }
+    function today() { return int((request.time.toMillis() + 10800000) / 86400000); }
+    function isToday(day) { return today() - int(day) in [0, 1]; } // the minute around midnight
+    match /stats/{day} {
+      function was(k) { return resource == null ? 0 : resource.data.get(k, 0); }
+      function step(k) {
+        return request.resource.data.get(k, 0) is int && request.resource.data.get(k, 0) - was(k) in [0, 1];
+      }
+      allow read: if seesStats();
+      allow create, update: if day.matches('[0-9]{5}') && isToday(day)
+                    && request.resource.data.keys().hasOnly(['views', 'visits', 'visitors',
+                         'phone', 'desktop', 'tablet', 'direct', 'search', 'social', 'other'])
+                    && step('views') && request.resource.data.views == was('views') + 1
+                    && step('visits') && step('visitors')
+                    && step('phone') && step('desktop') && step('tablet')
+                    && step('direct') && step('search') && step('social') && step('other');
+    }
+    match /stats_reads/{id} {
+      allow read: if seesStats();
+      allow create, update: if id.matches('[0-9]{5}_[0-9]{1,16}') && isToday(id.split('_')[0])
+                    && request.resource.data.keys().hasOnly(['day', 'count'])
+                    && request.resource.data.day == int(id.split('_')[0])
+                    && request.resource.data.count is int
+                    && request.resource.data.count == (resource == null ? 0 : resource.data.count) + 1;
+    }
+    // One document per visit; old ones are cleared by the panel.
+    match /online/{id} {
+      allow read: if seesStats();
+      allow create, update: if id.matches('[a-z0-9]{20}')
+                    && request.resource.data.keys().hasOnly(['at', 'story'])
+                    && request.resource.data.at == request.time
+                    && request.resource.data.story is string && request.resource.data.story.matches('[0-9]{0,16}');
+      allow delete: if seesStats() && resource.data.at < request.time - duration.value(1, 'h');
+    }
     match /subscribers/{id} {
       allow create: if autoId(id)
                     && request.resource.data.keys().hasOnly(['email', 'subscribedAt', 'source'])

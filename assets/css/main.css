@@ -166,7 +166,6 @@ a.lead:hover h1, .story a:hover h3 { color: var(--hover); }
 .home-side li a { display: block; padding-block: 14px; font: 600 15px/1.7 var(--font-head); }
 .home-side li a:hover, .story-row a:hover .story-text { background: var(--lead); }
 .home-side li a:hover, .story-row a:hover :is(h3, .story-date) { color: var(--brand); }
-.story-row .story-text { margin-block: 2px -8px; padding-block: 4px 8px; }
 .story-row :is(h3, .story-date) { transition: color .25s ease; }
 .home-side ol { counter-reset: read; list-style: none; padding: 0; }
 .home-side ol a { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; counter-increment: read; }
@@ -183,8 +182,15 @@ body.is-routing main { visibility: hidden; }
 .more-layout { margin-top: 52px; }
 .more-title { margin-bottom: 24px; }
 .story-rows { display: grid; gap: 28px; }
-.story-row a { display: grid; grid-template-columns: 220px 1fr; gap: 30px; align-items: start; }
-.story-row img, .row-tile { width: 100%; height: 150px; margin: 0; }
+.story-row a { --row-h: 136px; display: grid; grid-template-columns: 220px 1fr; gap: 30px; align-items: start; }
+.story-row .story-text { box-sizing: border-box; padding-block: 4px 6px; }
+.story-row img, .row-tile { box-sizing: border-box; width: 100%; height: var(--row-h); margin: 0; }
+/* With a mouse, the highlight is exactly as tall as the photo: the text sets the height and the photo fills it. */
+@media (min-width: 901px) {
+  .story-rows:not(.article-related *) .story-row a { align-items: stretch; }
+  .story-rows:not(.article-related *) .story-text { min-height: var(--row-h); }
+  .story-rows:not(.article-related *) :is(img, .row-tile) { height: 0; min-height: 100%; }
+}
 .row-tile { display: grid; place-items: center; text-align: center; padding: 12px; background: var(--lead); color: var(--brand); font: 600 18px/1.6 var(--font-head); }
 .story-row h3 { font-size: 24px; margin-top: 0; }
 .more-layout .story-row h3 { font-size: 21px; }
@@ -278,10 +284,8 @@ body:not(.head-hidden) .article-topbar { top: var(--head-h, 85px); }
   .article-related { margin: 0; padding: 58px 0 80px; }
   .article-related .day-title { font-size: 25px; margin-bottom: 18px; }
   .article-related .story-rows { gap: 22px; }
-  .article-related .story-row a { grid-template-columns: 124px 1fr; gap: 14px; }
-  .article-related .story-row :is(img, .row-tile) { height: 94px; }
+  .article-related .story-row a { --row-h: 94px; grid-template-columns: 124px 1fr; gap: 14px; }
   .article-related .row-tile { font-size: 15px; padding: 8px; }
-  .article-related .story-row .story-text { margin-top: 0; }
   .article-related .story-row h3 { font-size: 17px; }
   .article-related .story-date { font-size: 14px; }
 }
@@ -428,10 +432,8 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .more-layout { margin-top: 36px; }
   .more-title { margin-bottom: 18px; }
   .story-rows { gap: 20px; }
-  .story-row a { grid-template-columns: 124px 1fr; gap: 14px; }
-  .story-row img, .row-tile { height: 94px; }
+  .story-row a { --row-h: 88px; grid-template-columns: 124px 1fr; gap: 14px; }
   .row-tile { font-size: 15px; padding: 8px; }
-  .story-row .story-text { margin-top: -4px; }
   .story-row h3 { font-size: 17px; }
   .more-layout .story-row h3 { font-size: 16px; }
   .story-row .story-date { font-size: 14px; }

@@ -39,3 +39,15 @@ export function sideLists(site) {
 
 /** Is this story marked for the list? The editor's choice has had its own field from the start. */
 export const isMarked = (story, id) => id === 'picks' ? story.picked === true : Array.isArray(story.lists) && story.lists.includes(id);
+
+const MONTH_MS = 30 * 864e5;
+/** The stories a list shows now, from the published ones; [] = the list is hidden. */
+export function listStories(list, published, views = {}) {
+  const newest = (a, b) => Number(b.id) - Number(a.id);
+  const all = list.source === 'read'
+    ? published.filter(n => views[n.id] && Number(n.id) > Date.now() - MONTH_MS).sort((a, b) => views[b.id] - views[a.id])
+    : published.filter(n => list.source === 'marked' ? isMarked(n, list.id) : list.source === 'cat' ? n.cat === list.cat : true).sort(newest);
+  const shown = all.slice(0, list.count);
+  // "Most read" waits until there is something to compare.
+  return shown.length < (list.source === 'read' ? Math.min(3, list.count) : 1) ? [] : shown;
+}

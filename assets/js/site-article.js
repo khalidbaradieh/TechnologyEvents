@@ -13,6 +13,7 @@ import { calcReadTime, showToast, stripTags, lsGet, lsSet,
          formatCount }              from '/modules/helpers.js';
 import { getBookmarks, saveBookmarks,
          getLikedByMe,  saveLikedByMe } from '/modules/storage.js';
+import { trackPage, trackRead, isCounted } from '/assets/js/site-stats.js';
 import { db }                       from '/modules/firebase.js';
 import { escHtml, cleanHtml }       from '/modules/sanitize.js';
 import { doc, getDoc, setDoc, increment, collection, getDocs, query, orderBy, limit }
@@ -43,10 +44,11 @@ export function _incrementArticleViews(article) {
     sessionStorage.setItem(_VIEWED_KEY, JSON.stringify(viewed));
   } catch (_) { /* silent */ }
 
-  const ref = doc(db, 'views', String(article.id));
-  setDoc(ref, { count: increment(1) }, { merge: true })
+  const ref = doc(db, 'views', String(article.id)), counted = isCounted();
+  if (counted) trackRead(article.id);
+  (counted ? setDoc(ref, { count: increment(1) }, { merge: true }) : Promise.resolve())
     .then(() => getDoc(ref))
-    .then(snap => { (_fb.views ??= {})[article.id] = Number(snap.data()?.count) || 1; _showViews(article); })
+    .then(snap => { (_fb.views ??= {})[article.id] = Number(snap.data()?.count) || 0; _showViews(article); })
     .catch(() => { /* reading matters more than counting */ });
 }
 
@@ -100,6 +102,7 @@ const _base = { path: '/', title: '', desc: '' };
 export function setBasePage(path, title = '', desc = '', { fromHistory = false, replace = false } = {}) {
   Object.assign(_base, { path, title, desc });
   if (!fromHistory && location.pathname + location.search + location.hash !== path) history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  if (!fromHistory) trackPage();
   _resetArticleMetaTags();
 }
 
@@ -222,6 +225,7 @@ export function openArticle(article, { fromHistory = false } = {}) {
   // Its own address, for sharing and for the back button
   const _url = article.path || articleUrl(article.id);
   if (!fromHistory) history[location.pathname === _url ? 'replaceState' : 'pushState']({ art: true, id: article.id }, '', _url);
+  trackPage();
 
   _updateArticleMetaTags(article);
   if (!article.isFooterPage) { _showViews(article); _incrementArticleViews(article); }

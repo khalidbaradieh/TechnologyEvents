@@ -226,44 +226,6 @@
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 340px;gap:20px">
-            <div class="card">
-              <div class="card-head">
-                <div class="card-head-title">إحصائيات المشاهدات — آخر ٧ أيام</div>
-              </div>
-              <div style="padding:20px">
-                <div class="chart-area" id="ov-chart-area-legacy"></div>
-              </div>
-            </div>
-            <div class="card">
-              <div class="card-head">
-                <div class="card-head-title">آخر الأنشطة</div>
-              </div>
-              <div id="ov-activity-list-legacy" style="display:flex;flex-direction:column;gap:0">
-                <div class="activity-item">
-                  <div class="activity-dot" style="background:var(--text-dim)"></div>
-                  <div><div class="activity-text" style="color:var(--text-dim)">جاري التحميل...</div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card" style="margin-top:20px">
-            <div class="card-head">
-              <div class="card-head-title">أكثر الأخبار مشاهدةً</div>
-              <a class="btn-secondary" onclick="showPage('news', document.querySelectorAll('.nav-item')[1])" style="font-size:12px;padding:5px 12px">عرض الكل</a>
-            </div>
-            <table>
-              <thead><tr>
-                <th>العنوان</th><th>القسم</th><th>الكاتب</th><th>المشاهدات</th><th>الحالة</th>
-              </tr></thead>
-              <tbody>
-                <tr><td class="td-title">GPT-5 يُحقق أداءً يفوق البشر في 87% من الاختبارات</td><td>الذكاء الاصطناعي</td><td>أحمد الرشيدي</td><td>٢٤,٥٠٠</td><td><span class="badge badge-published">منشور</span></td></tr>
-                <tr><td class="td-title">كيف ستُعيد الروبوتات رسم ملامح سوق العمل</td><td>الذكاء الاصطناعي</td><td>د. سارة المنصوري</td><td>١٨,٢٠٠</td><td><span class="badge badge-published">منشور</span></td></tr>
-                <tr><td class="td-title">ناسا تعلن اكتشاف مواد عضوية على المريخ</td><td>الفضاء</td><td>خالد العتيبي</td><td>١٢,٧٠٠</td><td><span class="badge badge-published">منشور</span></td></tr>
-              </tbody>
-            </table>
-          </div>
         </div>
 
         <!-- ══ PAGE: NEWS ══ -->
@@ -1469,7 +1431,41 @@
         <!-- Fix 5: إحصائيات المحتوى — merged نظرة عامة, all real data, no duplication -->
         <div id="page-analytics" class="page active">
 
-          <!-- Top stat row — identical IDs kept for JS backward compat -->
+          <!-- Visitors: filled by admin-stats.js from the site's own counter -->
+          <div class="stats-head"><h2>زوار الموقع</h2><span id="vs-since"></span></div>
+          <div class="stats-tiles">
+            <div class="stat-box is-live"><div class="stat-val" id="vs-online">—</div><div class="stat-lbl"><i aria-hidden="true"></i>متصل الآن</div><div class="stat-sub">نشطون خلال آخر ٥ دقائق</div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-visits-today">—</div><div class="stat-lbl">زيارات اليوم</div><div class="stat-sub" id="vs-visits-yesterday"></div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-visitors-today">—</div><div class="stat-lbl">زوار اليوم</div><div class="stat-sub">كل متصفح يُحسب مرة في اليوم</div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-views-today">—</div><div class="stat-lbl">صفحات فُتحت اليوم</div><div class="stat-sub" id="vs-depth"></div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-visits-total">—</div><div class="stat-lbl">إجمالي الزيارات</div><div class="stat-sub">منذ بدء العدّ</div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-views-total">—</div><div class="stat-lbl">إجمالي الصفحات المفتوحة</div><div class="stat-sub">منذ بدء العدّ</div></div>
+            <div class="stat-box"><div class="stat-val" id="vs-reads-total">—</div><div class="stat-lbl">إجمالي قراءات الأخبار</div><div class="stat-sub">من عدّاد القراءات</div></div>
+          </div>
+          <div id="vs-error" class="stats-note" role="alert" hidden></div>
+
+          <div class="stats-filter" role="group" aria-label="الفترة">
+            <button type="button" onclick="setStatsPeriod(7)" data-days="7">آخر ٧ أيام</button>
+            <button type="button" onclick="setStatsPeriod(30)" data-days="30">آخر ٣٠ يوماً</button>
+            <button type="button" onclick="setStatsPeriod(90)" data-days="90">آخر ٩٠ يوماً</button>
+          </div>
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-head"><div class="card-head-title">الزيارات في كل يوم</div><span class="stat-sub" id="vs-period-sum"></span></div>
+            <div style="padding:20px"><div id="vs-chart"></div>
+              <details class="stats-table"><summary>عرض الأرقام في جدول</summary><div id="vs-table"></div></details></div>
+          </div>
+          <div class="stats-cols">
+            <div class="card stats-wide"><div class="card-head"><div class="card-head-title">الأخبار الأكثر قراءة</div></div><div id="vs-top"></div></div>
+            <div class="stats-stack">
+              <div class="card"><div class="card-head"><div class="card-head-title">يقرؤون الآن</div></div><div class="stats-pad" id="vs-now"></div></div>
+              <div class="card"><div class="card-head"><div class="card-head-title">مصدر الزيارات</div></div><div class="stats-pad" id="vs-sources"></div></div>
+              <div class="card"><div class="card-head"><div class="card-head-title">الأجهزة</div></div><div class="stats-pad" id="vs-devices"></div></div>
+              <div class="card"><div class="card-head"><div class="card-head-title">القراءات حسب القسم</div></div><div class="stats-pad" id="vs-cats"></div></div>
+            </div>
+          </div>
+          <p class="stats-note">لا تُحسب زيارات فريق الموقع من المتصفحات التي سجّلت الدخول إلى لوحة التحكم، ولا زيارات الروبوتات المعروفة. اليوم يبدأ عند منتصف الليل بتوقيت الرياض.</p>
+
+          <div class="stats-head"><h2>محتوى الموقع</h2></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px">
             <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--brand) 10%,transparent)">📰</div></div><div class="stat-val" id="an-total-news">—</div><div class="stat-lbl">إجمالي الأخبار</div></div>
             <div class="stat-box"><div class="stat-row"><div class="stat-ico" style="background:color-mix(in srgb,var(--green) 10%,transparent)">🌐</div></div><div class="stat-val" id="an-pub-news">—</div><div class="stat-lbl">منشورة</div></div>
@@ -1483,7 +1479,7 @@
           <!-- Chart + activity row -->
           <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;margin-bottom:20px">
             <div class="card">
-              <div class="card-head"><div class="card-head-title">توزيع النشر حسب اليوم (آخر 7 أيام)</div></div>
+              <div class="card-head"><div class="card-head-title">الأخبار المنشورة في كل يوم (آخر ٧ أيام)</div></div>
               <div style="padding:20px"><div class="chart-area" id="chart-area"></div></div>
             </div>
             <div class="card">
@@ -1496,19 +1492,11 @@
             </div>
           </div>
 
-          <!-- Top news + editors row -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
-            <div class="card">
-              <div class="card-head">
-                <div class="card-head-title">أكثر الأخبار مشاهدةً</div>
-                <a class="btn-secondary" onclick="showPage('news',document.querySelectorAll('.nav-item')[1])" style="font-size:12px;padding:5px 12px">عرض الكل</a>
-              </div>
-              <table><thead><tr><th>#</th><th>العنوان</th><th>القسم</th><th>المشاهدات</th></tr></thead>
-              <tbody id="an-top-news"></tbody></table>
-            </div>
+          <!-- Editors -->
+          <div style="margin-bottom:20px">
             <div class="card">
               <div class="card-head"><div class="card-head-title">نشاط المحررين</div></div>
-              <table><thead><tr><th>المحرر</th><th>الأخبار</th><th>الصلاحية</th><th>الحالة</th></tr></thead>
+              <table><thead><tr><th>المحرر</th><th>أخباره المنشورة</th><th>الصلاحية</th><th>الحالة</th></tr></thead>
               <tbody id="an-editors-table"></tbody></table>
             </div>
           </div>

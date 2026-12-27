@@ -5,10 +5,10 @@
 // ================================================================
 
 import { escHtml, escJs }  from '/modules/sanitize.js';
-import { sideLists, isBuiltIn, isMarked, LIST_SOURCES, LIST_COUNT, LIST_MAX } from '/modules/side-lists.js';
+import { sideLists, isBuiltIn, isMarked, listStories, LIST_SOURCES, LIST_COUNT, LIST_MAX } from '/modules/side-lists.js';
 
 const $ = id => document.getElementById(id);
-let _host = { read: () => ({}), save() {}, cats: () => [] };
+let _host = { read: () => ({}), save() {}, cats: () => [], news: () => [], views: () => ({}) };
 const _lists  = () => sideLists(_host.read());
 const _marked = () => _lists().filter(l => l.source === 'marked');
 
@@ -17,13 +17,19 @@ export function initSideLists(host) { _host = host; }
 function _colors(l) {
   return l.color ? `--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}` : '';
 }
+const _shown = l => l.active ? listStories(l, _host.news(), _host.views()).length : 0;
+
+/** What visitors see of this list now, and what to do when they see nothing. */
 function _hint(l) {
   if (!l.active) return 'مخفية عن الزوار';
-  if (l.source === 'marked') return `تظهر على الموقع عندما تحدد لها خبراً واحداً على الأقل من خانة «${l.name}» في نموذج الخبر`;
-  if (l.source === 'read')   return 'تُحسب تلقائياً، وتظهر عندما يكون فيها ثلاثة أخبار على الأقل';
-  if (l.source === 'cat' && !l.cat) return 'اختر القسم لتظهر القائمة';
-  return 'تُحدّث تلقائياً';
+  const n = _shown(l);
+  if (n) return `ظاهرة على الموقع الآن، عدد أخبارها: ${n}`;
+  if (l.source === 'marked') return `لا تظهر على الموقع لأنها بلا أخبار. افتح خبراً منشوراً للتعديل وحدد خانة «${l.name}» لتظهر القائمة ولونها`;
+  if (l.source === 'read')   return 'لا تظهر على الموقع حتى تُقرأ ثلاثة أخبار حديثة على الأقل';
+  if (l.source === 'cat' && !l.cat) return 'لا تظهر على الموقع حتى تختار القسم';
+  return 'لا تظهر على الموقع لأنه لا توجد أخبار منشورة لها';
 }
+const _state = l => !l.active ? 'off' : _shown(l) ? 'on' : 'empty';
 
 export function renderSideLists() {
   _syncForm();
@@ -39,7 +45,7 @@ export function renderSideLists() {
       <header>
         <label class="switch"><input type="checkbox" role="switch" aria-label="إظهار «${escHtml(l.name)}»" ${l.active ? 'checked' : ''} ${set('active', 'this.checked')}><span></span></label>
         <span class="title-sample" style="${_colors(l)}">${escHtml(l.name)}</span>
-        <span class="hint" style="flex:1;min-width:160px;font-size:12px;color:var(--text-dim)">${escHtml(_hint(l))}</span>
+        <span class="hint" data-state="${_state(l)}">${escHtml(_hint(l))}</span>
         <button class="btn-secondary small" onclick="moveSideList('${id}',-1)" aria-label="نقل «${escHtml(l.name)}» للأعلى" ${i ? '' : 'disabled'}>↑</button>
         <button class="btn-secondary small" onclick="moveSideList('${id}',1)" aria-label="نقل «${escHtml(l.name)}» للأسفل" ${i < lists.length - 1 ? '' : 'disabled'}>↓</button>
         ${isBuiltIn(l.id) ? '' : `<button class="btn-secondary small" onclick="deleteSideList('${id}')" style="color:var(--red)">حذف</button>`}
@@ -76,12 +82,14 @@ window.updateSideList = (id, field, value) => {
     row.querySelector('.title-sample').textContent = now.name;
     row.querySelector('.title-sample').style.cssText = _colors(now);
     row.querySelector('.hint').textContent = _hint(now);
+    row.querySelector('.hint').dataset.state = _state(now);
     row.querySelector('[data-default]').hidden = !now.color;
     row.querySelector('.is-default').hidden = !!now.color;
     row.querySelector('input[type=number]').value = now.count;
     row.querySelector('input[maxlength]').value = now.name;
   }
-  window.showToast?.('تم الحفظ');
+  const saved = clean.find(x => x.id === id);
+  window.showToast?.(_state(saved) === 'empty' ? `تم الحفظ. لن تظهر «${saved.name}» على الموقع حتى تكون فيها أخبار` : 'تم الحفظ');
 };
 window.addSideList = () => {
   const id = 'list_' + Date.now();
