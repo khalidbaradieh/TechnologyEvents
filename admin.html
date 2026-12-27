@@ -80,7 +80,7 @@
           الأقسام والتصنيفات
         </a>
         <!-- Fix: Custom Sections moved to الموقع section, below الهوية والتخطيط -->
-        <a hidden class="nav-item" onclick="showPage('latest', this)" data-page="latest">
+        <a class="nav-item" onclick="showPage('latest', this)" data-page="latest">
           شريط آخر الأخبار
         </a>
         <a class="nav-item" onclick="showPage('breaking', this)" data-page="breaking">
@@ -888,7 +888,7 @@
               <div style="display:flex;align-items:center;justify-content:space-between">
                 <div>
                   <div style="font-size:13px;font-weight:600;color:var(--text)">إظهار الشريط</div>
-                  <div style="font-size:12px;color:var(--text-dim)">الشريط الذهبي المتحرك</div>
+                  <div style="font-size:12px;color:var(--text-dim)">الشريط المتحرك أعلى الموقع</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-ticker-on" checked onchange="savePageControl('ticker-on',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1847,7 +1847,7 @@
       <input type="hidden" id="l-edit-id">
       <div class="form-group">
         <label class="form-label">نص الخبر *</label>
-        <textarea class="form-textarea" id="l-text" placeholder="أدخل نص الخبر الذي سيظهر في الشريط الذهبي..." style="min-height:80px"></textarea>
+        <textarea class="form-textarea" id="l-text" placeholder="أدخل نص الخبر الذي سيظهر في الشريط..." style="min-height:80px"></textarea>
       </div>
       <div class="form-group">
         <label class="form-label">الحالة</label>

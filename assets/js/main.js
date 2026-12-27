@@ -34,6 +34,7 @@ import { openArticle, closeArticle, openById,
          loadLikeCountForArticle }              from '/assets/js/site-article.js';
 import { setBrand }                             from '/assets/js/site-kashida.js';
 import { checkBreaking, closeBreaking }         from '/assets/js/site-breaking.js';
+import { renderTicker }                         from '/assets/js/site-ticker.js';
 import { _applyAdBanner, _applyCustomBanners }  from '/assets/js/site-ads.js';
 import { renderCustomSections }                  from '/assets/js/site-sections.js';
 import {
@@ -57,6 +58,7 @@ function _scheduleRender() {
   clearTimeout(_renderTimer);
   _renderTimer = setTimeout(() => {
     renderSite();
+    renderTicker();
     // Custom sections are re-rendered by their own onSnapshot listener
   }, 16);
 }
@@ -90,6 +92,13 @@ function startFirebaseListeners() {
       if (art) { setTimeout(() => openArticle(art), 200); }
     }
   }, err => { console.warn('[FB] news:', err); window._newsSettled = true; _scheduleRender(); });
+
+  // ── MOVING NEWS STRIP ───────────────────────────────────────────
+  onSnapshot(doc(db, DB.SETTINGS, DB.S.LATEST), snap => {
+    _fb.latest = snap.exists() ? (snap.data().items || []) : [];
+    try { localStorage.setItem('atq_cache_latest', JSON.stringify(_fb.latest)); } catch (_) { /* silent */ }
+    renderTicker();
+  }, err => console.warn('[FB] latest:', err));
 
   // ── CATEGORIES ──────────────────────────────────────────────────
   onSnapshot(doc(db, DB.SETTINGS, DB.S.CATS), snap => {
@@ -178,8 +187,9 @@ function startFirebaseListeners() {
     _applyAdBanner('bottom', s.ad_bottom);
     _applyAdBanner('grid',   s.ad_grid);
     if (s.ad_allnews) { window._adAllnewsData = s.ad_allnews; _applyAdBanner('allnews', s.ad_allnews); }
-    if (s.ad_article) window._adArticleData = s.ad_article;
-    if (s.custom_banners) _applyCustomBanners(s.custom_banners);
+    window._adArticleData = s.ad_article;
+    _applyAdBanner('article', s.ad_article);
+    _applyCustomBanners(s.custom_banners);
     // Note: custom_sections are handled by their own dedicated onSnapshot above
 
     // If an article is open, refresh its interaction buttons + related news
@@ -225,6 +235,7 @@ function startFirebaseListeners() {
       _applyMaintenance(s.maintenance);
     }
     if (_fb.breaking) checkBreaking();
+    renderTicker();
     if (window._pendingArticleId && _fb.news) {
       const cached = _fb.news.find(x => String(x.id) === String(window._pendingArticleId));
       if (cached) setTimeout(() => openArticle(cached), 80);

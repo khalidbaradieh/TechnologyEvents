@@ -102,10 +102,11 @@ let _siteSettingsCache = {};
 })();
 
 // Save the site settings doc (wide_pinned, site_buttons, ticker, etc.)
-// Merges with existing to avoid overwriting unrelated fields
+// Writes only the changed settings, so a second open panel cannot undo them
 async function _fbUpdateSite(updates) {
   Object.assign(_siteSettingsCache, updates);
-  await _fbSetSetting(DB.S.SITE, _siteSettingsCache);
+  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); }
+  catch(e) { _fbWriteFailed('setSetting site', e); }
 }
 
 
@@ -778,7 +779,7 @@ const PAGE_TITLES = {
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
   categories:          ['الأقسام والتصنيفات',      'إدارة أقسام الموقع'],
-  latest:              ['شريط آخر الأخبار',        'النصوص التي تظهر في الشريط الذهبي'],
+  latest:              ['شريط آخر الأخبار',        'النصوص التي تظهر في الشريط المتحرك'],
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
   'general-settings':  ['التعليقات والتفاعل',      'التعليقات وأزرار التفاعل مع المقالات'],
@@ -1008,6 +1009,10 @@ function renderNewsTable(data) {
         ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);font-size:12px" title="موجود في العاجل">⚡ ✓</button>`
         : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 7%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent);font-size:12px">⚡</button>`;
 
+      const latestBtn = !_canTicker ? '' : inLatest
+        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 15%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,transparent);font-size:12px" title="موجود في شريط آخر الأخبار. اضغط لإزالته">📰 ✓</button>`
+        : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 7%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent);font-size:12px" title="إضافة إلى شريط آخر الأخبار">📰</button>`;
+
       const pinBtn = !_canPin ? '' : isPinned
         ? `<button class="btn-view" onclick="unpinWide()" style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);font-size:12px" title="مثبت — اضغط لإلغاء">📌 ✓</button>`
         : `<button class="btn-view" onclick="pinToWide(${toNum(n.id)})" style="background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 20%,transparent);font-size:12px">📌</button>`;
@@ -1051,7 +1056,7 @@ function renderNewsTable(data) {
         </td>
         <td>
           <div class="actions" style="flex-wrap:wrap;gap:3px">
-            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${breakBtn}${pinBtn}${commentBtn}${delBtn}
+            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${latestBtn}${breakBtn}${pinBtn}${commentBtn}${delBtn}
           </div>
         </td>
       </tr>`;
@@ -3740,10 +3745,10 @@ const _origShowPage = window.showPage || function(){};
 
 // ─── ADS MANAGER ──────────────────────────────────────────────────
 const ADS_CONFIG = [
-  {slot:'top',     label:'📢 بانر أعلى الأخبار الرئيسية',  desc:'يظهر بين شريط الأخبار والهيرو'},
-  {slot:'bottom',  label:'📢 بانر أسفل الأخبار الرئيسية',  desc:'يظهر أسفل قسم الهيرو'},
+  {slot:'top',     label:'📢 بانر أعلى الأخبار الرئيسية',  desc:'يظهر فوق الخبر الرئيسي'},
+  {slot:'bottom',  label:'📢 بانر أسفل الأخبار الرئيسية',  desc:'يظهر أسفل الخبر الرئيسي مباشرة'},
   {slot:'article', label:'📰 بانر داخل الخبر',              desc:'يظهر بين محتوى الخبر والأخبار المقترحة'},
-  {slot:'grid',    label:'📋 بانر داخل قائمة الأخبار',      desc:'يظهر بعد كل 6 بطاقات في القائمة الرئيسية'},
+  {slot:'grid',    label:'📋 بانر داخل قائمة الأخبار',      desc:'يظهر بعد قائمة الأخبار في الصفحة الرئيسية'},
   {slot:'allnews', label:'🗞️ بانر في صفحة كل الأخبار',     desc:'يظهر في أعلى صفحة جميع الأخبار'},
 ];
 
@@ -3811,6 +3816,14 @@ function renderAdsManager() {
   ADS_CONFIG.forEach(cfg => { try { _previewAdBanner(cfg.slot); } catch(_) {} });
 }
 
+const _AD_EMPTY_NOTE = '<span style="color:var(--orange);font-size:13px;font-weight:600">البانر مفعّل لكنه فارغ. أضف نصاً أو رابط صورة، وإلا ستظهر عبارة «مساحة إعلانية متاحة».</span>';
+// A link to a web page (not to the file itself) is the usual reason a picture stays blank.
+function _watchAdMedia(box) {
+  box.querySelector('img,video')?.addEventListener('error', () => {
+    box.innerHTML = '<span style="color:var(--red);font-size:13px;font-weight:600">تعذّر تحميل الصورة أو الفيديو. استخدم رابطاً مباشراً للملف يبدأ بـ https.</span>';
+  });
+}
+
 // Fix 4: Preview ad banner without saving to Firebase (no toast)
 function _previewAdBanner(slot) {
   const data = (_siteSettingsCache && _siteSettingsCache['ad_' + slot]) || {};
@@ -3825,8 +3838,9 @@ function _previewAdBanner(slot) {
   } else if (data.text) {
     previewEl.innerHTML = `<div style="padding:12px;text-align:center;font-size:13px;color:var(--text)">${escHtml(data.text)}</div>`;
   } else {
-    previewEl.innerHTML = '<span style="font-size:12px;color:var(--text-dim)">معاينة البانر</span>';
+    previewEl.innerHTML = data.active ? _AD_EMPTY_NOTE : '<span style="font-size:12px;color:var(--text-dim)">معاينة البانر</span>';
   }
+  _watchAdMedia(previewEl);
 }
 
 // ─── EDITOR ACCESS CONTROL ────────────────────────────────────────
@@ -3976,7 +3990,8 @@ function saveAdBanner(slot) {
     else if (imageUrl) prev.innerHTML = `<img src="${escHtml(imageUrl)}" style="max-height:80px;border-radius:var(--radius);max-width:100%">`;
     else if (html) prev.innerHTML = cleanHtml(html);
     else if (text) prev.innerHTML = `<span style="font-size:13px;color:var(--text)">${escHtml(text)}</span>`;
-    else prev.innerHTML = '<span style="color:var(--text-dim);font-size:12px">معاينة البانر</span>';
+    else prev.innerHTML = _AD_EMPTY_NOTE;
+    _watchAdMedia(prev);
   }
   // Debounce toast to avoid spam while typing
   if (!window._adBannerToastTimer) window._adBannerToastTimer = {};
@@ -4026,7 +4041,7 @@ function loadAdBanners() {
 const _CUSTOM_BANNER_LOCATIONS = [
   { value:'top',            label:'أعلى الصفحة (فوق الخبر الرئيسي)' },
   { value:'after-hero',     label:'بعد الخبر الرئيسي' },
-  { value:'after-featured', label:'بعد أبرز المقالات' },
+  { value:'after-featured', label:'قبل قائمة الأخبار' },
   { value:'grid',           label:'داخل شبكة الأخبار' },
   { value:'bottom',         label:'أسفل الأخبار (قبل التذييل)' },
   { value:'article',        label:'داخل صفحة الخبر' },

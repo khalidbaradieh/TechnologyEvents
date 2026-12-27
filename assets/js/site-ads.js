@@ -1,180 +1,88 @@
 // ================================================================
-// assets/js/site-ads.js — Ad banner management
-// Handles the 5 built-in ad slots (top, bottom, grid, article, allnews)
-// and admin-defined custom banners with arbitrary page placement.
+// assets/js/site-ads.js — Ad banners
+// Five built-in positions (top, bottom, grid, article, allnews) and
+// extra banners the control panel can place anywhere.
 // ================================================================
 
 import { escHtml, cleanHtml, safeUrl } from '/modules/sanitize.js';
 
-// ── Slot → DOM anchor lookup ──────────────────────────────────────
-// Keys match exactly the slot values saved by admin's _CUSTOM_BANNER_LOCATIONS
-const _CUSTOM_BANNER_ANCHORS = {
-  'top':            () => document.getElementById('ad-top'),
-  'bottom':         () => document.getElementById('ad-bottom'),
-  'grid':           () => document.getElementById('ad-grid'),
-  'article':        () => document.getElementById('ad-article'),
-  'allnews':        () => document.getElementById('ad-allnews'),
-  'after-hero':     () => document.getElementById('site-hero'),
-  'after-featured': () => document.getElementById('wide-card-el') || document.querySelector('.wide-card'),
-  'footer-top':     () => document.querySelector('footer'),  // admin label value
-  'before-footer':  () => document.querySelector('footer'),  // alias
+const $ = id => document.getElementById(id);
+
+// Position names match _CUSTOM_BANNER_LOCATIONS in the control panel.
+// Each extra banner goes right after its anchor, or before the footer.
+const _ANCHORS = {
+  'top':            () => $('ad-top'),
+  'bottom':         () => document.querySelector('.grid-section'),
+  'grid':           () => $('ad-grid'),
+  'article':        () => $('ad-article'),
+  'allnews':        () => $('ad-allnews'),
+  'after-hero':     () => $('ad-bottom'),
+  'after-featured': () => $('cats-strip'),
+  'footer-top':     () => document.querySelector('footer'),
+  'before-footer':  () => document.querySelector('footer'),
 };
 
-/**
- * Apply a built-in ad banner to one of the 5 named slots.
- * Hides the slot element when data is empty or inactive.
- */
-export function _applyAdBanner(slot, data) {
-  const wrap  = document.getElementById('ad-' + slot);
-  const inner = document.getElementById('ad-' + slot + '-inner');
-  if (!wrap || !inner) return;
+// Shown when a banner is on but has nothing to show, so the space is never
+// silently blank.
+const _emptyHtml = () => `<button type="button" class="ad-empty" onclick="openContactModal()">
+  مساحة إعلانية متاحة. تواصل معنا للإعلان هنا</button>`;
 
-  if (!data || !data.active) {
-    wrap.style.display = 'none';
-    wrap.classList.remove('active');
-    return;
-  }
+const _size = v => /%$/.test(String(v)) ? String(v) : (parseFloat(v) > 0 ? parseFloat(v) + 'px' : '');
 
-  wrap.style.display = 'block';
-  wrap.classList.add('active');
+/** Fill one banner box from its panel data. */
+function _fill(box, d) {
+  const link = safeUrl(d.linkUrl);
+  const src  = String(d.videoUrl || d.imageUrl || '').trim();
+  const text = d.text ? `<p class="ad-text">${escHtml(d.text)}</p>` : '';
+  const html = d.videoUrl ? `<video src="${escHtml(src)}" autoplay muted loop playsinline></video>`
+    : d.imageUrl ? `<img src="${escHtml(src)}" alt="${escHtml(d.text || 'إعلان')}">`
+    : d.html ? cleanHtml(d.html) : text;
+  box.innerHTML = html || _emptyHtml();
+  // A picture or video that fails to load gives way to the text.
+  if (src) box.firstElementChild.addEventListener('error', () => { box.innerHTML = text || _emptyHtml(); });
 
-  if (data.width) {
-    wrap.style.maxWidth = (/%$/.test(String(data.width))) ? data.width : data.width + 'px';
-  }
-  if (data.height && data.height !== 'auto') {
-    wrap.style.minHeight = String(data.height).endsWith('px') ? data.height : data.height + 'px';
-  }
-  if (data.marginTop    != null && !isNaN(data.marginTop))    { wrap.style.marginTop    = data.marginTop + 'px'; }
-  if (data.marginBottom != null && !isNaN(data.marginBottom)) { wrap.style.marginBottom = data.marginBottom + 'px'; }
-
-  inner.innerHTML = '';
-  if (data.videoUrl) {
-    inner.innerHTML = `<video src="${escHtml(data.videoUrl)}" autoplay muted loop playsinline
-      style="width:100%;max-height:250px;object-fit:cover;border-radius:inherit"></video>`;
-  } else if (data.imageUrl) {
-    inner.innerHTML = `<img src="${escHtml(data.imageUrl)}" alt=""
-      style="width:100%;max-height:250px;object-fit:cover">`;
-  } else if (data.html) {
-    inner.innerHTML = cleanHtml(data.html);
-  } else if (data.text) {
-    inner.innerHTML = `<div class="ad-banner-text"
-      style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${escHtml(data.text)}</div>`;
-  }
-
-  const link = safeUrl(data.linkUrl);
-  if (link) {
-    inner.style.cursor = 'pointer';
-    inner.onclick = () => window.open(link, '_blank', 'noopener');
-  } else {
-    inner.style.cursor = '';
-    inner.onclick = null;
-  }
+  box.style.maxWidth  = _size(d.width);
+  box.style.minHeight = _size(d.height);
+  box.classList.toggle('ad-link', !!link && !!html);
+  box.onclick = link && html ? () => window.open(link, '_blank', 'noopener') : null;
 }
 
-/**
- * Apply custom admin-defined banners (بانرات مخصصة إضافية).
- *
- * ROOT CAUSE FIX: .ad-banner has display:none in CSS by default.
- * Custom banner wrappers use inline display:block so CSS default doesn't hide them.
- * Missing slot keys (after-featured, footer-top) added to anchors map.
- */
+/** Show or hide one of the five built-in banners. */
+export function _applyAdBanner(slot, data) {
+  const wrap  = $('ad-' + slot);
+  const inner = $('ad-' + slot + '-inner');
+  if (!wrap || !inner) return;
+  const on = !!data?.active;
+  wrap.style.display = on ? 'block' : 'none';
+  if (!on) { inner.innerHTML = ''; return; }
+  const margin = v => v == null || v === '' || isNaN(v) ? '' : Number(v) + 'px';
+  wrap.style.marginTop    = margin(data.marginTop);
+  wrap.style.marginBottom = margin(data.marginBottom);
+  _fill(inner, data);
+}
+
+/** Show the extra banners, one group per position. */
 export function _applyCustomBanners(banners) {
-  if (!Array.isArray(banners)) return;
-
-  // Remove all previous custom wrappers so we re-render from scratch on every call
   document.querySelectorAll('.custom-banner-wrap').forEach(el => el.remove());
+  const groups = new Map();
+  (Array.isArray(banners) ? banners : []).filter(b => b?.active).forEach(b => {
+    const slot = _ANCHORS[b.slot] ? b.slot : 'top';
+    groups.set(slot, [...(groups.get(slot) || []), b]);
+  });
 
-  // Group active banners by slot
-  const bySlot = {};
-  banners
-    .filter(b => b && b.active !== false)
-    .forEach(b => {
-      const s = b.slot || b.location || 'top';
-      if (!bySlot[s]) bySlot[s] = [];
-      bySlot[s].push(b);
-    });
-
-  Object.entries(bySlot).forEach(([slot, slotBanners]) => {
-    const anchorFn = _CUSTOM_BANNER_ANCHORS[slot];
-    if (!anchorFn) {
-      console.warn('[Ads] Unknown custom banner slot:', slot);
-      return;
-    }
-    const anchor = anchorFn();
-    if (!anchor) {
-      console.warn('[Ads] Anchor element not found for slot:', slot);
-      return;
-    }
-
-    // One wrapper per slot — holds all banners for that slot
+  groups.forEach((list, slot) => {
+    const anchor = _ANCHORS[slot]();
+    if (!anchor) return;
     const wrap = document.createElement('div');
     wrap.className = 'custom-banner-wrap';
-
-    // KEY FIX: use inline display:block — do NOT use .ad-banner class
-    // because .ad-banner { display:none } in CSS and only shows with .active class
-    const stackMode = slotBanners[0]?.stackMode || 'below';
-    wrap.style.cssText = [
-      'max-width:1280px',
-      'margin:16px auto',
-      'padding:0 2rem',
-      stackMode === 'beside'
-        ? 'display:flex;flex-wrap:wrap;gap:12px'
-        : 'display:block',
-    ].join(';');
-
-    // Build and append each banner element
-    slotBanners.forEach(b => {
-      const el = document.createElement('div');
-      el.className = 'ad-banner-inner';
-      el.style.cssText = [
-        'border-radius:14px',
-        'overflow:hidden',
-        'border:1px solid var(--border-dim)',
-        'background:var(--dark-3)',
-        'min-height:80px',
-        'display:flex',
-        'align-items:center',
-        'justify-content:center',
-        'position:relative',
-        'flex:1 1 auto',
-        'margin-bottom:8px',
-      ].join(';');
-
-      if (b.width)  el.style.maxWidth  = /%$/.test(String(b.width))  ? b.width  : b.width  + 'px';
-      if (b.height && !isNaN(Number(b.height))) el.style.minHeight = b.height + 'px';
-
-      if (b.videoUrl) {
-        el.innerHTML = `<video src="${escHtml(b.videoUrl)}" autoplay muted loop playsinline
-          style="width:100%;max-height:250px;object-fit:cover"></video>`;
-      } else if (b.imageUrl) {
-        el.innerHTML = `<img src="${escHtml(b.imageUrl)}" alt=""
-          style="width:100%;max-height:250px;object-fit:cover">`;
-      } else if (b.html) {
-        el.innerHTML = cleanHtml(b.html);
-      } else if (b.text) {
-        el.innerHTML = `<div style="padding:16px;text-align:center;font-size:14px;color:var(--text)">${escHtml(b.text)}</div>`;
-      } else {
-        // Banner active but no content yet — show placeholder so admin knows it's working
-        el.innerHTML = `<div style="padding:16px;text-align:center;font-size:12px;color:var(--text-dim)">
-          إعلان نشط — أضف صورة أو نصاً من لوحة التحكم</div>`;
-      }
-
-      const link = safeUrl(b.linkUrl);
-      if (link) {
-        el.style.cursor = 'pointer';
-        el.onclick = () => window.open(link, '_blank', 'noopener');
-      }
-
-      wrap.appendChild(el);
+    if (list.some(b => b.stackMode === 'beside')) wrap.classList.add('beside');
+    list.forEach(b => {
+      const box = document.createElement('div');
+      box.className = 'ad-banner-inner';
+      _fill(box, b);
+      wrap.append(box);
     });
-
-    // Insert the wrapper in the correct position relative to anchor
-    if (anchor.tagName === 'FOOTER') {
-      // footer-top / before-footer: insert immediately before the footer
-      anchor.parentNode.insertBefore(wrap, anchor);
-    } else {
-      // All other slots: insert immediately after the anchor element
-      anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
-    }
+    if (anchor.tagName === 'FOOTER') { wrap.classList.add('wrap'); anchor.before(wrap); }
+    else anchor.after(wrap);
   });
 }

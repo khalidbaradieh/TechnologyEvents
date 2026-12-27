@@ -75,6 +75,20 @@ body.nav-collapsed .nav-links.mobile-open a { padding: 11px 0; box-shadow: none;
 body.nav-collapsed .nav-mobile-contact { display: block; }
 body.nav-collapsed #contact-nav-btn { display: none; }
 
+/* ─── MOVING NEWS STRIP ─── */
+#site-ticker { display: flex; align-items: center; gap: 18px; min-height: 48px; padding-inline: max(32px, calc((100vw - 1176px) / 2)); background: var(--dark); border-bottom: 1px solid var(--border-dim); }
+.ticker-label { flex: none; font: 600 16px/1.5 var(--font-head); color: var(--brand); }
+.ticker-track { flex: 1; min-width: 0; overflow: hidden; }
+.ticker-run { display: flex; width: max-content; animation: ticker var(--ticker-time, 60s) linear infinite; }
+.ticker-run ul { flex: none; display: flex; margin: 0; padding: 0; list-style: none; }
+.ticker-run li { white-space: nowrap; font-size: 15px; padding-block: 11px; padding-inline-end: 44px; }
+.ticker-run a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.ticker-track:hover .ticker-run, .ticker-track:focus-within .ticker-run, #site-ticker.paused .ticker-run { animation-play-state: paused; }
+#site-ticker .icon-btn { flex: none; margin-inline-end: -12px; }
+#site-ticker .on-play, #site-ticker.paused .on-pause { display: none; }
+#site-ticker.paused .on-play { display: block; }
+@keyframes ticker { to { transform: translateX(var(--ticker-shift, 0)); } }
+
 /* ─── BREAKING ─── */
 #breaking-bar { display: none; background: var(--urgent); color: #fff; }
 #breaking-bar.visible { display: flex; align-items: center; justify-content: space-between; padding-inline: max(32px, calc((100vw - 1176px) / 2)); }
@@ -194,6 +208,20 @@ body.english .btn-back svg { transform: scaleX(-1); }
 /* ─── ADS ─── */
 .ad-banner { display: none; margin-block: 24px; }
 .ad-banner-inner, #ad-article { overflow: hidden; background: var(--dark-3); }
+.ad-banner-inner { margin-inline: auto; }
+#ad-top-inner { min-height: var(--ad-top-height, auto); }
+#ad-bottom-inner { min-height: var(--ad-bottom-height, auto); }
+#ad-grid-inner { min-height: var(--ad-grid-height, auto); }
+#ad-article-inner { min-height: var(--ad-article-height, auto); }
+#ad-allnews-inner { min-height: var(--ad-allnews-height, auto); }
+.ad-banner-inner > img, .ad-banner-inner > video, #ad-article-inner > img, #ad-article-inner > video { display: block; width: 100%; max-height: 250px; object-fit: cover; }
+.ad-text { padding: 26px 20px; text-align: center; font-size: 18px; font-weight: 500; }
+.ad-empty { display: block; width: 100%; min-height: 84px; padding: 20px; border: 1px dashed var(--border); background: none; color: var(--text-muted); font-size: 16px; }
+.ad-empty:hover { color: var(--text); border-color: var(--brand); }
+.ad-link { cursor: pointer; }
+.custom-banner-wrap { display: grid; gap: 12px; margin-block: 24px; }
+.custom-banner-wrap.beside { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.custom-banner-wrap > .ad-banner-inner { width: 100%; }
 #ad-article { margin-top: 32px; }
 .ad-label { font-size: 13px; color: var(--text-dim); padding: 6px 14px; }
 
@@ -265,6 +293,7 @@ footer .footer-inner { padding-block: 44px 36px; }
   .search-box.mobile-expanded input { display: block; flex: 1; width: 100%; font-size: 16px; }
   .search-box.mobile-expanded input::placeholder { color: #53696B; }
   #breaking-bar.visible { padding-inline: 18px 6px; }
+  #site-ticker { padding-inline: 18px; gap: 12px; }
 
   .lead { grid-template-columns: 1fr; margin-inline: -18px; min-height: 0; }
   .lead img { height: 240px; }
@@ -305,11 +334,14 @@ footer .footer-inner { padding-block: 44px 36px; }
   .footer-brand { grid-column: 1 / -1; }
 }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { overflow-x: auto; }
+  #ticker-pause { display: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ─── PRINT: the article only ─── */
 @media print {
-  .site-head, main, .newsletter, footer, #breaking-bar, #scroll-top, #reading-progress, .article-topbar,
+  .site-head, main, .newsletter, footer, #breaking-bar, #site-ticker, .custom-banner-wrap, #scroll-top, #reading-progress, .article-topbar,
   .article-share, .article-comments-section, .article-related, #ad-article, #contact-us-btn, .custom-news-section { display: none !important; }
   body { background: #fff; overflow: visible !important; }
   #article-page { position: static; overflow: visible; }
