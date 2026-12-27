@@ -130,7 +130,10 @@ export function _applyIdentitySettings(identity) {
   }
   const fav = document.getElementById('site-favicon');
   if (fav) {
-    if (identity.logoImage) {
+    if (identity.logoImage === '/assets/img/logo.svg') {
+      fav.setAttribute('type', 'image/svg+xml');
+      fav.setAttribute('href', '/assets/img/icon.svg'); // square, without the small points
+    } else if (identity.logoImage) {
       fav.setAttribute('type', _faviconMimeFromDataUrl(identity.logoImage));
       fav.setAttribute('href', identity.logoImage);
     } else {

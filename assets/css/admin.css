@@ -959,3 +959,8 @@
 .side-list-row .hint { flex: 1; min-width: 200px; font-size: 12px; line-height: 1.7; color: var(--text-dim); }
 .side-list-row .hint[data-state="on"] { color: var(--green); }
 .side-list-row .hint[data-state="empty"] { color: var(--orange); font-weight: 600; }
+
+.login-logo-icon:has(img), .sidebar-logo-icon:has(img) { width: auto; background: none; border-radius: 0; }
+.login-logo-icon img, .sidebar-logo-icon img { display: block; height: 100%; }
+body:not(.light) .login-logo-icon img { content: url(/assets/img/logo-dark.svg); }
+.sidebar-logo:has(img) + .sidebar-subtitle { padding-inline-start: 0; margin-inline-start: 0; padding-right: 64px; margin-right: 0; }

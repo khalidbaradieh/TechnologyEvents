@@ -143,7 +143,7 @@ function startFirebaseListeners() {
     try {
       const cacheable = Object.assign({}, s);
       if (cacheable.identity && cacheable.identity.logoImage && cacheable.identity.logoImage.length > 2000) {
-        cacheable.identity = Object.assign({}, cacheable.identity, { logoImage: '' });
+        cacheable.identity = Object.assign({}, cacheable.identity, { logoImage: '', logoIcon: '' }); // keep the page's own logo until the picture arrives
       }
       localStorage.setItem('atq_cache_site', JSON.stringify(cacheable));
     } catch (_) { /* silent */ }

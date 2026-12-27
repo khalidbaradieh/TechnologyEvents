@@ -2811,7 +2811,7 @@ function saveLoginScreen() {
 function applyLoginScreenFromCache() {
   const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
   const setText = (id, txt) => { const el = document.getElementById(id); if (el && txt) el.textContent = txt; };
-  setText('login-logo-icon',   s.icon);
+  if (s.icon !== 'ت') setText('login-logo-icon', s.icon); // the letter was the logo before the drawing
   setText('login-logo-text',   s.brand);
   setText('login-title-text',  s.title);
   setText('login-user-label',  s.userLabel);
@@ -3122,7 +3122,7 @@ function resetNavMenu() {
 
 
 // ─── IDENTITY SETTINGS (logo + brand name) ─────────────────────────
-const _IDENTITY_DEFAULTS = { logoIcon: 'ت', brandName: 'العلوم والتقنية', logoImage: '' };
+const _IDENTITY_DEFAULTS = { logoIcon: 'ت', brandName: 'العلوم والتقنية', logoImage: '/assets/img/logo.svg' };
 
 function loadIdentitySettings() {
   const id = (_siteSettingsCache && _siteSettingsCache.identity) || {};
@@ -3131,7 +3131,7 @@ function loadIdentitySettings() {
   const imgEl   = document.getElementById('id-logo-image');
   if (iconEl)  iconEl.value  = id.logoIcon  || _IDENTITY_DEFAULTS.logoIcon;
   if (brandEl) brandEl.value = id.brandName || _IDENTITY_DEFAULTS.brandName;
-  if (imgEl)   imgEl.value   = id.logoImage || '';
+  if (imgEl)   imgEl.value   = id.logoImage ?? _IDENTITY_DEFAULTS.logoImage;
   _refreshIdentityPreview();
 }
 
@@ -3146,7 +3146,7 @@ function _refreshIdentityPreview() {
   // Main preview (right of "معاينة" label) — show image if present, else emoji/letter
   if (previewI) {
     if (hasImage) {
-      previewI.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
+      previewI.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:contain">`;
       previewI.style.background = 'var(--dark-3)';
     } else {
       previewI.innerHTML = '';
@@ -3158,7 +3158,7 @@ function _refreshIdentityPreview() {
   // File-input preview box
   if (uploadP) {
     if (hasImage) {
-      uploadP.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:cover">`;
+      uploadP.innerHTML = `<img src="${escHtml(imgEl.value)}" alt="logo" style="width:100%;height:100%;object-fit:contain">`;
     } else {
       uploadP.innerHTML = '🖼';
     }
@@ -3187,7 +3187,7 @@ function restoreIdentityDefaults() {
   const imgEl   = document.getElementById('id-logo-image');
   if (iconEl)  iconEl.value  = _IDENTITY_DEFAULTS.logoIcon;
   if (brandEl) brandEl.value = _IDENTITY_DEFAULTS.brandName;
-  if (imgEl)   imgEl.value   = '';
+  if (imgEl)   imgEl.value   = _IDENTITY_DEFAULTS.logoImage;
   saveIdentitySettings();
   showToast('تم استعادة الهوية الافتراضية');
 }
