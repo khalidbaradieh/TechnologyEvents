@@ -5,5 +5,5 @@ Disallow: /api/
 Disallow: /search
 Disallow: /saved
 
-Sitemap: https://technology-events.vercel.app/sitemap.xml
-Sitemap: https://technology-events.vercel.app/news-sitemap.xml
+Sitemap: https://scitech-news.vercel.app/sitemap.xml
+Sitemap: https://scitech-news.vercel.app/news-sitemap.xml
