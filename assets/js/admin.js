@@ -14,6 +14,7 @@ import {
 import {
   initSections, initAdminSections, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
+import { initWorkflow, STATUS, PENDING, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
@@ -80,7 +81,8 @@ async function _fbSetNews(item) {
     if (!d.id) return;
     await setDoc(_newsDoc(d.id), d);
     siteChanged();
-  } catch(e) { _fbWriteFailed('setNews', e); }
+    return true;
+  } catch(e) { _fbWriteFailed('setNews', e); return false; }
 }
 
 // Delete one news article doc: news/{id}
@@ -448,36 +450,6 @@ const RBAC_PAGE_MAP = _ENGINE_PERM_PAGE_MAP;
 // News sub-tab permissions — imported from rbac-engine.js
 const NEWS_SUBTAB_PERMS = _ENGINE_NEWS_SUBTAB_PERMS;
 
-// ── Workflow status definitions ─────────────────────────────────
-// Each status maps to: who can set it, badge color, and display label
-const NEWS_WORKFLOW = {
-  'مسودة':         { label:'مسودة',          color:'var(--text-dim)',  bg:'rgba(255,255,255,0.06)', icon:'📝', setBy:['*'] },
-  'مقدم':          { label:'مقدم للمراجعة',   color:'var(--orange)',         bg:'color-mix(in srgb,var(--orange) 12%,transparent)',  icon:'📨', setBy:['writer','supervisor','editor','admin','manager'] },
-  'قيد المراجعة':  { label:'قيد المراجعة',   color:'var(--accent)',   bg:'color-mix(in srgb,var(--accent) 12%,transparent)', icon:'🔍', setBy:['supervisor','editor','admin','manager'] },
-  'يحتاج تعديل':  { label:'يحتاج تعديل',    color:'var(--red)',      bg:'color-mix(in srgb,var(--red) 12%,transparent)',  icon:'↩️', setBy:['supervisor','editor','admin','manager'] },
-  'معتمد':         { label:'معتمد',          color:'var(--purple)',   bg:'color-mix(in srgb,var(--purple) 12%,transparent)',icon:'✅', setBy:['editor','admin','manager'] },
-  'مجدول':         { label:'مجدول',          color:'var(--accent)',        bg:'color-mix(in srgb,var(--accent) 12%,transparent)', icon:'🗓', setBy:['editor','admin','manager'] },
-  'منشور':         { label:'منشور',          color:'var(--green)',    bg:'color-mix(in srgb,var(--green) 12%,transparent)', icon:'🌐', setBy:['editor','admin','manager'] },
-  'مرفوض':         { label:'مرفوض',          color:'var(--red)',      bg:'color-mix(in srgb,var(--red) 12%,transparent)',  icon:'❌', setBy:['supervisor','editor','admin','manager'] },
-  'مؤرشف':         { label:'مؤرشف',          color:'var(--text-dim)', bg:'rgba(255,255,255,0.06)',icon:'🗃', setBy:['admin','manager'] },
-};
-
-// Statuses that constitute "pending review" — shown in approval queue
-const PENDING_STATUSES = ['مقدم','قيد المراجعة'];
-
-// Get allowed workflow statuses for current user
-function _getAllowedStatuses() {
-  const session = _loadRbacSession();
-  if (!session) return [];
-  const roles = _loadRoles();
-  const perms = _getEffectivePerms(session, roles);
-  if (perms.includes('*')) return Object.keys(NEWS_WORKFLOW);
-  const roleId = session.roleId;
-  return Object.entries(NEWS_WORKFLOW)
-    .filter(([, def]) => def.setBy.includes('*') || def.setBy.includes(roleId))
-    .map(([status]) => status);
-}
-
 // Statuses that lock an article from writer edits entirely
 const WRITER_LOCKED_STATUSES = ['قيد المراجعة', 'معتمد', 'مجدول', 'منشور'];
 
@@ -499,25 +471,14 @@ function _canEditArticle(article) {
   return true;
 }
 
-// Check if current user can change the status of an article
-function _canSetStatus(article, targetStatus) {
-  if (!article) return false;
-  const allowed = _getAllowedStatuses();
-  if (!allowed.includes(targetStatus)) return false;
-  // Writers cannot approve/publish their own articles
-  if (['معتمد','منشور'].includes(targetStatus)) {
-    const session = _loadRbacSession();
-    if (session) {
-      const myName = _curUser ? _curUser.name : session.name;
-      const isOwn = article.author === myName || article.createdBy === session.username;
-      if (isOwn && !_hasPerm('approve_articles')) return false;
-    }
-  }
-  return true;
+/** Written by this member? */
+function _isOwn(n) {
+  const session = _loadRbacSession(), me = [_curUser?.name, _curUser?.username, session?.name, session?.username].filter(Boolean);
+  return me.includes(n.author) || me.includes(n.createdBy);
 }
 
 // Record an audit event on an article
-function _auditStamp(article, action, extra) {
+function _auditStamp(article, action, extra = {}) {
   const session = _loadRbacSession();
   const who     = _curUser ? _curUser.name : (session ? session.name : 'النظام');
   const role    = (() => {
@@ -531,8 +492,7 @@ function _auditStamp(article, action, extra) {
   if (!article.audit) article.audit = [];
 
   // Fix 3: richer audit event with role + optional extra detail
-  const event = { action, who, role, ts };
-  if (extra) event.detail = String(extra).substring(0, 200);
+  const event = { action, who, role, ts, ...extra };
 
   article.audit.unshift(event);
 
@@ -546,7 +506,7 @@ function _auditStamp(article, action, extra) {
   if (action === 'create')    { article.createdBy  = who; article.createdAt  = ts; }
   if (action === 'edit')      { article.editedBy   = who; article.editedAt   = ts; }
   if (action === 'approve')   { article.approvedBy = who; article.approvedAt = ts; }
-  if (action === 'publish')   { article.publishedBy= who; article.publishedAt= ts; }
+  if (action === 'publish')   { article.publishedBy= event.who; article.publishedAt= ts; }
   if (action === 'reject')    { article.rejectedBy = who; article.rejectedAt = ts; }
   if (action === 'submit')    { article.submittedBy= who; article.submittedAt= ts; }
 }
@@ -636,8 +596,8 @@ function applyRolePermissions() {
     });
   }
 
-  // «نظرة عامة» repeats the statistics page, so it is only for members who cannot open that
-  document.querySelector('.nav-item[data-page="overview"]').classList.toggle('rbac-hidden', !allowed || allowed.includes('analytics'));
+  // «نظرة عامة» is only for a member whose role opens no other page
+  document.querySelector('.nav-item[data-page="overview"]').classList.toggle('rbac-hidden', !allowed || allowed.length > 0);
 
   // ── 2. data-perm buttons/elements ─────────────────────────
   document.querySelectorAll('[data-perm]').forEach(el => {
@@ -666,22 +626,14 @@ function applyRolePermissions() {
     const activePage = document.querySelector('.page.active');
     if (activePage) {
       const activeId = activePage.id.replace(/^page-/, '');
-      if (!allowed.includes(activeId)) {
-        const overviewItem = document.querySelector('.sidebar-nav .nav-item[data-page="overview"], .sidebar-nav .nav-item[onclick*="overview"]');
-        if (typeof showPage === 'function') showPage('overview', overviewItem);
+      if (!allowed.includes(activeId) && activeId !== 'account') {
+        openPage(_firstPage());
       }
     }
   }
 
   // ── 5. Writers: if no publish permission, hide status options ─
   if (!_hasPerm('publish_articles')) {
-    const statusSel = document.getElementById('n-status');
-    if (statusSel) {
-      Array.from(statusSel.options).forEach(opt => {
-        const restricted = ['منشور','معتمد','مجدول','مؤرشف'];
-        opt.disabled = restricted.includes(opt.value);
-      });
-    }
     // Show writer note in modal
     const writerNote = document.getElementById('n-status-writer-note');
     if (writerNote) writerNote.style.display = 'block';
@@ -689,10 +641,6 @@ function applyRolePermissions() {
     const writerInfo = document.getElementById('news-writer-info');
     if (writerInfo) writerInfo.style.display = 'block';
   } else {
-    const statusSel = document.getElementById('n-status');
-    if (statusSel) {
-      Array.from(statusSel.options).forEach(opt => { opt.disabled = false; });
-    }
     const writerNote = document.getElementById('n-status-writer-note');
     if (writerNote) writerNote.style.display = 'none';
     const writerInfo = document.getElementById('news-writer-info');
@@ -704,8 +652,8 @@ function applyRolePermissions() {
   if (filterStatSel && filterStatSel.options.length <= 4) {
     // Rebuild with full workflow statuses
     filterStatSel.innerHTML = '<option value="كل الحالات">كل الحالات</option>' +
-      Object.entries(NEWS_WORKFLOW).map(([s, def]) =>
-        `<option value="${escHtml(s)}">${escHtml(def.icon)} ${escHtml(def.label)}</option>`
+      Object.entries(STATUS).map(([s, def]) =>
+        `<option value="${escHtml(s)}">${escHtml(def.label)}</option>`
       ).join('');
   }
 
@@ -809,9 +757,7 @@ function initDashboard() {
   setTimeout(buildChart, 850);
   // Fix 2: init custom sections so Add News form checkboxes are always ready
   setTimeout(initAdminSections, 500);
-  // Show analytics as first page after login
-  const pages = _isFullAccess() ? null : _getRbacAllowedPages();
-  window.openPage(!pages || pages.includes('analytics') ? 'analytics' : 'overview');
+  window.openPage(_firstPage());
   // Change 7: default to light theme unless user has explicitly chosen dark
   if (localStorage.getItem('atq_admin_theme') !== 'dark') {
     document.body.classList.add('light');
@@ -850,8 +796,8 @@ function showPage(id, el) {
   const isAdmin = _isFullAccess();
   if (!isAdmin) {
     const allowed = _getRbacAllowedPages();
-    // Every member has these two: the general view and their own account
-    if (allowed !== null && !allowed.includes(id) && !['overview', 'account'].includes(id)) {
+    // Every member has their own account; «نظرة عامة» only when the role opens nothing else
+    if (allowed !== null && !allowed.includes(id) && id !== 'account' && !(id === 'overview' && !allowed.length)) {
       if (typeof showToast === 'function') showToast('ليس لديك صلاحية الوصول إلى هذه الصفحة');
       return;
     }
@@ -882,6 +828,9 @@ function showPage(id, el) {
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
 
+/** The first page of the menu this role can open: statistics, or «إدارة الأخبار» for a writer. */
+const _firstPage = () => document.querySelector('.sidebar-nav .nav-item[data-page][onclick]:not(.rbac-hidden)')?.dataset.page || 'account';
+
 /** Open a page from a button inside another page. */
 window.openPage = id => showPage(id, document.querySelector(`.nav-item[data-page="${id}"]`));
 
@@ -908,13 +857,13 @@ function showNewsSubTab(tab) {
     const el = document.getElementById('news-sub-' + t);
     if (el) el.style.display = 'none';
     const btn = document.getElementById('ntab-' + t);
-    if (btn) { btn.className = 'btn-secondary'; btn.style.fontSize='13px'; btn.style.padding='7px 16px'; }
+    if (btn) { btn.classList.replace('btn-primary', 'btn-secondary'); btn.style.fontSize='13px'; btn.style.padding='7px 16px'; }
   });
   // Show requested
   const sub = document.getElementById('news-sub-' + tab);
   if (sub) sub.style.display = 'block';
   const btn = document.getElementById('ntab-' + tab);
-  if (btn) { btn.className = 'btn-primary'; btn.style.fontSize='13px'; btn.style.padding='7px 16px'; }
+  if (btn) { btn.classList.replace('btn-secondary', 'btn-primary'); btn.style.fontSize='13px'; btn.style.padding='7px 16px'; }
   // Load content if needed
   if (tab === 'fetch-news') { _updateApiStatus(); renderImport(); }
 }
@@ -924,45 +873,11 @@ function renderNewsTable(data) {
   const tbody = document.getElementById('news-tbody');
   const emptyState = document.getElementById('news-empty-state');
 
-  // ── Fix 4: مسودة only visible to its own author ─────────────
-  // ── Fix 1: queue statuses (مقدم / قيد المراجعة / يحتاج تعديل)
-  //           only visible in إدارة الأخبار if published, scheduled, or draft-own
-  const session      = _loadRbacSession();
-  const canSeeAll    = !session || _hasPerm('edit_any_article') || _hasPerm('view_analytics');
-  // Statuses that belong ONLY in قائمة الاعتماد, not إدارة الأخبار
-  const QUEUE_ONLY   = new Set(['مقدم','قيد المراجعة','يحتاج تعديل','مرفوض','مؤرشف']);
-
-  const myName = _curUser ? _curUser.name : (session ? session.name : '');
-  const myUser = _curUser ? _curUser.username : (session ? session.username : '');
-
-  // Statuses the writer ALWAYS sees for their OWN articles (for feedback awareness)
-  const WRITER_FEEDBACK_VISIBLE = new Set(['مرفوض','يحتاج تعديل']);
-
-  data = data.filter(n => {
-    if (n.fromReader && canSeeAll && n.status !== 'مؤرشف') return true; // a reviewed reader's article is always found here
-    const isOwn = (n.author === myName || n.createdBy === myUser);
-    // Fix 1: مرفوض / يحتاج تعديل → writer sees ONLY their own (for feedback)
-    if (WRITER_FEEDBACK_VISIBLE.has(n.status)) {
-      if (canSeeAll) return true;   // managers see all
-      return isOwn;                  // writers only see their own rejected/revision
-    }
-    // All other queue statuses → never in إدارة الأخبار
-    if (QUEUE_ONLY.has(n.status)) return false;
-    // Fix 2: مسودة → only own author (canSeeAll bypasses for managers)
-    if (n.status === 'مسودة') {
-      return canSeeAll || isOwn;
-    }
-    // منشور / مجدول / مجدول - تم النشر → all with access
-    return true;
-  });
-
-  // Additional ownership filter for non-managers (keeps only own articles)
-  if (!canSeeAll && _curUser) {
-    data = data.filter(n =>
-      n.author === myName ||
-      n.createdBy === myUser
-    );
-  }
+  // Members who edit or follow everything see every story; the others see their own.
+  // Archived stories are shown only when the status filter asks for them.
+  const canSeeAll = _hasPerm('edit_any_article') || _hasPerm('view_analytics');
+  const archive   = document.getElementById('news-filter-status').value === 'مؤرشف';
+  data = data.filter(n => (canSeeAll || _isOwn(n)) && (n.status === 'مؤرشف') === archive);
 
   // ── Category restriction ────────────────────────────────────
   const allowedCats = _currentAllowedCats();
@@ -1027,90 +942,57 @@ function renderNewsTable(data) {
       const place = [n.pin === 'hero' && 'مثبّت في البانر', n.pin === 'latest' && 'مثبّت في آخر الأخبار', ...markedListNames(n)]
         .filter(Boolean).map(t => `<span style="color:var(--brand);font-size:12px;margin-left:6px">${t}</span>`).join('');
 
-      // ── Full workflow status badge ─────────────────────────
-      const wf = NEWS_WORKFLOW[n.status] || NEWS_WORKFLOW['مسودة'];
-      // Fix 8: clickable badge when منشور — opens article on public site
-      // Also show 'مجدول - تم النشر' badge for auto-published scheduled articles
+      // What readers see now, and who brought the story here (admin-workflow.js)
       const isPublished = n.status === 'منشور';
-      const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? 'مجدول - تم النشر' : null;
-      const displayLabel = schedLabel || (wf.icon + ' ' + wf.label);
-      const statusBadge = isPublished
-        ? `<a href="/article/${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
-        : `<span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>`;
-
-      // ── Review note tooltip if present ─────────────────────
-      const reviewTooltip = n.reviewNote
-        ? `<div title="${escHtml(n.reviewNote)}" style="font-size:12px;color:var(--orange);margin-top:2px;cursor:help;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">💬 ${escHtml(n.reviewNote)}</div>`
-        : '';
-
-      // ── Audit info ─────────────────────────────────────────
-      const people = [n.approvedBy && `اعتمد: ${n.approvedBy}`, n.publishedBy && n.publishedBy !== n.approvedBy && `نشر: ${n.publishedBy}`].filter(Boolean);
-      if (!people.length && n.createdBy) people.push(`أنشأ: ${n.createdBy}`);
-      if (n.status === 'مجدول' && n.scheduledAt) people.push(`الموعد: ${whenText(n.scheduledAt)}`);
-      const auditInfo = people.length ? `<div style="font-size:12px;color:var(--text-dim)">${escHtml(people.join('، '))}</div>` : '';
+      const reviewTooltip = n.reviewNote ? `<div class="flow-review" title="${escHtml(n.reviewNote)}">${escHtml(n.reviewNote)}</div>` : '';
 
       const inLatest   = latestTitles.has(n.title);
       const inBreaking = breakingTitles.has(n.title);
 
       // Ownership-aware edit button — respects status lock
       const canEditThis = _canEdit && _canEditArticle(n);
-      // For own articles that are locked: show lock icon instead of edit button
-      const isOwnButLocked = !_hasPerm('edit_any_article') && !canEditThis && (() => {
-        const session = _loadRbacSession();
-        const myName = _curUser ? _curUser.name : session?.name;
-        return (n.author === myName || n.createdBy === session?.username) && WRITER_LOCKED_STATUSES.includes(n.status);
-      })();
+      // Own story that can no longer be changed: say why there is no edit button
+      const isOwnButLocked = !canEditThis && _isOwn(n) && WRITER_LOCKED_STATUSES.includes(n.status);
 
-      const breakBtn = !_canBreak ? '' : inBreaking
+      const breakBtn = !isPublished || !_canBreak ? '' : inBreaking
         ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);font-size:12px" title="موجود في العاجل">⚡ ✓</button>`
         : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 7%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent);font-size:12px">⚡</button>`;
 
-      const latestBtn = !_canTicker ? '' : inLatest
+      const latestBtn = !isPublished || !_canTicker ? '' : inLatest
         ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 15%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,transparent);font-size:12px" title="موجود في شريط أبرز العناوين. اضغط لإزالته">📰 ✓</button>`
         : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 7%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent);font-size:12px" title="إضافة إلى شريط أبرز العناوين">📰</button>`;
 
       // Change 1: writer role cannot toggle comments (no publish/approve permission)
-      const commentBtn = !_canComments ? '' : n.commentsEnabled === false
+      const commentBtn = !isPublished || !_canComments ? '' : n.commentsEnabled === false
         ? `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:12px;background:color-mix(in srgb,var(--red) 8%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent)" title="تعليقات مغلقة">💬✗</button>`
         : `<button class="btn-view" onclick="toggleNewsComments(${toNum(n.id)})" style="font-size:12px;background:color-mix(in srgb,var(--green) 8%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 20%,transparent)" title="تعليقات مفعّلة">💬✓</button>`;
 
       const editBtn = canEditThis
         ? `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px">✏️</button>`
         : isOwnButLocked
-        ? `<span title="${escHtml(NEWS_WORKFLOW[n.status]?.label || n.status)} — المقال مقفل" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
+        ? `<span title="${escHtml(STATUS[n.status]?.label || n.status)}: لا يمكن تعديله الآن" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
         : '';
       const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:12px">🗑</button>` : '';
-
-      // Quick-approve button for reviewers (supervisor/editor+)
-      const canApprove = _hasPerm('approve_articles');
-      const quickApproveBtn = canApprove && ['مقدم','قيد المراجعة'].includes(n.status)
-        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:5px 8px" title="اعتماد سريع">✅</button>`
-        : '';
-      const quickPublishBtn = _hasPerm('publish_articles') && n.status === 'معتمد'
-        ? `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:5px 8px;background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)" title="نشر سريع">🌐</button>`
-        : '';
-      const quickRejectBtn = _hasPerm('review_articles') && PENDING_STATUSES.includes(n.status)
-        ? `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:5px 8px" title="إرجاع للتعديل">↩️</button>`
-        : '';
 
       return `<tr>
         <td class="tick-cell"><input type="checkbox" value="${toNum(n.id)}" aria-label="تحديد: ${escHtml(n.title)}" ${_picked.has(toNum(n.id)) ? 'checked' : ''} onchange="pickNews(this)"></td>
         <td>
           <div class="td-title">${badge}${place}${escHtml(n.title)}</div>
-          ${auditInfo}
+          <div class="flow-by">${statusLine(n)}</div>
         </td>
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}${n.fromReader ? '<div style="color:var(--text-dim)">قارئ</div>' : ''}</td>
         <td dir="ltr" style="color:var(--text-dim);font-size:12px;text-align:right;white-space:nowrap">${listDate(n)}</td>
         <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
-          ${statusBadge}
+          ${statusBadge(n)}
           ${reviewTooltip}
         </td>
-        <td>
+        <td class="flow-cell">
           <div class="actions" style="flex-wrap:wrap;gap:3px">
-            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${latestBtn}${breakBtn}${commentBtn}${delBtn}
+            ${moveButtons(n)}${previewButton(n)}${historyButton(n)}
           </div>
+          <div class="actions" style="flex-wrap:wrap;gap:3px;margin-top:4px">${editBtn}${latestBtn}${breakBtn}${commentBtn}${delBtn}</div>
         </td>
       </tr>`;
     }).join('');
@@ -1120,10 +1002,6 @@ function renderNewsTable(data) {
   // Update approval queue badge after rendering
   _updateApprovalBadge();
 }
-
-// «مجدول»: kept as an exact moment, because the server's clock is in another time zone than yours.
-const whenText  = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${[d.getDate(), d.getMonth() + 1, d.getFullYear()].map(x => String(x).padStart(2, '0')).join('/')} ${d.toTimeString().slice(0, 5)}`; };
-const whenField = iso => { const d = new Date(iso || NaN); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 
 /** 27/12/2026, for the list of stories. */
 const listDate = n => {
@@ -1155,9 +1033,11 @@ window.bulkComments = open => {
 };
 window.bulkArchiveNews = () => {
   const list = newsData.filter(n => _picked.has(n.id));
-  if (!_hasPerm('publish_articles') || !list.length || !confirm(`نقل ${list.length} أخبار إلى الأرشيف؟ تختفي من الموقع، ويمكنك إعادتها من «قائمة الاعتماد» ← «مؤرشف».`)) return;
-  list.forEach(n => { n.status = 'مؤرشف'; _auditStamp(n, 'archive'); _fbSetNews(n); });
-  _picked.clear(); saveAll(); filterNews(); showToast(`نُقل إلى الأرشيف: ${list.length}`);
+  const ready = list.filter(n => nextStatuses(n).includes('مؤرشف')), rest = list.length - ready.length;
+  if (!ready.length) { showToast('لا يمكن أرشفة الأخبار المحددة. الخبر المجدول أو الذي قيد المراجعة يُقرَّر أولاً'); return; }
+  if (!confirm(`نقل ${ready.length} أخبار إلى الأرشيف؟ تختفي من الموقع، ويمكنك استعادتها من «قائمة الاعتماد» ← «مؤرشف».${rest ? ` ويبقى ${rest} كما هو لأنه لم يُقرَّر بعد.` : ''}`)) return;
+  ready.forEach(n => { const from = n.status; applyMove(n, from, 'مؤرشف'); _leaveStrips(n, from); _fbSetNews(n); });
+  _picked.clear(); saveAll(); filterNews(); renderApprovalQueue(); showToast(`نُقل إلى الأرشيف: ${ready.length}`);
 };
 window.bulkDeleteNews = () => {
   const ids = [..._picked];
@@ -1185,41 +1065,16 @@ function filterNews(q) {
   renderNewsTable(filtered);
 }
 
-// ── Quick status change from table row (no modal needed) ────────
-function quickSetStatus(id, targetStatus) {
-  const n = newsData.find(x => x.id === id);
-  if (!n) return;
-  // RBAC: check ownership + permission to set this status
-  if (!_canSetStatus(n, targetStatus)) {
-    showToast('ليس لديك صلاحية تغيير هذه الحالة'); return;
-  }
-  // Writers cannot approve/publish own articles
-  if (['معتمد','منشور'].includes(targetStatus) && !_hasPerm('approve_articles')) {
-    showToast('لا يمكنك نشر أو اعتماد مقالك بنفسك'); return;
-  }
-  const prevStatus = n.status;
-  const action = targetStatus === 'منشور' ? 'publish' : targetStatus === 'معتمد' ? 'approve'
-    : targetStatus === 'مرفوض' ? 'reject' : targetStatus === 'مقدم' ? 'submit' : 'edit';
-  n.status = targetStatus;
-  // Fix 3: include review note and previous status as detail for full traceability
-  const qs_detail = [
-    prevStatus !== targetStatus ? `من: ${prevStatus}` : '',
-    (targetStatus === 'مرفوض' || targetStatus === 'يحتاج تعديل') && n.reviewNote ? `ملاحظة: ${n.reviewNote}` : '',
-  ].filter(Boolean).join(' | ') || undefined;
-  _auditStamp(n, action, qs_detail);
-  _fbSetNews(n);
-  saveAll();
-  renderNewsTable(newsData);
-  renderApprovalQueue();
-  _updateApprovalBadge();
-  const wf = NEWS_WORKFLOW[targetStatus] || {};
-  showToast(`تم تغيير الحالة إلى: ${wf.label || targetStatus}`);
+/** A story that leaves the site leaves the two moving strips too. */
+function _leaveStrips(n, from) {
+  if (from !== 'منشور' || n.status === 'منشور') return;
+  if (_hasPerm('manage_ticker'))   { latestData   = latestData.filter(l => l.text !== n.title);   renderLatest(); }
+  if (_hasPerm('manage_breaking')) { breakingData = breakingData.filter(b => b.text !== n.title); renderBreaking(); }
 }
-window.quickSetStatus = quickSetStatus;
 
 // ── Update approval queue badge count ─────────────────────────
 function _updateApprovalBadge() {
-  const pending = newsData.filter(n => PENDING_STATUSES.includes(n.status));
+  const cats = _currentAllowedCats(), pending = newsData.filter(n => ['مقدم', 'قيد المراجعة'].includes(n.status) && (!cats || cats.includes(n.cat)));
   const badge = document.getElementById('approval-queue-badge');
   const navBadge = document.getElementById('news-pending-badge');
   const totalPending = pending.length, waiting = totalPending + waitingSubmissions();
@@ -1258,37 +1113,21 @@ window.aqSetTab = aqSetTab;
 function renderApprovalQueue() {
   if (!['review_articles', 'approve_articles', 'publish_articles', 'view_audit_log'].some(_hasPerm)) return;
 
-  const canApprove  = _hasPerm('approve_articles');
-  const canReview   = _hasPerm('review_articles');
-  const canPublish  = _hasPerm('publish_articles');
-  const canViewLogs = _hasPerm('manage_users') || _hasPerm('view_analytics') || _hasPerm('view_audit_log');
   const allowedCats = _currentAllowedCats();
 
-  // All queue articles (any status that's not مسودة/منشور/مجدول)
-  const QUEUE_ALL = ['مقدم','قيد المراجعة','يحتاج تعديل','معتمد','مرفوض','مؤرشف'];
-  const allQueue  = newsData.filter(n => {
-    if (!QUEUE_ALL.includes(n.status)) return false;
-    if (allowedCats && !allowedCats.includes(n.cat)) return false;
-    return true;
-  });
-
-  // Update counters
-  const counts = { pending: 0, approved: 0, rejected: 0, archived: 0, log: 0 };
-  allQueue.forEach(n => {
-    if (['مقدم','قيد المراجعة','يحتاج تعديل'].includes(n.status)) counts.pending++;
-    else if (n.status === 'معتمد')  counts.approved++;
-    else if (n.status === 'مرفوض') counts.rejected++;
-    else if (n.status === 'مؤرشف') counts.archived++;
-  });
-  // Log count = total unique audit events across all queue articles
-  counts.log = allQueue.reduce((s, n) => s + (n.audit ? n.audit.length : 0), 0);
+  const mine = newsData.filter(n => !allowedCats || allowedCats.includes(n.cat));
+  const TABS = {
+    pending:  { statuses: PENDING,             none: 'لا توجد مقالات بانتظار المراجعة' },
+    approved: { statuses: ['معتمد', 'مجدول'],  none: 'لا توجد مقالات معتمدة تنتظر النشر' },
+    rejected: { statuses: ['مرفوض'],           none: 'لا توجد مقالات مرفوضة' },
+    archived: { statuses: ['مؤرشف'],           none: 'لا توجد مقالات مؤرشفة' },
+  };
+  const inTab = tab => mine.filter(n => TABS[tab].statuses.includes(n.status));
 
   const setCount = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-  setCount('aq-count-submitted', counts.pending);
-  setCount('aq-count-approved',  counts.approved);
-  setCount('aq-count-rejected',  counts.rejected);
-  setCount('aq-count-archived',  counts.archived);
-  setCount('aq-count-log',       counts.log);
+  setCount('aq-count-submitted', inTab('pending').length);
+  for (const tab of ['approved', 'rejected', 'archived']) setCount('aq-count-' + tab, inTab(tab).length);
+  setCount('aq-count-log', mine.reduce((sum, n) => sum + (n.audit?.length || 0), 0));
 
   const list  = document.getElementById('approval-queue-list');
   const empty = document.getElementById('approval-queue-empty');
@@ -1303,251 +1142,29 @@ function renderApprovalQueue() {
     return;
   }
 
-  // ── TAB: Activity Log ───────────────────────────────────────
+  // ── TAB: every step of every story ──────────────────────────
   if (_aqActiveTab === 'log') {
-    // Flatten all audit events, sort latest first
-    const events = [];
-    allQueue.forEach(n => {
-      (n.audit || []).forEach(ev => {
-        events.push({ ...ev, articleId: n.id, articleTitle: n.title, articleStatus: n.status });
-      });
-    });
-    events.sort((a, b) => new Date(b.ts) - new Date(a.ts));
-
-    if (!events.length) {
-      list.innerHTML = '';
-      if (empty) { empty.style.display = 'block'; if (emptyMsg) emptyMsg.textContent = 'لا توجد أنشطة مسجلة بعد'; }
-      return;
-    }
+    list.innerHTML = activityHtml(mine) || '<p class="stats-empty">لا توجد خطوات مسجلة بعد.</p>';
     if (empty) empty.style.display = 'none';
-
-    const ACTION_LABELS = {
-      create: 'أنشأ المقال', edit: 'عدّل المقال', submit: 'قدّم للمراجعة',
-      approve: 'اعتمد المقال', reject: 'رفض المقال', publish: 'نشر المقال',
-      status: 'غيّر الحالة', archive: 'أرشف المقال',
-    };
-    const ACTION_COLORS = {
-      create:'var(--text-dim)', edit:'var(--accent)', submit:'var(--orange)',
-      approve:'var(--purple)', reject:'var(--red)', publish:'var(--green)',
-      status:'var(--brand)', archive:'var(--text-dim)',
-    };
-
-    list.innerHTML = events.map(ev => {
-      const label  = ACTION_LABELS[ev.action] || ev.action;
-      const color  = ACTION_COLORS[ev.action] || 'var(--text-dim)';
-      const dt     = new Date(ev.ts);
-      const dtStr  = isNaN(dt) ? ev.ts : dt.toLocaleString('ar-EG', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
-      return `<div style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
-        <div style="width:8px;height:8px;border-radius:50%;background:${escHtml(color)};flex-shrink:0;margin-top:6px"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;color:var(--text);margin-bottom:2px">
-            <strong>${escHtml(ev.who || '—')}</strong> <span style="color:${escHtml(color)}">${escHtml(label)}</span>
-          </div>
-          <div style="font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(ev.articleTitle)}">${escHtml(ev.articleTitle)}</div>
-        </div>
-        <div style="font-size:12px;color:var(--text-dim);flex-shrink:0;text-align:left">${escHtml(dtStr)}</div>
-      </div>`;
-    }).join('');
     return;
   }
 
-  // ── TABS: Pending / Approved / Rejected / Archived ──────────
-  const tabFilter = {
-    pending:  n => ['مقدم','قيد المراجعة','يحتاج تعديل'].includes(n.status),
-    approved: n => n.status === 'معتمد',
-    rejected: n => n.status === 'مرفوض',
-    archived: n => n.status === 'مؤرشف',
-  };
-  const emptyLabels = {
-    pending:  'لا توجد مقالات بانتظار المراجعة',
-    approved: 'لا توجد مقالات معتمدة حالياً',
-    rejected: 'لا توجد مقالات مرفوضة',
-    archived: 'لا توجد مقالات مؤرشفة',
-  };
-
-  let queue = allQueue.filter(tabFilter[_aqActiveTab] || (() => true));
-
-  // Sort: pending by priority order + newest first; others by newest first
-  if (_aqActiveTab === 'pending') {
-    const priorityOrder = ['مقدم','قيد المراجعة','يحتاج تعديل'];
-    queue.sort((a, b) => {
-      const ai = priorityOrder.indexOf(a.status);
-      const bi = priorityOrder.indexOf(b.status);
-      if (ai !== bi) return ai - bi;
-      return (Number(b.id)||0) - (Number(a.id)||0);
-    });
-  } else {
-    queue.sort((a, b) => (Number(b.id)||0) - (Number(a.id)||0));
-  }
-
-  if (!queue.length) {
-    list.innerHTML = '';
-    if (empty) { empty.style.display = 'block'; if (emptyMsg) emptyMsg.textContent = emptyLabels[_aqActiveTab] || 'لا توجد مقالات'; }
-    return;
-  }
-  if (empty) empty.style.display = 'none';
-
-  list.innerHTML = queue.map(n => {
-    const wf = NEWS_WORKFLOW[n.status] || {};
-    const canEditThis = _canEditArticle(n);
-
-    // Time since submission
-    const submittedAt = n.submittedAt || n.createdAt || '';
-    let timeWaiting = '';
-    if (submittedAt) {
-      const mins = Math.floor((Date.now() - new Date(submittedAt).getTime()) / 60000);
-      timeWaiting = mins < 60 ? `منذ ${mins} دقيقة`
-        : mins < 1440 ? `منذ ${Math.floor(mins/60)} ساعة`
-        : `منذ ${Math.floor(mins/1440)} يوم`;
-    }
-
-    // Action buttons by tab
-    let actionBtns = '';
-    if (_aqActiveTab === 'pending') {
-      if (n.status === 'مقدم' && canReview) {
-        actionBtns += `<button class="btn-view" onclick="quickSetStatus(${toNum(n.id)},'قيد المراجعة')" style="font-size:12px;padding:6px 12px;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)">بدء المراجعة</button>`;
-      }
-      if (canApprove) {
-        actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'معتمد')" style="font-size:12px;padding:6px 12px">اعتماد</button>`;
-      }
-      if (canReview) {
-        actionBtns += `<button class="btn-secondary" onclick="quickSetStatus(${toNum(n.id)},'يحتاج تعديل')" style="font-size:12px;padding:6px 12px;color:var(--orange);border-color:color-mix(in srgb,var(--orange) 30%,transparent)">↩️ إرجاع</button>`;
-        actionBtns += `<button class="btn-del" onclick="quickSetStatus(${toNum(n.id)},'مرفوض')" style="font-size:12px;padding:6px 12px">رفض</button>`;
-      }
-    }
-    if (_aqActiveTab === 'approved' && canPublish) {
-      actionBtns += `<button class="btn-approve" onclick="quickSetStatus(${toNum(n.id)},'منشور')" style="font-size:12px;padding:6px 12px;background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)">نشر</button>`;
-    }
-    if (canEditThis) {
-      actionBtns += `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px;padding:6px 12px">✏️</button>`;
-    }
-
-    // Fix 3: History (ⓘ) button — visible to managers/admins
-    const historyBtn = canViewLogs
-      ? `<button onclick="showArticleHistory(${toNum(n.id)})" title="سجل المقال" style="background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 9px;cursor:pointer;font-size:14px;color:var(--text-dim)">ⓘ</button>`
-      : '';
-
-    // Review note
-    const reviewNoteHtml = n.reviewNote
-      ? `<div style="background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 20%,transparent);border-radius:var(--radius);padding:8px 12px;margin-top:8px;font-size:12px;color:var(--orange)">ملاحظة المراجع: ${escHtml(n.reviewNote)}</div>`
-      : '';
-
-    // Last audit stamp
-    const lastAudit = n.audit && n.audit[0]
-      ? `<span style="font-size:12px;color:var(--text-dim)">${escHtml(n.audit[0].who)} · ${escHtml(new Date(n.audit[0].ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</span>`
-      : '';
-
-    return `<div style="background:var(--dark-3);border:1px solid ${escHtml(wf.color ? `color-mix(in srgb,${wf.color} 40%,transparent)` : 'var(--border-dim)')};border-radius:var(--radius);padding:18px;transition:.15s">
-      <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-            <span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>
-            ${n.priority === 'عاجل' ? '<span style="font-size:12px;color:var(--red);font-weight:700">● عاجل</span>' : ''}
-          </div>
-          <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;line-height:1.4">${escHtml(n.title)}</div>
-          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-dim)">
-            <span>✍️ ${escHtml(n.author)}</span>
-            <span>📂 ${escHtml(n.cat)}</span>
-            ${timeWaiting ? `<span>⏱ ${escHtml(timeWaiting)}</span>` : ''}
-            ${lastAudit}
-          </div>
-          ${reviewNoteHtml}
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;align-items:center">
-          ${historyBtn}
-          ${actionBtns}
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+  // ── The other tabs: what waits for a decision comes first ───
+  const { statuses, none } = TABS[_aqActiveTab];
+  const queue = inTab(_aqActiveTab).sort((a, b) => statuses.indexOf(a.status) - statuses.indexOf(b.status) || Number(b.id) - Number(a.id));
+  if (empty) empty.style.display = queue.length ? 'none' : 'block';
+  if (emptyMsg) emptyMsg.textContent = none;
+  list.innerHTML = queue.map(n => `<article class="flow-card" style="--state:${STATUS[n.status].color}">
+    <div>
+      <header>${statusBadge(n)}${n.priority === 'عاجل' ? '<span style="color:var(--red);font-weight:700">عاجل</span>' : ''}<span class="flow-by">${statusLine(n)}</span></header>
+      <h4>${escHtml(n.title)}</h4>
+      <p>${escHtml(n.cat)}، بقلم ${escHtml(n.author)}${n.fromReader ? ' (قارئ)' : ''}</p>
+      ${n.reviewNote ? `<p class="flow-review">ملاحظة المراجع: ${escHtml(n.reviewNote)}</p>` : ''}
+    </div>
+    <footer>${moveButtons(n)}${_canEditArticle(n) ? `<button class="flow-btn" onclick="editNews(${toNum(n.id)})">قراءة وتعديل</button>` : ''}${previewButton(n)}${historyButton(n)}</footer>
+  </article>`).join('');
 }
 window.renderApprovalQueue = renderApprovalQueue;
-
-// Fix 3: Show full article history with rich detail in modal
-function showArticleHistory(id) {
-  const n = newsData.find(x => x.id === id);
-  if (!n) return;
-  const modal      = document.getElementById('aq-history-modal');
-  const histContent = document.getElementById('aq-history-content');
-  if (!modal || !histContent) return;
-
-  const ACTION_LABELS = {
-    create: 'إنشاء المقال',     edit: 'تعديل المحتوى',
-    submit: 'تقديم للمراجعة',   approve: 'اعتماد المقال',
-    reject: 'رفض المقال',        publish: 'نشر المقال',
-    status: 'تغيير الحالة',     archive: 'أرشفة المقال',
-    delete: 'حذف المقال',        schedule: 'جدولة النشر',
-  };
-  const ACTION_COLORS = {
-    create: 'var(--text-dim)',  edit: 'var(--accent)',
-    submit: 'var(--orange)',    approve: 'var(--purple)',
-    reject: 'var(--red)',       publish: 'var(--green)',
-    status: 'var(--brand)',      archive: 'var(--text-dim)',
-    delete: 'var(--red)',       schedule: 'var(--accent)',
-  };
-  const ACTION_ICONS = {
-    create: '📝', edit: '✏️', submit: '📨', approve: '✅',
-    reject: '❌', publish: '🌐', status: '🔄', archive: '📦',
-    delete: '🗑', schedule: '🗓',
-  };
-
-  const audit = n.audit && n.audit.length ? [...n.audit] : [];
-  audit.sort((a, b) => new Date(b.ts) - new Date(a.ts));
-
-  // Current status info
-  const wfCur = NEWS_WORKFLOW[n.status] || {};
-  const curStatusBadge = `<span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);background:${escHtml(wfCur.bg||'color-mix(in srgb,var(--brand) 10%,transparent)')};color:${escHtml(wfCur.color||'var(--brand)')};">${escHtml(wfCur.icon||'')} ${escHtml(wfCur.label||n.status)}</span>`;
-
-  histContent.innerHTML = `
-    <div style="background:var(--dark-3);border-radius:var(--radius);padding:14px;margin-bottom:16px">
-      <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px;line-height:1.4">${escHtml(n.title)}</div>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin-bottom:8px">
-        <span>✍️ ${escHtml(n.author||'—')}</span>
-        <span>📂 ${escHtml(n.cat||'—')}</span>
-        ${n.createdAt ? `<span>أُنشئ: ${escHtml(new Date(n.createdAt).toLocaleDateString('ar-EG'))}</span>` : ''}
-        ${n.publishedAt ? `<span>نُشر: ${escHtml(new Date(n.publishedAt).toLocaleDateString('ar-EG'))}</span>` : ''}
-      </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <span style="font-size:12px;color:var(--text-dim)">الحالة الحالية:</span>
-        ${curStatusBadge}
-      </div>
-    </div>
-
-    <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">سجل الأحداث (${escHtml(audit.length)})</div>
-
-    ${audit.length ? audit.map((ev, idx) => {
-      const label  = ACTION_LABELS[ev.action] || ev.action;
-      const color  = ACTION_COLORS[ev.action] || 'var(--text-dim)';
-      const icon   = ACTION_ICONS[ev.action]  || '•';
-      const dt     = new Date(ev.ts);
-      const dtStr  = isNaN(dt) ? (ev.ts||'') : dt.toLocaleString('ar-EG', {
-        year:'numeric', month:'long', day:'numeric', weekday:'short',
-        hour:'2-digit', minute:'2-digit'
-      });
-      const isLast = idx === audit.length - 1;
-      return `<div style="display:flex;gap:0;align-items:stretch">
-        <div style="display:flex;flex-direction:column;align-items:center;width:28px;flex-shrink:0">
-          <div style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,${escHtml(color)} 13%,transparent);border:2px solid ${escHtml(color)};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${escHtml(icon)}</div>
-          ${!isLast ? `<div style="width:2px;flex:1;background:var(--border-dim);margin:4px 0"></div>` : ''}
-        </div>
-        <div style="flex:1;padding:0 0 ${escHtml(isLast?'0':'16px')} 14px">
-          <div style="font-size:13px;color:var(--text);margin-bottom:2px">
-            <strong style="color:${escHtml(color)}">${escHtml(label)}</strong>
-            ${ev.role ? `<span style="font-size:12px;color:var(--text-dim);margin-right:6px">بواسطة ${escHtml(ev.who||'—')} (${escHtml(ev.role)})</span>` : `<span style="font-size:12px;color:var(--text-dim)"> · ${escHtml(ev.who||'—')}</span>`}
-          </div>
-          <div style="font-size:12px;color:var(--text-dim);margin-bottom:${escHtml(ev.detail?'4px':'0')}">${escHtml(dtStr)}</div>
-          ${ev.detail ? `<div style="font-size:12px;color:var(--text-muted);background:var(--dark-4);border-radius:var(--radius);padding:6px 10px;border-right:3px solid ${escHtml(color)}">${escHtml(ev.detail)}</div>` : ''}
-        </div>
-      </div>`;
-    }).join('') : `<div style="color:var(--text-dim);font-size:13px;text-align:center;padding:32px">
-      <div style="font-size:32px;margin-bottom:8px">📭</div>
-      لا توجد سجلات بعد — ستُسجَّل الأحداث تلقائياً من الآن
-    </div>`}
-  `;
-
-  modal.style.display = 'flex';
-}
-window.showArticleHistory = showArticleHistory;
 
 function resetNewsForm() {
   _review = null;
@@ -1572,6 +1189,7 @@ function resetNewsForm() {
   // Reset review note + schedule
   const rnEl = document.getElementById('n-review-note'); if(rnEl) rnEl.value='';
   const sdEl = document.getElementById('n-schedule-date'); if(sdEl) sdEl.value='';
+  document.getElementById('n-review-said').hidden = true;
   const rnGrp = document.getElementById('n-review-note-group'); if(rnGrp) rnGrp.style.display='none';
   const sdGrp = document.getElementById('n-schedule-group');   if(sdGrp) sdGrp.style.display='none';
 
@@ -1590,11 +1208,6 @@ function resetNewsForm() {
 
   // ── RBAC: set safe default status by role ──────────────────
   _populateStatusDropdown(null);
-  const stEl = document.getElementById('n-status');
-  if (stEl) {
-    const defaultStatus = _hasPerm('publish_articles') ? 'منشور' : 'مسودة';
-    stEl.value = defaultStatus;
-  }
 
   // ── Setup modal buttons for new article ────────────────────
   _setupNewsModalButtons(null);
@@ -1642,27 +1255,17 @@ function saveNews() {
 
   const requestedStatus = document.getElementById('n-status').value;
 
-  // ── RBAC check 3: enforce status permissions ───────────────
-  const existingForStatus = _review ? _review.story : eid ? newsData.find(n => n.id == eid) : null;
-  const dummyArticle = existingForStatus || { author: _curUser ? _curUser.name : '' };
-  if (!_canSetStatus(dummyArticle, requestedStatus)) {
-    showToast('ليس لديك صلاحية تعيين هذه الحالة');
-    // Force to safe status for role
-    const safeStatus = _hasPerm('publish_articles') ? requestedStatus : 'مسودة';
-    document.getElementById('n-status').value = safeStatus;
-    return;
-  }
-
-  // ── RBAC check 4: writers cannot self-approve ─────────────
-  if (['معتمد','منشور'].includes(requestedStatus) && !_hasPerm('approve_articles')) {
-    showToast('لا يمكنك نشر أو اعتماد مقالك بنفسك');
-    document.getElementById('n-status').value = 'مقدم';
-    return;
+  // ── The status must be a step this member can take (admin-workflow.js) ──
+  const before = _review ? _review.story : eid ? newsData.find(n => n.id == eid) : null, from = before?.status || '';
+  if (requestedStatus !== from && !nextStatuses(before).includes(requestedStatus)) { showToast('ليس لديك صلاحية لهذه الحالة'); return; }
+  const noteEl = document.getElementById('n-review-note');
+  if (requestedStatus !== from && ['يحتاج تعديل', 'مرفوض'].includes(requestedStatus) && !noteEl.value.trim()) {
+    showToast(requestedStatus === 'مرفوض' ? 'اكتب سبب الرفض' : 'اكتب ما المطلوب تعديله'); noteEl.focus(); return;
   }
 
   // A scheduled story needs a time that has not passed, or it would never appear.
   const when = document.getElementById('n-schedule-date'), time = new Date(when.value || NaN);
-  if (requestedStatus === 'مجدول' && (isNaN(time) || (time <= Date.now() && when.value !== whenField(existingForStatus?.scheduledAt)))) {
+  if (requestedStatus === 'مجدول' && (isNaN(time) || (time <= Date.now() && when.value !== toField(before?.scheduledAt)))) {
     showToast(isNaN(time) ? 'اختر تاريخ النشر ووقته' : 'اختر موعداً لم يمضِ بعد'); when.focus(); return;
   }
 
@@ -1685,7 +1288,7 @@ function saveNews() {
     thumbnail:  document.getElementById('n-thumbnail').value,
     navCat:     document.getElementById('n-nav-cat')?.value || '',
     // Review note (supervisor feedback to writer)
-    reviewNote: document.getElementById('n-review-note')?.value || '',
+    reviewNote: document.getElementById('n-review-note-group').style.display === 'none' ? before?.reviewNote || '' : noteEl.value.trim(),
     // Scheduled date
     scheduledAt: isNaN(time) ? '' : time.toISOString(),
     // Custom sections: spread in the per-section flags (section_<id>: true/false)
@@ -1700,46 +1303,28 @@ function saveNews() {
   if (eid) {
     const idx = newsData.findIndex(n => n.id == eid);
     if (idx !== -1) {
-      obj.date   = newsData[idx].date || obj.date;
-      obj.views  = newsData[idx].views || obj.views;
-      obj.audit  = newsData[idx].audit || [];
-      obj.createdBy  = newsData[idx].createdBy;
-      obj.createdAt  = newsData[idx].createdAt;
-      // Determine audit action by status change
-      const prevStatus = newsData[idx].status;
-      const action = requestedStatus === 'منشور' ? 'publish'
-        : requestedStatus === 'معتمد' ? 'approve'
-        : requestedStatus === 'مرفوض' ? 'reject'
-        : requestedStatus === 'مقدم'  ? 'submit'
-        : 'edit';
-      _auditStamp(obj, action);
-      if (prevStatus === 'منشور' && requestedStatus === 'منشور') obj.updatedAt = new Date().toISOString(); // shown to readers
-      _syncStrips(newsData[idx].title, obj);
-      newsData[idx] = {...newsData[idx], ...obj};
-      obj.id = newsData[idx].id;
-      // If status changed to pending, show in approval queue
-      if (PENDING_STATUSES.includes(requestedStatus) && !PENDING_STATUSES.includes(prevStatus)) {
-        _updateApprovalBadge();
-        showToast('تم تقديم المقال للمراجعة');
-      } else {
-        showToast('تم تحديث الخبر');
-      }
+      const old = newsData[idx], n = { ...old, ...obj, date: old.date || obj.date, views: old.views || obj.views, audit: old.audit || [] };
+      n.status = old.status; n.scheduledPublished = old.scheduledPublished;
+      const changed = _whatChanged(old, n, requestedStatus);
+      if (changed.length) _auditStamp(n, 'edit', { changed });
+      if (requestedStatus !== old.status) applyMove(n, old.status, requestedStatus, { note: n.reviewNote, when: n.scheduledAt });
+      else if (n.status === 'منشور' && changed.some(c => ['العنوان', 'الملخص', 'النص', 'الصورة'].includes(c))) n.updatedAt = new Date().toISOString(); // shown to readers
+      _syncStrips(old.title, n);
+      newsData[idx] = n;
+      obj.id = n.id;
+      showToast(requestedStatus !== old.status ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? 'حُفظ التعديل' : 'لم يتغير شيء');
     }
     _fbSetNews(newsData[newsData.findIndex(n => n.id == obj.id || n.id == eid)]);
   } else {
     obj.id = Date.now();
-    _auditStamp(obj, requestedStatus === 'مقدم' ? 'submit' : 'create');
+    _auditStamp(obj, 'create', { to: 'مسودة' });
+    if (requestedStatus !== 'مسودة') applyMove(obj, 'مسودة', requestedStatus, { when: obj.scheduledAt });
     _syncStrips(title, obj);
     newsData.unshift(obj);
     _fbSetNews(obj);
-    if (requestedStatus === 'مقدم') {
-      _updateApprovalBadge();
-      showToast('تم تقديم المقال للمراجعة');
-    } else {
-      showToast('تم إضافة الخبر');
-    }
+    showToast(`أُضيف الخبر. ${STATUS[obj.status].next}`);
   }
-  renderNewsTable(newsData);
+  filterNews();
   saveAll();
   closeModal('news-modal');
   // Refresh approval queue if visible
@@ -1747,14 +1332,27 @@ function saveNews() {
   if (aqPage && aqPage.classList.contains('active')) renderApprovalQueue();
 }
 
+/** What an edit changed, in words, for the history. `_opened`: the texts as the editor showed them. */
+let _opened = {};
+function _whatChanged(old, now, status) {
+  const same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+  const list = a => JSON.stringify([...(a.lists || [])].sort()) + !!a.picked;
+  return [
+    !same(old.title, now.title) && 'العنوان', !same(_opened.excerpt, now.excerpt) && 'الملخص', !same(_opened.content, now.content) && 'النص',
+    !same(old.thumbnail, now.thumbnail) && 'الصورة', !same(old.photoCaption, now.photoCaption) && 'تعليق الصورة',
+    !same(old.cat, now.cat) && 'القسم', !same(old.author, now.author) && 'الكاتب', !same((old.tags || []).join(), (now.tags || []).join()) && 'الوسوم',
+    list(old) !== list(now) && 'القوائم', !same(old.pin, now.pin) && 'المكان في الصفحة الرئيسية', (old.priority === 'عاجل') !== (now.priority === 'عاجل') && 'علامة عاجل',
+    status === old.status && !same(old.reviewNote, now.reviewNote) && 'ملاحظة المراجع',
+    status === 'مجدول' && old.status === 'مجدول' && toField(old.scheduledAt) !== toField(now.scheduledAt) && 'موعد النشر',
+  ].filter(Boolean);
+}
+
 /** The decision about a reader's article: it becomes a story in the news list, with this status. */
 async function _saveReview(obj) {
   const { story, save } = _review, btn = document.getElementById('n-save-btn');
   if (btn.disabled) return; // already being saved
   const n = { ...story, ...obj, id: Date.now(), author: obj.author || story.author, date: story.date, audit: [...story.audit] };
-  const yes = ['منشور', 'مجدول', 'معتمد'].includes(n.status);
-  _auditStamp(n, yes ? 'approve' : n.status === 'مرفوض' ? 'reject' : 'edit');
-  if (n.status === 'منشور') _auditStamp(n, 'publish');
+  applyMove(n, 'مقدم', obj.status, { note: obj.reviewNote, when: obj.scheduledAt });
   btn.disabled = true;
   const saved = await save(n);
   btn.disabled = false;
@@ -1766,7 +1364,7 @@ async function _saveReview(obj) {
   closeModal('news-modal');
   if (_hasPerm('edit_any_article') || _hasPerm('view_analytics')) window.openPage('news');
   renderNewsTable(newsData); renderApprovalQueue();
-  showToast({ 'منشور': 'اعتُمدت المقالة ونُشرت', 'مجدول': `اعتُمدت المقالة، وتُنشر في ${whenText(n.scheduledAt)}`, 'معتمد': 'اعتُمدت المقالة. انشرها من قائمة الأخبار متى شئت', 'مرفوض': 'رُفضت المقالة' }[n.status] || 'حُفظت المقالة في قائمة الأخبار');
+  showToast(`حُفظ القرار. ${STATUS[n.status].next}`);
 }
 
 /** Put a story's title in the two moving strips, or take it out, as ticked in the form. */
@@ -1814,14 +1412,7 @@ function editNews(id) {
 
     // ── Status lock: writer cannot edit once locked ──────────
     if (WRITER_LOCKED_STATUSES.includes(n.status)) {
-      const wf = NEWS_WORKFLOW[n.status] || {};
-      const lockMessages = {
-        'قيد المراجعة': 'المقال قيد المراجعة حالياً — لا يمكن تعديله حتى يُرجعه المراجع',
-        'معتمد':        'المقال معتمد — لا يمكن تعديله بعد الاعتماد',
-        'مجدول':        '🗓 المقال مجدول للنشر — لا يمكن تعديله',
-        'منشور':        '🌐 المقال منشور — لا يمكن تعديله بعد النشر',
-      };
-      showToast(lockMessages[n.status] || `🔒 لا يمكن تعديل المقال في حالة: ${wf.label || n.status}`);
+      showToast(`لا يمكن تعديل الخبر وحالته «${STATUS[n.status]?.label || n.status}»`);
       return;
     }
   }
@@ -1861,12 +1452,19 @@ function _openEditor(n, review = null) {
 
   // ── Load review note ───────────────────────────────────────
   const reviewNoteEl = document.getElementById('n-review-note');
-  if (reviewNoteEl) reviewNoteEl.value = n.reviewNote || '';
+  if (reviewNoteEl) reviewNoteEl.value = ['يحتاج تعديل', 'مرفوض'].includes(n.status) ? n.reviewNote || '' : '';
+  // The reviewer's comment, in full, above everything else while the writer works on it
+  const said = document.getElementById('n-review-said'), by = (n.audit || []).find(e => e.note);
+  said.hidden = !n.reviewNote;
+  said.querySelector('strong').textContent = `${n.status === 'مرفوض' ? 'سبب الرفض' : 'المطلوب تعديله'}${by ? `، كتبه ${by.who}` : ''}`;
+  said.querySelector('p').textContent = n.reviewNote || '';
   _toggleReviewNoteField(n.status);
 
   // ── Load scheduled date ────────────────────────────────────
   const schedEl = document.getElementById('n-schedule-date');
-  if (schedEl) schedEl.value = whenField(n.scheduledAt);
+  if (schedEl) schedEl.value = toField(n.scheduledAt);
+
+  _opened = { content: rteGetContent(), excerpt: excerptGetContent() };
 
   // Load "also in" flags
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
@@ -1898,15 +1496,11 @@ function _openEditor(n, review = null) {
 function _populateStatusDropdown(existingArticle) {
   const sel = document.getElementById('n-status');
   if (!sel) return;
-  const allowed = _getAllowedStatuses();
-  const current = existingArticle ? existingArticle.status : 'مسودة';
-  // Always include current status even if not in allowed (can't change it, but can see it)
-  const options = Object.entries(NEWS_WORKFLOW).filter(([s]) =>
-    (allowed.includes(s) || s === current) && !(_review && ['مقدم', 'يحتاج تعديل', 'مؤرشف'].includes(s))
-  );
-  sel.innerHTML = options.map(([s, def]) =>
-    `<option value="${escHtml(s)}" ${escHtml(s === current ? 'selected' : '')} ${!allowed.includes(s) ? 'disabled style="color:var(--text-dim)"' : ''}>${escHtml(def.icon)} ${escHtml(def.label)}</option>`
-  ).join('');
+  // The status it has now, and the steps this member can take from it.
+  const now = _review ? null : existingArticle?.status, next = nextStatuses(existingArticle);
+  const options = [...new Set([now, ...next])].filter(Boolean);
+  sel.innerHTML = options.map(s => `<option value="${escHtml(s)}">${escHtml(STATUS[s]?.label || s)}</option>`).join('');
+  sel.value = now || ['منشور', 'معتمد', 'مسودة'].find(s => options.includes(s)) || options[0];
 }
 
 // ── Show/hide review note field based on status ──
@@ -1914,7 +1508,8 @@ function _toggleReviewNoteField(status) {
   const group = document.getElementById('n-review-note-group');
   const label = document.getElementById('n-review-note-label');
   if (!group) return;
-  if (['يحتاج تعديل','مرفوض'].includes(status)) {
+  // Written by reviewers only; the writer reads it at the top of the form
+  if (['يحتاج تعديل','مرفوض'].includes(status) && (_hasPerm('review_articles') || _hasPerm('approve_articles'))) {
     group.style.display = 'block';
     if (label) label.textContent = status === 'مرفوض' ? 'سبب الرفض' : 'ملاحظات التعديل المطلوب';
   } else {
@@ -1923,18 +1518,6 @@ function _toggleReviewNoteField(status) {
 }
 
 // ── Configure action buttons in modal footer based on role + article state ──
-/** What happens after saving with each status, shown under the choice. */
-const STATUS_NEXT = {
-  'منشور':        'يظهر على الموقع فور الحفظ، وفي القوائم التي تحددها أدناه.',
-  'مجدول':        'يظهر على الموقع وحده في الموعد الذي تحدده.',
-  'معتمد':        'لا يظهر على الموقع بعد. تجده في قائمة الأخبار، وتنشره بزر 🌐 متى شئت.',
-  'مسودة':        'لا يظهر على الموقع. تكمله لاحقاً من قائمة الأخبار.',
-  'مقدم':         'ينتظر المراجعة في قائمة الاعتماد.',
-  'قيد المراجعة': 'لا يظهر على الموقع. ينتظر القرار في قائمة الاعتماد.',
-  'يحتاج تعديل':  'يعود إلى الكاتب مع ملاحظاتك.',
-  'مرفوض':        'لا يُنشر، ويبقى في تبويب «مرفوض» في قائمة الاعتماد.',
-  'مؤرشف':        'يُخفى عن الموقع، ويبقى في تبويب «مؤرشف» في قائمة الاعتماد.',
-};
 function _setupNewsModalButtons(article) {
   // Change 4: modal footer simplified to Cancel + Save only.
   // Status workflow is controlled by الحاله dropdown.
@@ -1947,7 +1530,7 @@ function _setupNewsModalButtons(article) {
     statusSel.onchange = () => {
       _toggleReviewNoteField(statusSel.value);
       document.getElementById('n-schedule-group').style.display = statusSel.value === 'مجدول' ? 'block' : 'none';
-      document.getElementById('n-status-next').textContent = STATUS_NEXT[statusSel.value] || '';
+      document.getElementById('n-status-next').textContent = STATUS[statusSel.value]?.next || '';
     };
     statusSel.onchange();
   }
@@ -2634,7 +2217,7 @@ initSubmissions({
   review: (fields, save) => {
     const ts = fields.createdAt;
     const story = { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [],
-      status: _getAllowedStatuses().includes('منشور') && _hasPerm('publish_articles') ? 'منشور' : 'معتمد', audit: [{ action: 'submit', who: fields.author, role: 'قارئ', ts }] };
+      status: 'مقدم', audit: [{ action: 'submit', to: 'مقدم', who: fields.author, role: 'قارئ', ts }] };
     _openEditor(story, { story, save });
   },
   changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); },
@@ -2645,12 +2228,21 @@ initImport({
   openDraft: story => {
     if (!_hasPerm('add_articles')) { showToast('ليس لديك صلاحية إضافة الأخبار'); return false; }
     const n = { ...story, id: Date.now(), author: 'فريق التحرير', date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', status: 'مسودة', priority: 'عادي', thumbnail: '', imported: true };
-    _auditStamp(n, 'create'); newsData.unshift(n); _fbSetNews(n);
+    _auditStamp(n, 'create', { to: 'مسودة' }); newsData.unshift(n); _fbSetNews(n);
     showNewsSubTab('main'); renderNewsTable(newsData); editNews(n.id);
     return true;
   },
 });
 initVisitStats({ news: () => newsData, allowed: () => _hasPerm('view_analytics') });
+initWorkflow({
+  can: _hasPerm, canEdit: _canEditArticle, isOwn: _isOwn, stories: () => newsData, stamp: _auditStamp, toast: showToast, write: _fbSetNews,
+  read: async id => { const d = await getDoc(_newsDoc(id)); return d.exists() ? _readStory(d) : null; },
+  changed: (story, from) => {
+    const at = newsData.findIndex(n => n.id === story.id);
+    if (at !== -1) newsData[at] = story;
+    _leaveStrips(story, from); saveAll(); filterNews(); renderApprovalQueue();
+  },
+});
 initSideLists({
   read: () => _siteSettingsCache,
   save: list => _fbUpdateSite({ side_lists: list }),
@@ -4444,7 +4036,6 @@ window._loadRbacSession      = _loadRbacSession;
 window._loadRoles            = _loadRoles;
 window._updateNewsRoleBanner = _updateNewsRoleBanner;
 // Expose new workflow functions
-window.quickSetStatus        = quickSetStatus;
 window.renderApprovalQueue   = renderApprovalQueue;
 window._updateApprovalBadge  = _updateApprovalBadge;
 window.saveNewsAs             = saveNewsAs;
@@ -4474,7 +4065,7 @@ new BroadcastChannel('atq-panel').addEventListener('message', () => { if (_curUs
 // ================================================================
 // Change 2: SCHEDULED PUBLISHING
 // Checks all articles with status 'مجدول' on load and every minute.
-// Auto-publishes when scheduledAt <= now, sets status to 'مجدول - تم النشر'.
+// When the time comes, the story becomes «منشور».
 // ================================================================
 function _checkScheduledArticles() {
   if (!_curUser || !_hasPerm('publish_articles') || !_hasPerm('edit_any_article')) return;
@@ -4487,21 +4078,15 @@ function _checkScheduledArticles() {
     const scheduledTime = new Date(n.scheduledAt).getTime();
     if (isNaN(scheduledTime) || scheduledTime > now) return;
 
-    // ── Auto-publish: time has arrived ────────────────────────
-    // status = 'منشور' so the public site onSnapshot immediately shows it.
-    // scheduledPublished = true lets the admin table display 'مجدول - تم النشر' badge.
-    n.status           = 'منشور';
-    n.scheduledPublished = true;
-    n.publishedAt      = new Date().toLocaleDateString('ar-EG');
-    n.publishedBy      = 'النظام (نشر مجدول)';
+    applyMove(n, 'مجدول', 'منشور', { who: 'النظام', role: 'تلقائياً' });
     _fbSetNews(n);
     changed = true;
     console.info('[Scheduler] Auto-published:', n.title);
   });
   if (changed) {
     saveAll();
-    renderNewsTable(newsData);
-    showToast('تم النشر التلقائي للمقال المجدول');
+    filterNews(); renderApprovalQueue();
+    showToast('نُشر خبر مجدول في موعده');
   }
 }
 

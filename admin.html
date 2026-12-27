@@ -285,9 +285,6 @@
               <!-- Status filter -->
               <select class="filter-select" id="news-filter-status" onchange="filterNews()">
                 <option value="كل الحالات">كل الحالات</option>
-                <option>منشور</option>
-                <option>مسودة</option>
-                <option>مؤرشف</option>
               </select>
               <!-- add_articles permission required -->
               <button class="btn-primary" data-perm="add_articles" onclick="resetNewsForm(); openModal('news-modal')">
@@ -485,7 +482,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
             <div>
               <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">قائمة الاعتماد</div>
-              <div style="font-size:13px;color:var(--text-muted)">إدارة مسار المراجعة والنشر لجميع المقالات</div>
+              <div style="font-size:13px;color:var(--text-muted)">ما ينتظر قراراً، وما اعتُمد ولم يُنشر بعد. كل خطوة تُسجل في سجل المقال.</div>
             </div>
             <button class="btn-secondary" onclick="renderApprovalQueue()" style="font-size:12px;padding:7px 14px">تحديث</button>
           </div>
@@ -501,7 +498,7 @@
               <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-readers">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('approved')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">معتمد</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">معتمد ولم يُنشر</div>
               <div style="font-size:22px;font-weight:700;color:var(--purple)" id="aq-count-approved">0</div>
             </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('rejected')">
@@ -522,7 +519,7 @@
           <div id="aq-tabs" style="display:flex;gap:4px;border-bottom:2px solid var(--border-dim);margin-bottom:20px;overflow-x:auto">
             <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--brand);color:var(--brand);cursor:pointer;white-space:nowrap;margin-bottom:-2px">بانتظار المراجعة</button>
             <button id="aq-tab-readers"  onclick="aqSetTab('readers')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مقالات القراء</button>
-            <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد</button>
+            <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد ولم يُنشر</button>
             <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مرفوض</button>
             <button id="aq-tab-archived" onclick="aqSetTab('archived')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مؤرشف</button>
             <button id="aq-tab-log"      onclick="aqSetTab('log')"      class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">سجل الأنشطة</button>
@@ -536,17 +533,6 @@
             <div style="font-size:48px;margin-bottom:16px">📭</div>
             <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px" id="aq-empty-msg">لا توجد مقالات</div>
             <div style="font-size:13px;color:var(--text-muted)">ستظهر هنا المقالات المقدمة من الكتّاب فور تقديمها</div>
-          </div>
-
-          <!-- Article History Modal -->
-          <div id="aq-history-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9000;align-items:center;justify-content:center;padding:20px">
-            <div style="background:var(--dark-2);border:1px solid var(--border-dim);border-radius:var(--radius);max-width:520px;width:100%;max-height:80vh;overflow-y:auto">
-              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border-dim)">
-                <div style="font-size:15px;font-weight:700;color:var(--text)">سجل المقال</div>
-                <button onclick="document.getElementById('aq-history-modal').style.display='none'" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-dim)">✕</button>
-              </div>
-              <div id="aq-history-content" style="padding:20px;display:flex;flex-direction:column;gap:10px"></div>
-            </div>
           </div>
 
         </div><!-- /page-approval-queue -->
@@ -1342,6 +1328,25 @@
 ══════════════════════════════ -->
 
 <!-- News Modal -->
+<dialog id="flow-dialog" class="flow-dialog">
+  <form method="dialog">
+    <h3></h3>
+    <p class="flow-story"></p>
+    <p class="flow-text"></p>
+    <label class="flow-note form-group"><span class="form-label"></span><textarea class="form-textarea" name="note" maxlength="500" rows="3"></textarea></label>
+    <label class="flow-when form-group"><span class="form-label">تاريخ النشر ووقته</span><input class="form-input" type="datetime-local" name="when"></label>
+    <footer><button class="btn-secondary" value="no" formnovalidate>إلغاء</button><button class="btn-primary" value="yes"></button></footer>
+  </form>
+</dialog>
+<dialog id="preview-dialog" class="flow-dialog is-wide" aria-labelledby="preview-title">
+  <form method="dialog"><h3 id="preview-title" tabindex="-1" autofocus>معاينة الخبر</h3><button class="btn-secondary" value="no">إغلاق</button></form>
+  <div class="flow-body"></div>
+</dialog>
+<dialog id="history-dialog" class="flow-dialog" aria-labelledby="history-title">
+  <form method="dialog"><h3 id="history-title" tabindex="-1" autofocus>سجل المقال</h3><button class="btn-secondary" value="no">إغلاق</button></form>
+  <div class="flow-body"></div>
+</dialog>
+
 <div class="modal-overlay" id="news-modal">
   <div class="modal">
     <div class="modal-head">
@@ -1350,6 +1355,7 @@
     </div>
     <div class="modal-body">
       <input type="hidden" id="news-edit-id">
+      <div class="flow-said" id="n-review-said" hidden><strong></strong><p></p></div>
       <div class="form-group">
         <label class="form-label">عنوان الخبر *</label>
         <input class="form-input" id="n-title" placeholder="أدخل عنوان الخبر...">
@@ -1462,16 +1468,6 @@
         <div class="form-group">
           <label class="form-label">الحالة</label>
           <select class="form-select" id="n-status">
-            <!-- Options filtered by _getAllowedStatuses() when modal opens -->
-            <option value="مسودة">مسودة</option>
-            <option value="مقدم">مقدم للمراجعة</option>
-            <option value="قيد المراجعة">قيد المراجعة</option>
-            <option value="يحتاج تعديل">↩️ يحتاج تعديل</option>
-            <option value="معتمد">معتمد</option>
-            <option value="مجدول">مجدول</option>
-            <option value="منشور">منشور</option>
-            <option value="مرفوض">مرفوض</option>
-            <option value="مؤرشف">مؤرشف</option>
           </select>
           <div id="n-status-next" role="status" style="font-size:12px;color:var(--text-dim);margin-top:4px"></div>
           <!-- Shown to writers who cannot publish directly -->
@@ -1492,8 +1488,8 @@
 
       <!-- Rejection / revision note — shown when status is يحتاج تعديل or مرفوض -->
       <div class="form-group" id="n-review-note-group" style="display:none">
-        <label class="form-label" id="n-review-note-label">ملاحظات المراجعة</label>
-        <textarea class="form-textarea" id="n-review-note" placeholder="اكتب ملاحظاتك للكاتب..." style="min-height:60px"></textarea>
+        <label class="form-label" id="n-review-note-label" for="n-review-note">ملاحظات المراجعة</label>
+        <textarea class="form-textarea" id="n-review-note" maxlength="500" placeholder="اكتب ملاحظاتك للكاتب..." style="min-height:60px"></textarea>
       </div>
 
       <!-- Scheduled publish date — shown when status is مجدول -->

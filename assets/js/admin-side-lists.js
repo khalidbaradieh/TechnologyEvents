@@ -24,6 +24,7 @@ function _hint(l) {
   if (!l.active) return 'مخفية عن الزوار';
   const n = _shown(l);
   if (n) return `ظاهرة على الموقع الآن، عدد أخبارها: ${n}`;
+  if (l.id === 'readers') return 'يظهر عنوانها ورابط «شارك مقالتك» على الموقع. لا توجد فيها مقالات منشورة بعد';
   if (l.source === 'marked') return `لا تظهر على الموقع لأنها بلا أخبار. افتح خبراً منشوراً للتعديل وحدد خانة «${l.name}» لتظهر القائمة ولونها`;
   if (l.source === 'read')   return 'لا تظهر على الموقع حتى تُقرأ ثلاثة أخبار حديثة على الأقل';
   if (l.source === 'cat' && !l.cat) return 'لا تظهر على الموقع حتى تختار القسم';
@@ -89,7 +90,7 @@ window.updateSideList = (id, field, value) => {
     row.querySelector('input[maxlength]').value = now.name;
   }
   const saved = clean.find(x => x.id === id);
-  window.showToast?.(_state(saved) === 'empty' ? `تم الحفظ. لن تظهر «${saved.name}» على الموقع حتى تكون فيها أخبار` : 'تم الحفظ');
+  window.showToast?.(_state(saved) === 'empty' && id !== 'readers' ? `تم الحفظ. لن تظهر «${saved.name}» على الموقع حتى تكون فيها أخبار` : 'تم الحفظ');
 };
 window.addSideList = () => {
   const id = 'list_' + Date.now();
