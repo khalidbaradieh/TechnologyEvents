@@ -19,6 +19,7 @@ import {
 } from '/assets/js/admin-sections.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
+import { defaultPhoto } from '/modules/photos.js';
 import {
   signInMember, currentMember, listMembers, buildSession, watchMembership,
   signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
@@ -964,8 +965,9 @@ function renderNewsTable(data) {
     html += items.map(n => {
       const badge = n.priority==='عاجل'
         ? '<span style="color:var(--red);font-size:12px;margin-left:4px">● عاجل</span>'
-        : n.priority==='مميز'
-        ? '<span style="color:var(--brand);font-size:12px;margin-left:4px">مميز</span>' : '';
+        : '';
+      const place = [n.pin === 'hero' && 'مثبّت في البانر', n.pin === 'latest' && 'مثبّت في آخر الأخبار', n.picked && 'اختيارات المحرر']
+        .filter(Boolean).map(t => `<span style="color:var(--brand);font-size:12px;margin-left:6px">${t}</span>`).join('');
 
       // ── Full workflow status badge ─────────────────────────
       const wf = NEWS_WORKFLOW[n.status] || NEWS_WORKFLOW['مسودة'];
@@ -1034,7 +1036,7 @@ function renderNewsTable(data) {
 
       return `<tr>
         <td>
-          <div class="td-title">${badge}${escHtml(n.title)}</div>
+          <div class="td-title">${badge}${place}${escHtml(n.title)}</div>
           ${auditInfo}
         </td>
         <td>${escHtml(n.cat)}</td>
@@ -1436,14 +1438,11 @@ function resetNewsForm() {
     const el = document.getElementById(id); if(el) el.value='';
   });
   excerptSetContent('');
-  document.getElementById('n-thumb-preview').innerHTML = '🖼';
   const catEl = document.getElementById('n-cat'); if(catEl) catEl.value='';
+  showDefaultThumb();
   const ncEl2 = document.getElementById('n-nav-cat'); if(ncEl2) ncEl2.value='';
-  const trEl2 = document.getElementById('n-trending'); if(trEl2) trEl2.checked=false;
-  const prEl  = document.getElementById('n-priority'); if(prEl) prEl.value='عادي';
-  // Reset "also in" section checkboxes
-  // Change 3: only trending + featured remain (breaking + hero removed)
-  ['n-also-trending','n-also-featured'].forEach(id => {
+  ['n-pin','n-tags','n-photo-caption'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['n-urgent','n-picked','n-in-ticker','n-in-breaking'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = false;
   });
   // Reset custom section checkboxes
@@ -1543,7 +1542,6 @@ function saveNews() {
     return;
   }
 
-  const priority = document.getElementById('n-priority').value;
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
   const obj = {
     title, cat,
@@ -1551,7 +1549,12 @@ function saveNews() {
     date:       new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'}),
     views:      '٠',
     status:     requestedStatus,
-    priority:   priority,
+    priority:   chk('n-urgent') ? 'عاجل' : 'عادي',
+    // Place on the home page: '' by time, 'hero' the banner, 'latest' first in the latest news
+    pin:        document.getElementById('n-pin').value,
+    picked:     chk('n-picked'),
+    tags:       [...new Set(document.getElementById('n-tags').value.split(/[,،]/).map(t => t.trim()).filter(Boolean))].slice(0, 10),
+    photoCaption: document.getElementById('n-photo-caption').value.trim(),
     excerpt:    excerptGetContent(),
     content:    rteGetContent(),
     thumbnail:  document.getElementById('n-thumbnail').value,
@@ -1560,14 +1563,6 @@ function saveNews() {
     reviewNote: document.getElementById('n-review-note')?.value || '',
     // Scheduled date
     scheduledAt:document.getElementById('n-schedule-date')?.value || '',
-    // Back-compat boolean flags
-    trending:   priority === 'trending' || chk('n-also-trending'),
-    featured:   priority === 'ابرز المقالات' || chk('n-also-featured'),
-    alsoTrending: chk('n-also-trending'),
-    alsoFeatured: chk('n-also-featured'),
-    // Change 3: alsoBreaking + alsoHero removed from UI, default false
-    alsoBreaking: false,
-    alsoHero:     false,
     // Custom sections: spread in the per-section flags (section_<id>: true/false)
     ...getCheckedCustomSections(getSectionsCache()),
     showAuthor:   chk('n-show-author'),
@@ -1591,6 +1586,8 @@ function saveNews() {
         : requestedStatus === 'مقدم'  ? 'submit'
         : 'edit';
       _auditStamp(obj, action);
+      if (prevStatus === 'منشور' && requestedStatus === 'منشور') obj.updatedAt = new Date().toISOString(); // shown to readers
+      _syncStrips(newsData[idx].title, obj);
       newsData[idx] = {...newsData[idx], ...obj};
       obj.id = newsData[idx].id;
       // If status changed to pending, show in approval queue
@@ -1605,6 +1602,7 @@ function saveNews() {
   } else {
     obj.id = Date.now();
     _auditStamp(obj, requestedStatus === 'مقدم' ? 'submit' : 'create');
+    _syncStrips(title, obj);
     newsData.unshift(obj);
     _fbSetNews(obj);
     if (requestedStatus === 'مقدم') {
@@ -1620,6 +1618,19 @@ function saveNews() {
   // Refresh approval queue if visible
   const aqPage = document.getElementById('page-approval-queue');
   if (aqPage && aqPage.classList.contains('active')) renderApprovalQueue();
+}
+
+/** Put a story's title in the two moving strips, or take it out, as ticked in the form. */
+function _syncStrips(oldTitle, n) {
+  const on = id => n.status === 'منشور' && document.getElementById(id).checked;
+  const sync = (list, want, extra) => {
+    const at = list.findIndex(x => x.text === oldTitle);
+    if (at !== -1 && want) list[at].text = n.title;
+    else if (at !== -1) list.splice(at, 1);
+    else if (want) list.unshift({ id: Date.now(), text: n.title, ...extra });
+  };
+  if (_hasPerm('manage_ticker'))   { sync(latestData, on('n-in-ticker'), { status: 'نشط' }); renderLatest(); }
+  if (_hasPerm('manage_breaking')) { sync(breakingData, on('n-in-breaking'), { active: true }); renderBreaking(); }
 }
 
 function toggleNewsComments(id) {
@@ -1676,7 +1687,9 @@ function editNews(id) {
   // Writers can only write under their own name — refresh then re-set
   refreshAuthorSelect();
   document.getElementById('n-author').value = n.author; // re-assert after refresh
-  document.getElementById('n-priority').value    = n.priority;
+  document.getElementById('n-pin').value           = ['hero', 'latest'].includes(n.pin) ? n.pin : '';
+  document.getElementById('n-tags').value          = Array.isArray(n.tags) ? n.tags.join('، ') : '';
+  document.getElementById('n-photo-caption').value = n.photoCaption || '';
   document.getElementById('n-excerpt').value     = n.excerpt || '';
   excerptSetContent(n.excerpt || '');
   rteSetContent(n.content || '');
@@ -1685,7 +1698,7 @@ function editNews(id) {
   document.getElementById('n-photo-url').value   = n.thumbnail || '';
   const prev = document.getElementById('n-thumb-preview');
   if (n.thumbnail) prev.innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
-  else prev.innerHTML = '🖼';
+  else showDefaultThumb();
 
   // ── Populate status dropdown filtered to allowed statuses ──
   _populateStatusDropdown(n);
@@ -1701,9 +1714,10 @@ function editNews(id) {
 
   // Load "also in" flags
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
-  setChk('n-also-trending', n.alsoTrending);
-  setChk('n-also-featured', n.alsoFeatured);
-  // Change 3: alsoBreaking + alsoHero removed from UI
+  setChk('n-urgent', n.priority === 'عاجل');
+  setChk('n-picked', n.picked);
+  setChk('n-in-ticker', latestData.some(l => l.text === n.title));
+  setChk('n-in-breaking', breakingData.some(b => b.text === n.title));
   // Load custom section state for this article
   if (typeof setCustomSectionCheckboxes === 'function') setCustomSectionCheckboxes(n, getSectionsCache());
   // Load metadata-visibility flags (undefined defaults to true = shown)
@@ -1782,22 +1796,65 @@ function addNewsToBreaking(id) {
 }
 
 // ─── PHOTO / THUMBNAIL ────────────────────────────────────────
-function previewNewsThumb(input) {
-  const file = input.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    document.getElementById('n-thumbnail').value = e.target.result;
-    document.getElementById('n-thumb-preview').innerHTML =
-      `<img src="${escHtml(e.target.result)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
-  };
-  reader.readAsDataURL(file);
+/** Make a chosen photo small enough to save: an article may hold about 1 MB. */
+async function shrinkPhoto(file, maxWidth, maxChars) {
+  const img = new Image(), url = URL.createObjectURL(file);
+  try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  for (let width = Math.min(maxWidth, img.naturalWidth); ; width = Math.round(width * 0.8)) {
+    canvas.width = width; canvas.height = Math.max(1, Math.round(img.naturalHeight * width / img.naturalWidth));
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.84, 0.74, 0.62]) {
+      const data = canvas.toDataURL('image/jpeg', quality);
+      if (data.length <= maxChars || width < 200) return data;
+    }
+  }
+}
+
+const _thumb = src => `<img src="${escHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
+
+/** Until a photo is chosen, the form shows the one readers will see. */
+function showDefaultThumb() {
+  if (document.getElementById('n-thumbnail').value) return;
+  document.getElementById('n-thumb-preview').innerHTML =
+    _thumb(defaultPhoto(catsData, document.getElementById('n-cat').value, document.getElementById('news-edit-id').value));
+}
+
+async function previewNewsThumb(input) {
+  const file = input.files[0]; input.value = '';
+  if (!file) return;
+  try {
+    const data = await shrinkPhoto(file, 1280, 450000);
+    document.getElementById('n-thumbnail').value = data;
+    document.getElementById('n-photo-url').value = '';
+    document.getElementById('n-thumb-preview').innerHTML = _thumb(data);
+  } catch (_) { showToast('تعذّر فتح الصورة. اختر صورة JPG أو PNG'); }
 }
 function previewNewsThumbUrl(url) {
   document.getElementById('n-thumbnail').value = url;
-  if (!url) { document.getElementById('n-thumb-preview').innerHTML='🖼'; return; }
-  document.getElementById('n-thumb-preview').innerHTML =
-    `<img src="${escHtml(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)" onerror="this.parentElement.textContent='🖼'">`;
+  if (!url) { showDefaultThumb(); return; }
+  document.getElementById('n-thumb-preview').innerHTML = _thumb(url);
+  document.querySelector('#n-thumb-preview img').onerror = e => { e.target.parentElement.textContent = 'لا تظهر'; };
 }
+window.showDefaultThumb = showDefaultThumb;
+
+// ─── A SECTION'S DEFAULT PHOTO ────────────────────────────────
+function setCatPhoto(src) {
+  const slug = document.getElementById('c-slug').value, name = document.getElementById('c-name').value.trim();
+  document.getElementById('c-photo').value = src;
+  document.getElementById('c-photo-preview').innerHTML = _thumb(src || defaultPhoto([{ name, slug }], name));
+  document.getElementById('c-photo-reset').hidden = !src;
+}
+async function pickCatPhoto(input) {
+  const file = input.files[0]; input.value = '';
+  if (!file) return;
+  // All sections are saved together, so each photo has to stay small.
+  try { setCatPhoto(await shrinkPhoto(file, 800, 80000)); }
+  catch (_) { showToast('تعذّر فتح الصورة. اختر صورة JPG أو PNG'); }
+}
+window.setCatPhoto = setCatPhoto;
+window.pickCatPhoto = pickCatPhoto;
 
 // ─── CATS ─────────────────────────────────────────────────────
 function refreshNewsCatDropdown() {
@@ -1844,7 +1901,7 @@ function renderCats() {
   const last = catsData.length - 1;
   document.getElementById('cats-grid').innerHTML = catsData.map((c, i) => `
     <div class="cat-row">
-      <span class="cat-icon" style="background:${escHtml(c.color)}22">${escHtml(c.icon)}</span>
+      <img class="cat-photo" src="${escHtml(defaultPhoto(catsData, c.name))}" alt="" title="الصورة الافتراضية">
       <div class="cat-main">
         <div class="cat-name">${escHtml(c.name)}</div>
         <div class="cat-stat"><strong>${escHtml(_catCount(c.name))}</strong> خبر</div>
@@ -1913,9 +1970,12 @@ function _catFromForm(id) {
   if (['الكل', 'اليوم'].includes(name) || catsData.some(c => c.id !== id && c.name === name)) {
     showToast('هذا الاسم مستخدم. اختر اسماً آخر'); return null;
   }
+  // The short name is part of the section's address: /section/ai
+  const slug = (document.getElementById('c-slug').value || name).trim().replace(/[\s/?#%]+/g, '-');
+  if (catsData.some(c => c.id !== id && c.slug === slug)) { showToast('الرابط المختصر مستخدم في قسم آخر'); return null; }
   return {
-    name,
-    slug:  document.getElementById('c-slug').value || name,
+    name, slug,
+    photo: document.getElementById('c-photo').value,
     icon:  document.getElementById('c-icon').value || '📁',
     color: _selColor,
     desc:  document.getElementById('c-desc').value,
@@ -1997,6 +2057,7 @@ function editCat(id) {
   document.getElementById('c-slug').value  = c.slug;
   document.getElementById('c-icon').value  = c.icon;
   document.getElementById('c-desc').value  = c.desc||'';
+  setCatPhoto(c.photo || '');
   _selColor = c.color;
   document.querySelector('#cat-modal .modal-title').textContent = 'تعديل القسم';
   const btn = document.querySelector('#cat-modal .modal-foot .btn-primary');
@@ -2019,6 +2080,7 @@ async function doEditCat(id) {
 }
 function resetCatModal() {
   ['c-name','c-slug','c-icon','c-desc'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  setCatPhoto('');
   document.querySelector('#cat-modal .modal-title').textContent = 'إضافة قسم جديد';
   const btn = document.querySelector('#cat-modal .modal-foot .btn-primary');
   btn.textContent = 'إضافة القسم'; btn.onclick = saveCat;
@@ -2496,11 +2558,12 @@ function savePageControl(key, value) {
   showToast(value ? 'تم التفعيل' : 'تم الإيقاف');
 }
 
-function saveTrendingToggle(enabled) {
-  _fbUpdateSite({ trending_enabled: enabled });
-  showToast(enabled ? 'قسم التداول مفعّل' : 'قسم التداول مخفي');
-}
-window.saveTrendingToggle = saveTrendingToggle;
+/** Show or hide a block beside the "more news" list: 'picks_enabled' or 'most_read_enabled'. */
+window.saveHomeBlock = (key, enabled) => {
+  _fbUpdateSite({ [key]: enabled });
+  showToast(enabled ? 'سيظهر القسم على الموقع' : 'تم إخفاء القسم');
+};
+window.homeBlockOn = key => _siteSettingsCache?.[key] !== false;
 
 function updateTickerSpeed(val) {
   // Slider 1=slowest(200s) → 100=fastest(10s), linear interpolation
@@ -3653,7 +3716,9 @@ function exportSubscribers() {
 const _defaultFooterCompany = [
   {id:1, label:'من نحن',           icon:'',  url:'', active:true, content:'', commentsEnabled:false},
   {id:2, label:'فريق التحرير',     icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:3, label:'اعلن معنا',        icon:'',  url:'', active:true, content:'', commentsEnabled:false},
+  {id:6, label:'سياسة التحرير',    icon:'',  url:'', active:true, content:'', commentsEnabled:false},
+  {id:7, label:'التصحيحات',        icon:'',  url:'', active:true, content:'', commentsEnabled:false},
+  {id:3, label:'أعلن معنا',        icon:'',  url:'', active:true, content:'', commentsEnabled:false},
   {id:4, label:'سياسة الخصوصية',  icon:'',  url:'', active:true, content:'', commentsEnabled:false},
   {id:5, label:'تواصل معنا',       icon:'',  url:'', active:true},
 ];
@@ -3707,7 +3772,7 @@ function renderFooterColEditor(col) {
           </div>
         </div>
         <div>
-          <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">المحتوى (يظهر عند فتح الرابط داخل الموقع)</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">محتوى الصفحة. اتركه فارغاً ليظهر النص الجاهز للصفحات المعروفة مثل «من نحن» و«سياسة الخصوصية»</div>
           <!-- Mini RTE toolbar -->
           <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 8px 0 0;padding:6px 8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
             <button type="button" class="rte-btn" title="عريض" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'bold')"><b>B</b></button>
@@ -4621,12 +4686,13 @@ function approveAI(id) {
 
 function editAIandApprove(id) {
   const n = aiNewsData.find(x=>x.id===id); if(!n) return;
+  resetNewsForm(); // nothing left over from the last story
   // Populate news modal with all AI-generated content
   document.getElementById('news-edit-id').value = '';   // treat as new
   document.getElementById('n-title').value    = n.title;
   const catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
   document.getElementById('n-status').value   = 'منشور';
-  document.getElementById('n-priority').value = n.priority || 'عادي';
+  document.getElementById('n-urgent').checked = n.priority === 'عاجل';
   document.getElementById('n-excerpt').value  = n.excerpt || '';
   excerptSetContent(n.excerpt || '');
   // Load the full AI content into the editor so user can edit it
@@ -4916,16 +4982,14 @@ function approveFetched(id) {
 function editFetchedAndApprove(id) {
   var n = fetchedNewsData.find(function(x){ return x.id===id; });
   if (!n) return;
-  document.getElementById('news-edit-id').value  = '';
+  resetNewsForm();
   document.getElementById('n-title').value       = n.title;
   var catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
   document.getElementById('n-status').value      = 'منشور';
-  document.getElementById('n-priority').value    = 'عادي';
   document.getElementById('n-excerpt').value     = n.excerpt || '';
   excerptSetContent(n.excerpt || '');
   rteSetContent(n.content || '');
-  document.getElementById('n-thumbnail').value   = '';
-  document.getElementById('n-thumb-preview').innerHTML = '🖼';
+  showDefaultThumb();
   document.getElementById('news-modal-title').textContent = 'تعديل ونشر — ' + n.title.substring(0,30);
   var saveBtn = document.querySelector('#news-modal .modal-foot .btn-primary');
   if (saveBtn) {

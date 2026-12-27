@@ -5,7 +5,7 @@ const REST = process.env.FIRESTORE_REST || 'https://firestore.googleapis.com';
 const DOCS = `${REST}/v1/projects/${process.env.FIRESTORE_PROJECT || 'techevents-9c954'}/databases/(default)/documents`;
 // The statuses the database rules let visitors read.
 const STATUSES = ['منشور', 'مجدول - تم النشر', 'مجدول'];
-const FIELDS   = ['id', 'title', 'excerpt', 'cat', 'author', 'showAuthor', 'status', 'scheduledAt', 'thumbnail'];
+const FIELDS   = ['id', 'title', 'excerpt', 'cat', 'author', 'showAuthor', 'status', 'scheduledAt', 'thumbnail', 'updatedAt', 'tags'];
 
 function decode(v) {
   if ('integerValue' in v) return Number(v.integerValue);
@@ -44,6 +44,24 @@ exports.getArticle = async id => {
   return (await query({ fieldFilter: { field: { fieldPath: 'id' }, op: 'EQUAL', value: { integerValue: String(id) } } }))[0] || null;
 };
 
+/** A settings document the site itself reads: 'cats' or 'site'. */
+exports.getSettings = async key => {
+  const res = await fetch(`${DOCS}/settings/${key}`, { signal: AbortSignal.timeout(8000) });
+  if (res.status === 404) return {};
+  if (!res.ok) throw new Error(`Firestore ${res.status}`);
+  return Object.fromEntries(Object.entries((await res.json()).fields || {}).map(([k, v]) => [k, decode(v)]));
+};
+
+// Same rules as sectionUrl (assets/js/site-cards.js) and modules/photos.js.
+exports.sectionPath = (cats, name) => {
+  const slug = cats.find(c => c.name === name)?.slug;
+  return `/section/${encodeURIComponent(slug && !/[\s/?#]/.test(slug) && cats.filter(c => c.slug === slug).length === 1 ? slug : name)}`;
+};
+const DRAWN = {
+  ai: 'الذكاء الاصطناعي', devices: 'الهواتف والأجهزة', space: 'الفضاء والعلوم', security: 'الأمن الرقمي',
+  business: 'الشركات والأعمال', gaming: 'ألعاب الفيديو', ev: 'السيارات الكهربائية', robots: 'الروبوتات', biotech: 'التقنية الحيوية',
+};
+
 exports.esc = v => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
   .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -54,9 +72,16 @@ exports.text = html => String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>
 
 exports.siteUrl = req => `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '').replace(/[^\w.:-]/g, '')}`;
 
-/** A web address for the photo; uploaded photos are stored inside the article. */
-exports.photoUrl = (n, site) => /^https?:\/\//.test(n.thumbnail || '') ? n.thumbnail
-  : /^data:image\//.test(n.thumbnail || '') ? `${site}/article-image/${n.id}` : '';
+/** A web address for the photo; uploaded photos are stored inside the article or the section. */
+exports.photoUrl = (n, site, cats) => {
+  if (/^https?:\/\//.test(n.thumbnail || '')) return n.thumbnail;
+  if (/^data:image\//.test(n.thumbnail || '')) return `${site}/article-image/${n.id}`;
+  const cat = cats.find(c => c.name === n.cat);
+  if (/^https?:\/\//.test(cat?.photo || '')) return cat.photo;
+  if (/^data:image\//.test(cat?.photo || '')) return `${site}/section-image/${encodeURIComponent(cat.id)}`;
+  const key = DRAWN[cat?.slug] ? cat.slug : Object.keys(DRAWN).find(k => DRAWN[k] === n.cat) || 'general';
+  return `${site}/assets/img/sections/${key}-${((Number(n.id) || 0) % 3) + 1}.jpg`;
+};
 
 /** When the article was added: its id is that moment. */
 exports.addedAt = n => { const t = Number(n.id); return t > 1e12 && t < 4e12 ? new Date(t) : null; };

@@ -124,6 +124,15 @@ service cloud.firestore {
                     && request.resource.data.count >= 0
                     && request.resource.data.count - resource.data.count in [1, -1];
     }
+    // Read counts: a number that only goes up, one at a time.
+    match /views/{id} {
+      allow read: if true;
+      allow create: if id.matches('[0-9]{1,16}')
+                    && request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count == 1;
+      allow update: if request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count - resource.data.count == 1;
+    }
     match /subscribers/{id} {
       allow create: if autoId(id)
                     && request.resource.data.keys().hasOnly(['email', 'subscribedAt', 'source'])

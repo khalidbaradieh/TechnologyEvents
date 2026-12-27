@@ -5,14 +5,14 @@
 // Called from main.js when settings.custom_sections changes.
 // ================================================================
 
-import { getNewsData } from '/assets/js/site-state.js';
+import { _fb, getNewsData } from '/assets/js/site-state.js';
 import { storyCard }   from '/assets/js/site-cards.js';
 import { escHtml }     from '/modules/sanitize.js';
 
 // ── Location anchor map (mirrors admin-sections.js locations) ────
 const _SECTION_ANCHORS = {
-  'after-hero':     () => document.getElementById('site-latest'),
-  'after-trending': () => document.getElementById('site-latest'), // the trending strip is now part of each day
+  'after-hero':     () => document.getElementById('site-hero'),
+  'after-trending': () => document.getElementById('site-latest'), // "after the latest news" in the panel
   'after-grid':     () => document.querySelector('.grid-section'),
   'before-footer':  () => document.querySelector('footer'),
   'sidebar':        () => document.querySelector('.grid-section'),
@@ -61,11 +61,7 @@ function _renderOneSection(s, pub) {
 
   // Sort
   if (s.sort === 'views') {
-    items.sort((a, b) => {
-      const av = parseInt((a.views || '0').replace(/[^0-9]/g, '')) || 0;
-      const bv = parseInt((b.views || '0').replace(/[^0-9]/g, '')) || 0;
-      return bv - av;
-    });
+    items.sort((a, b) => (_fb.views?.[b.id] || 0) - (_fb.views?.[a.id] || 0) || Number(b.id) - Number(a.id));
   } else if (s.sort !== 'manual') {
     // newest first
     items.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));

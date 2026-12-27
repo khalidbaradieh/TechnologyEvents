@@ -5,12 +5,13 @@
 // identity, maintenance, social media, site buttons.
 // ================================================================
 
-import { defaultPage }                  from '/assets/js/site-pages.js';
-import { articleIdFromUrl }             from '/assets/js/site-cards.js';
+import { pageSlug, openInfoPage }       from '/assets/js/site-pages.js';
+import { sectionUrl }                   from '/assets/js/site-cards.js';
 import { _fb }                         from '/assets/js/site-state.js';
 import { _applyAdBanner,
          _applyCustomBanners }          from '/assets/js/site-ads.js';
-import { _applyInteractionToggles }     from '/assets/js/site-article.js';
+import { _applyInteractionToggles,
+         _resetArticleMetaTags }        from '/assets/js/site-article.js';
 import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { lsGet, jsonParse }             from '/modules/helpers.js';
@@ -124,7 +125,7 @@ export function _applyIdentitySettings(identity) {
   if (identity.brandName) {
     window._brandName    = identity.brandName;
     // An open article keeps its own title.
-    if (document.getElementById('article-page')?.style.display !== 'block') document.title = identity.brandName;
+    if (document.getElementById('article-page')?.style.display !== 'block') _resetArticleMetaTags();
   }
   const fav = document.getElementById('site-favicon');
   if (fav) {
@@ -176,20 +177,20 @@ export function renderNav() {
   const cats  = (_fb.cats || jsonParse(lsGet('atq_cache_cats'), []) || []).filter(c => c?.name);
   const links = _fb.site?.nav_menu || [];
   if (!cats.length) return;
-  const cat   = c => `<li><a href="#" data-cat="${escHtml(c.name)}">${escHtml(c.name)}</a></li>`;
+  const cat   = c => `<li><a href="${escHtml(sectionUrl(c.name))}" data-cat="${escHtml(c.name)}">${escHtml(c.name)}</a></li>`;
   const home  = links.find(l => l.type === 'home')?.label?.trim() || 'الرئيسية';
   const other = links.map(l => {
     const label = escHtml(l.label || '');
-    if (l.type === 'allnews') return `<li><a href="#" data-allnews>${label}</a></li>`;
+    if (l.type === 'allnews') return `<li><a href="/latest" data-allnews>${label}</a></li>`;
     const url = l.type === 'url' && safeUrl(l.cat);
     return url ? `<li><a href="${escHtml(url)}" target="_blank" rel="noopener">${label}</a></li>` : '';
   }).join('');
   const bar = document.getElementById('nav-links');
-  if (bar) bar.innerHTML = `<li><a href="#" data-cat="الكل">${escHtml(home)}</a></li>` +
+  if (bar) bar.innerHTML = `<li><a href="/" data-cat="الكل">${escHtml(home)}</a></li>` +
     cats.filter(c => c.inMenu !== false).map(cat).join('') + other +
-    '<li><a href="#" data-saved>المحفوظات</a></li>' +
-    '<li class="phone-only first"><a href="#" data-act="contact">تواصل معنا</a></li>' +
-    '<li class="phone-only"><a href="#" data-act="newsletter">النشرة البريدية</a></li>';
+    '<li><a href="/saved" data-saved>المحفوظات</a></li>' +
+    '<li class="phone-only first"><a href="/contact" data-act="contact">تواصل معنا</a></li>' +
+    '<li class="phone-only"><a href="/#site-newsletter" data-act="newsletter">النشرة البريدية</a></li>';
   const foot = document.getElementById('footer-col-sections');
   if (foot) foot.innerHTML = cats.map(cat).join('');
   document.getElementById('nav-menu')?.replaceChildren(); // the bar has the full list again
@@ -246,12 +247,15 @@ document.fonts?.ready.then(_fitNav);
 _fitNav();
 
 document.addEventListener('click', e => {
-  const link = e.target.closest('a[data-cat], a[data-allnews], a[data-saved], a[data-act]');
-  if (!link) return;
+  const link = e.target.closest('a[data-cat], a[data-allnews], a[data-saved], a[data-act], a[data-page], a[data-author], a[data-tag]');
+  if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   if ('saved' in link.dataset) window.openSaved?.();
   else if (link.dataset.act === 'contact') openContactModal();
   else if (link.dataset.act === 'newsletter') goNewsletter();
+  else if (link.dataset.page) openInfoPage(link.dataset.page);
+  else if (link.dataset.author) window.openAuthor?.(link.dataset.author);
+  else if (link.dataset.tag) window.liveSearch?.(link.dataset.tag);
   else if ('allnews' in link.dataset) window.openAllNewsPage?.();
   else window.navFilter?.(link.dataset.cat);
 });
@@ -281,34 +285,22 @@ export function _applySocialMedia(socials) {
 }
 
 // ─── FOOTER COLUMN RENDERER ──────────────────────────────────────
-const _footerLinks = {};
-const _legalLinks  = {};
-window._footerItems = window._footerItems || {};
-// Expose to main.js for settings onSnapshot
-window._footerLinks = _footerLinks;
+const _legalLinks = {};
 
 export function _applyFooterCol(colId, items) {
   const ul = document.getElementById(colId);
   if (!ul || !items) return;
-  const colTag = colId.replace(/^footer-col-/, '') || 'col';
-  const isLegal = item => /سياسة|شروط|إمكانية الوصول/.test(item.label || '');
+  const colTag  = colId.replace(/^footer-col-/, '') || 'col';
+  const isLegal = item => /سياسة (الخصوصية|الكوكيز)|شروط|إمكانية الوصول/.test(item.label || '');
   const link = item => {
-    const customKey = 'footer-custom-' + colTag + '-' + (item.id || 0);
-    window._footerItems[customKey] = item;
-    let onclick;
-    if (item.url && item.url.startsWith('http')) {
-      window._footerLinks[customKey] = item.url;
-      onclick = `window.open('${escJs(item.url)}','_blank','noopener');return false`;
-    } else if (item.url && item.url.startsWith('#filter:')) {
-      onclick = `navFilter('${escJs(item.url.replace('#filter:', ''))}');return false`;
-    } else if (!item.url && !item.content && (item.label || '').trim() === 'تواصل معنا') {
-      onclick = 'openContactModal();return false';
-    } else if (!item.url && (item.label || '').trim() === 'النشرة البريدية') {
-      onclick = 'goNewsletter();return false'; // the form itself, not a page about it
-    } else {
-      onclick = `openFooterNewWin('${escJs(customKey)}');return false`;
-    }
-    return `<li><a href="#" onclick="${onclick}">${escHtml(item.label || '')}</a></li>`;
+    const label = escHtml((item.label || '').trim()), slug = pageSlug(item.label), url = safeUrl(item.url);
+    let a;
+    if (slug === 'site-map' && url === '/sitemap.xml') a = 'href="/site-map" data-page="site-map"'; // the page for people
+    else if (/^#filter:/.test(url)) { const cat = url.slice(8); a = `href="${escHtml(sectionUrl(cat))}" data-cat="${escHtml(cat)}"`; }
+    else if (url && url !== '#')    a = `href="${escHtml(url)}"${/^https?:/i.test(url) ? ' target="_blank" rel="noopener"' : ''}`;
+    else if ((item.label || '').trim() === 'النشرة البريدية') a = 'href="/#site-newsletter" data-act="newsletter"'; // the form itself
+    else { const page = slug || `${colTag}-${item.id || 0}`; a = `href="/${slug ? '' : 'page/'}${escHtml(page)}" data-page="${escHtml(page)}"`; }
+    return `<li><a ${a}>${label}</a></li>`;
   };
   const shown = items.filter(i => i.active !== false);
   ul.innerHTML = shown.filter(i => !isLegal(i)).map(link).join('');
@@ -317,36 +309,6 @@ export function _applyFooterCol(colId, items) {
   const legal = document.getElementById('footer-legal');
   if (legal) legal.innerHTML = Object.values(_legalLinks).join('');
 }
-
-export function openFooterNewWin(id) {
-  const url = _footerLinks[id];
-  if (url && url !== '#' && (url.startsWith('http') || url.startsWith('/'))) {
-    window.open(url, '_blank', 'noopener');
-    return;
-  }
-  const cached = (window._footerItems && window._footerItems[id]) || null;
-  let label, content, commentsEnabled = true;
-  if (cached) {
-    label           = cached.label || 'صفحة';
-    const own       = String(cached.content || '');
-    content         = own.replace(/<[^>]*>|&nbsp;/g, '').trim() || /<(img|iframe|video)/i.test(own) ? own
-      : defaultPage(label) || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
-    commentsEnabled = cached.commentsEnabled !== false;
-  } else {
-    const el = document.getElementById(id);
-    label   = el ? el.textContent.trim() : id;
-    content = defaultPage(label) || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
-  }
-  if (typeof window.openArticle === 'function') {
-    window.openArticle({
-      cat: 'الموقع', title: label,
-      author: 'الأحداث التقنية', date: '', views: '٠',
-      excerpt: '', content, commentsEnabled, thumbnail: '', isFooterPage: true,
-    });
-  }
-}
-
-export function openFooterLink(id) { openFooterNewWin(id); }
 
 // ─── SCROLL TO TOP ────────────────────────────────────────────────
 const _scrollBtn = document.getElementById('scroll-top');
@@ -475,13 +437,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ─── POPSTATE (browser back button) ──────────────────────────────
-window.addEventListener('popstate', () => {
-  const id = articleIdFromUrl();
-  if (id && window._store[id]) window.openArticle?.(window._store[id], { fromHistory: true });
-  else window.closeArticle?.({ fromHistory: true });
-});
-
 // ─── OPENING STORIES ─────────────────────────────────────────────
 // Stories are real links; a plain click opens them in place.
 document.addEventListener('click', e => {
@@ -491,9 +446,10 @@ document.addEventListener('click', e => {
   window.openById?.(link.dataset.open);
 });
 
-// A photo that fails to load turns the story into a type-only one.
+// A photo that fails to load is replaced by the section's picture; if that fails too, the story is set in type.
 document.addEventListener('error', e => {
   if (e.target.tagName !== 'IMG') return;
+  if (e.target.dataset.fallback) { e.target.src = e.target.dataset.fallback; delete e.target.dataset.fallback; return; }
   const story = e.target.closest('.story, .lead');
   if (story) { e.target.remove(); story.classList.add('no-photo'); }
   else if (e.target.closest('#article-hero-img')) e.target.parentElement.hidden = true;

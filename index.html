@@ -7,9 +7,8 @@
 
 <!-- SEO -->
 <meta name="description" id="meta-description" content="منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي">
-<meta name="keywords" content="تكنولوجيا, أخبار تقنية, ذكاء اصطناعي, هواتف, فضاء, أمن رقمي, روبوتات">
 <meta name="theme-color" content="#063B3F">
-<meta name="robots" content="index, follow">
+<meta name="robots" id="meta-robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 
 <!-- Open Graph (Facebook, WhatsApp, LinkedIn) -->
 <meta property="og:type"        id="og-type"        content="website">
@@ -27,6 +26,17 @@
 <meta name="twitter:image"       id="tw-image"       content="https://technology-events.vercel.app/assets/img/share.png">
 <link rel="canonical" id="canonical" href="https://technology-events.vercel.app/">
 <link rel="alternate" type="application/rss+xml" title="الأحداث التقنية" href="/rss.xml">
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"NewsMediaOrganization","@id":"https://technology-events.vercel.app/#org","name":"الأحداث التقنية","url":"https://technology-events.vercel.app/",
+  "logo":{"@type":"ImageObject","url":"https://technology-events.vercel.app/assets/img/icon-512.png","width":512,"height":512},
+  "publishingPrinciples":"https://technology-events.vercel.app/editorial-policy","correctionsPolicy":"https://technology-events.vercel.app/corrections",
+  "contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://technology-events.vercel.app/contact","availableLanguage":"ar"}},
+ {"@type":"WebSite","@id":"https://technology-events.vercel.app/#site","name":"الأحداث التقنية","url":"https://technology-events.vercel.app/","inLanguage":"ar",
+  "publisher":{"@id":"https://technology-events.vercel.app/#org"}}
+]}
+</script>
 
 <!-- Favicon (inline SVG as default; replaced dynamically if admin sets logoImage) -->
 <link rel="icon" id="site-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23063B3F'/%3E%3Ctext x='16' y='22' font-family='Tajawal,sans-serif' font-size='18' font-weight='900' text-anchor='middle' fill='%23FFFFFF'%3Eت%3C/text%3E%3C/svg%3E">
@@ -61,16 +71,16 @@
     <!-- Sections come from the control panel (renderNav). Those that do not fit move into the menu. -->
     <nav class="nav-bar" aria-label="أقسام الموقع">
       <ul class="nav-links" id="nav-links">
-        <li><a href="#" data-cat="الكل" class="active">الرئيسية</a></li>
-        <li><a href="#" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
-        <li><a href="#" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
-        <li><a href="#" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
-        <li><a href="#" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
-        <li><a href="#" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
-        <li><a href="#" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
-        <li><a href="#" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
-        <li><a href="#" data-cat="الروبوتات">الروبوتات</a></li>
-        <li><a href="#" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
+        <li><a href="/" data-cat="الكل" class="active">الرئيسية</a></li>
+        <li><a href="/section/ai" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
+        <li><a href="/section/devices" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
+        <li><a href="/section/space" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
+        <li><a href="/section/security" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
+        <li><a href="/section/business" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
+        <li><a href="/section/gaming" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
+        <li><a href="/section/ev" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
+        <li><a href="/section/robots" data-cat="الروبوتات">الروبوتات</a></li>
+        <li><a href="/section/biotech" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
       </ul>
       <button class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav-menu" hidden>
         <span>المزيد</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="on-bar" d="m6 9 6 6 6-6"/><path class="on-phone" d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -121,6 +131,7 @@
     <div class="article-hero-img" id="article-hero-img"></div>
     <div class="article-summary" id="article-summary" style="display:none"></div>
     <div class="article-body" id="article-body"></div>
+    <div class="article-tags" id="article-tags"></div>
 
     <!-- AD BANNER (article inline) -->
     <div id="ad-article" style="display:none">
@@ -192,7 +203,13 @@
   <!-- ─── MORE NEWS: everything older, as a list ─── -->
   <section class="grid-section" aria-labelledby="section-title-el">
     <h2 class="day-title more-title" id="section-title-el">المزيد من الأخبار</h2>
-    <div class="story-rows" id="main-news-grid"></div>
+    <div class="more-layout">
+      <div class="story-rows" id="main-news-grid"></div>
+      <aside class="home-side" id="home-side" hidden>
+        <section id="side-picks" hidden><h2 class="side-title">اختيارات المحرر</h2><ul></ul></section>
+        <section id="side-read" hidden><h2 class="side-title">الأكثر قراءة</h2><ol></ol></section>
+      </aside>
+    </div>
     <div class="ad-banner" id="ad-grid"><div class="ad-banner-inner" id="ad-grid-inner"></div></div>
     <div class="more-row">
       <span id="show-more-wrap" hidden><button class="btn" id="show-more-btn" onclick="showMoreNews()">عرض المزيد</button></span>
@@ -295,32 +312,34 @@
       <nav aria-labelledby="footer-sections-title">
         <h2 class="footer-label" id="footer-sections-title">الأقسام</h2>
         <ul class="footer-links footer-sections" id="footer-col-sections">
-          <li><a href="#" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
-          <li><a href="#" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
-          <li><a href="#" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
-          <li><a href="#" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
-          <li><a href="#" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
-          <li><a href="#" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
-          <li><a href="#" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
-          <li><a href="#" data-cat="الروبوتات">الروبوتات</a></li>
-          <li><a href="#" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
+          <li><a href="/section/ai" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
+          <li><a href="/section/devices" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
+          <li><a href="/section/space" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
+          <li><a href="/section/security" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
+          <li><a href="/section/business" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
+          <li><a href="/section/gaming" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
+          <li><a href="/section/ev" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
+          <li><a href="/section/robots" data-cat="الروبوتات">الروبوتات</a></li>
+          <li><a href="/section/biotech" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
         </ul>
       </nav>
       <div>
         <h2 class="footer-label">الموقع</h2>
         <ul class="footer-links" id="footer-col-company">
-          <li><a href="#" id="flink-about"   onclick="openFooterNewWin('flink-about');return false">من نحن</a></li>
-          <li><a href="#" id="flink-team"    onclick="openFooterNewWin('flink-team');return false">فريق التحرير</a></li>
-          <li><a href="#" id="flink-ads"     onclick="openFooterNewWin('flink-ads');return false">اعلن معنا</a></li>
-          <li><a href="#" id="flink-contact" onclick="openContactModal();return false">تواصل معنا</a></li>
+          <li><a href="/about" data-page="about">من نحن</a></li>
+          <li><a href="/team" data-page="team">فريق التحرير</a></li>
+          <li><a href="/editorial-policy" data-page="editorial-policy">سياسة التحرير</a></li>
+          <li><a href="/corrections" data-page="corrections">التصحيحات</a></li>
+          <li><a href="/advertise" data-page="advertise">أعلن معنا</a></li>
+          <li><a href="/contact" data-page="contact">تواصل معنا</a></li>
         </ul>
       </div>
       <div>
         <h2 class="footer-label">المزيد</h2>
         <ul class="footer-links" id="footer-col-more">
-          <li><a href="#" id="flink-newsletter" onclick="goNewsletter();return false">النشرة البريدية</a></li>
-          <li><a href="/rss.xml" id="flink-rss" target="_blank" rel="noopener">خلاصة RSS</a></li>
-          <li><a href="/sitemap.xml" id="flink-sitemap" target="_blank" rel="noopener">خريطة الموقع</a></li>
+          <li><a href="/#site-newsletter" data-act="newsletter">النشرة البريدية</a></li>
+          <li><a href="/rss.xml">خلاصة RSS</a></li>
+          <li><a href="/site-map" data-page="site-map">خريطة الموقع</a></li>
         </ul>
       </div>
     </div>
@@ -330,10 +349,10 @@
       <span id="footer-copy">© ٢٠٢٦ الأحداث التقنية · جميع الحقوق محفوظة</span>
       <!-- Policies and terms from both lists -->
       <ul id="footer-legal">
-          <li><a href="#" id="flink-privacy" onclick="openFooterNewWin('flink-privacy');return false">سياسة الخصوصية</a></li>
-          <li><a href="#" id="flink-terms" onclick="openFooterNewWin('flink-terms');return false">شروط الاستخدام</a></li>
-          <li><a href="#" id="flink-cookie" onclick="openFooterNewWin('flink-cookie');return false">سياسة الكوكيز</a></li>
-          <li><a href="#" id="flink-accessibility" onclick="openFooterNewWin('flink-accessibility');return false">إمكانية الوصول</a></li>
+          <li><a href="/privacy" data-page="privacy">سياسة الخصوصية</a></li>
+          <li><a href="/terms" data-page="terms">شروط الاستخدام</a></li>
+          <li><a href="/cookies" data-page="cookies">سياسة الكوكيز</a></li>
+          <li><a href="/accessibility" data-page="accessibility">إمكانية الوصول</a></li>
       </ul>
     </div>
   </div>

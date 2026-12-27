@@ -1,37 +1,59 @@
 // ================================================================
-// assets/js/site-pages.js — Starting text for the footer pages.
-// Shown only while a page is empty in the control panel (إدارة الفوتر).
+// assets/js/site-pages.js — About, contact, policies and the other footer
+// pages. Each has its own address. The starting texts are in
+// /assets/data/pages.json (api/page.js reads them too); text written in the
+// control panel (إدارة الفوتر) replaces them.
 // ================================================================
 
-const CONTACT = '<p>للتواصل معنا استخدم زر «تواصل معنا» في أعلى الموقع.</p>';
+import { _fb }         from '/assets/js/site-state.js';
+import { sectionUrl, siteCats } from '/assets/js/site-cards.js';
+import { openArticle } from '/assets/js/site-article.js';
+import { escHtml }     from '/modules/sanitize.js';
 
-const PAGES = {
-  'من نحن': `<p>«الأحداث التقنية» موقع عربي يتابع أخبار التقنية ويشرحها بلغة واضحة: الذكاء الاصطناعي، والهواتف والأجهزة، والفضاء والعلوم، والأمن الرقمي، والشركات، والألعاب، والسيارات الكهربائية، والروبوتات، والتقنية الحيوية.</p>
-    <h2>ما نقدمه</h2><ul><li>أخبار مختصرة تذهب إلى المهم مباشرة.</li><li>شروح مبسطة للمفاهيم التقنية.</li><li>أقسام واضحة تتيح لك متابعة ما يهمك فقط.</li></ul>
-    <h2>التصحيح</h2><p>إذا وجدت خطأً في أحد الأخبار فأخبرنا لنراجعه.</p>${CONTACT}`,
-
-  'فريق التحرير': `<p>يتولى فريق التحرير اختيار الأخبار وكتابتها ومراجعتها قبل النشر. يظهر اسم الكاتب أعلى كل خبر.</p>
-    <p>لإرسال ملاحظة أو تصحيح أو فكرة خبر، راسلنا وسنطلع على رسالتك.</p>${CONTACT}`,
-
-  'اعلن معنا': `<p>يتيح الموقع مساحات إعلانية في الصفحة الرئيسية وصفحة كل الأخبار وداخل الأخبار. تظهر الإعلانات منفصلة عن المحتوى التحريري.</p>
-    <p>أرسل لنا اسم الجهة ونوع الإعلان والفترة المطلوبة، وسنرد عليك بالتفاصيل.</p>${CONTACT}`,
-
-  'سياسة الخصوصية': `<p>توضح هذه الصفحة البيانات التي يتعامل معها الموقع عند زيارتك له.</p>
-    <h2>ما ترسله أنت</h2><ul><li>النشرة البريدية: نحفظ بريدك الإلكتروني وتاريخ الاشتراك.</li><li>نموذج التواصل: نحفظ الاسم والبريد ورقم الجوال إن كتبته والموضوع والرسالة، ومعها نوع المتصفح.</li><li>الإعجاب بخبر: نحفظ عدد الإعجابات فقط، من دون ربطه بك.</li></ul>
-    <h2>ما يبقى على جهازك</h2><p>الأخبار المحفوظة، والمواضيع التي تتابعها، وحجم الخط، والمظهر، تُحفظ في متصفحك ولا تُرسل إلينا.</p>
-    <h2>الخدمات التي نعتمد عليها</h2><p>يُستضاف الموقع على Vercel، وتُحفظ بياناته في Firebase من Google، وتُحمَّل الخطوط من Google Fonts، وقد تُعرض صور من مواقع مصادرها. تتلقى هذه الخدمات معلومات تقنية معتادة مثل عنوان IP.</p>
-    <h2>طلب حذف بياناتك</h2><p>راسلنا من البريد نفسه الذي استخدمته، واطلب حذف بياناتك أو إلغاء اشتراكك.</p>${CONTACT}`,
-
-  'شروط الاستخدام': `<p>باستخدامك الموقع فإنك توافق على هذه الشروط.</p>
-    <ul><li>المحتوى للاطلاع العام، وليس نصيحة مهنية أو مالية أو طبية أو قانونية.</li><li>يمكنك مشاركة روابط الأخبار والاقتباس منها باختصار مع ذكر المصدر.</li><li>لا يجوز إعادة نشر الأخبار كاملة من دون إذن.</li><li>الروابط الخارجية تقود إلى مواقع لا نديرها ولا نتحمل مسؤولية محتواها.</li><li>قد نحدّث المحتوى أو هذه الشروط عند الحاجة.</li></ul>${CONTACT}`,
-
-  'سياسة الكوكيز': `<p>لا يستخدم الموقع ملفات كوكيز للإعلانات أو لتتبع الزوار.</p>
-    <p>نستخدم التخزين المحلي في متصفحك لحفظ اختياراتك، مثل الأخبار المحفوظة والمواضيع التي تتابعها والمظهر وحجم الخط، ولعرض آخر الأخبار بسرعة عند عودتك.</p>
-    <h2>كيف تحذفها</h2><p>امسح بيانات هذا الموقع من إعدادات متصفحك. ستعود الاختيارات إلى وضعها الأول.</p>`,
-
-  'إمكانية الوصول': `<p>نريد أن يتمكن الجميع من قراءة الأخبار بسهولة.</p>
-    <ul><li>يمكن استخدام الموقع بلوحة المفاتيح.</li><li>يمكنك تكبير خط الخبر أو تصغيره من أعلى الصفحة.</li><li>تتوقف الحركة إذا اخترت تقليلها في جهازك، ويمكن إيقاف شريط العناوين.</li></ul>
-    <p>إذا واجهت صعوبة في أي صفحة فأخبرنا بها.</p>${CONTACT}`,
+const SLUGS = {
+  about: 'من نحن', team: 'فريق التحرير', 'editorial-policy': 'سياسة التحرير', corrections: 'التصحيحات',
+  advertise: 'أعلن معنا', contact: 'تواصل معنا', privacy: 'سياسة الخصوصية', terms: 'شروط الاستخدام',
+  cookies: 'سياسة الكوكيز', accessibility: 'إمكانية الوصول', 'site-map': 'خريطة الموقع',
 };
+const _same = v => String(v || '').trim().replace(/[أإ]/g, 'ا');
 
-export const defaultPage = label => PAGES[String(label || '').trim().replace(/^أعلن/, 'اعلن')] || '';
+/** Address name of a footer page, or '' for a page the panel added. */
+export const pageSlug = label => Object.keys(SLUGS).find(k => _same(SLUGS[k]) === _same(label)) || '';
+export const isPageSlug = slug => slug in SLUGS;
+
+const _hasText = html => !!html.replace(/<[^>]*>|&nbsp;/g, '').trim() || /<(img|iframe|video)/i.test(html);
+let _texts = null;
+const _load = () => (_texts ??= fetch('/assets/data/pages.json').then(r => r.json()).catch(() => { _texts = null; return {}; }));
+
+const _items = () => [['company', _fb.site?.footer_company], ['more', _fb.site?.footer_more]]
+  .flatMap(([col, list]) => (list || []).map(item => ({ ...item, col })));
+
+function _siteMapHtml() {
+  const list = links => `<ul>${links.map(([href, text]) => `<li><a href="${escHtml(href)}">${escHtml(text)}</a></li>`).join('')}</ul>`;
+  return '<h2>الأخبار</h2>' + list([['/', 'الرئيسية'], ['/latest', 'كل الأخبار'], ...siteCats().map(c => [sectionUrl(c.name), c.name])]) +
+    '<h2>الموقع</h2>' + list(Object.entries(SLUGS).filter(([k]) => k !== 'site-map').map(([k, v]) => ['/' + k, v])) +
+    '<h2>للمتابعة</h2>' + list([['/rss.xml', 'خلاصة RSS']]);
+}
+
+/** Open a footer page: a known name ("about") or one the panel added ("company-17"). */
+export async function openInfoPage(slug, opts = {}) {
+  const item = isPageSlug(slug) ? _items().find(i => pageSlug(i.label) === slug)
+    : _items().find(i => `${i.col}-${i.id}` === slug);
+  if (!item && !isPageSlug(slug)) return false;
+  const own = String(item?.content || '');
+  const text = _hasText(own) ? null : (await _load())[slug];
+  openArticle({
+    cat: '', title: item?.label?.trim() || SLUGS[slug], author: '', date: '', views: '٠', excerpt: '', thumbnail: '',
+    description: text?.description || '', commentsEnabled: item?.commentsEnabled === true, isFooterPage: true,
+    content: slug === 'site-map' ? _siteMapHtml() : text?.html || own || '<p>سيُضاف محتوى هذه الصفحة قريباً.</p>',
+    path: isPageSlug(slug) ? `/${slug}` : `/page/${slug}`,
+  }, opts);
+  if (slug === 'contact') {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = 'اكتب رسالة';
+    b.onclick = () => window.openContactModal();
+    document.getElementById('article-body').append(b);
+  }
+  return true;
+}

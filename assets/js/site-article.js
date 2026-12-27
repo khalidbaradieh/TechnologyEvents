@@ -5,17 +5,17 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
-import { storyRow, articleUrl }    from '/assets/js/site-cards.js';
+import { storyRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
 import { showHead }                 from '/assets/js/site-head.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
 import { calcReadTime, showToast, stripTags, lsGet, lsSet,
-         toArabicDigits, parseCount,
+         toArabicDigits,
          formatCount }              from '/modules/helpers.js';
 import { getBookmarks, saveBookmarks,
          getLikedByMe,  saveLikedByMe } from '/modules/storage.js';
 import { db }                       from '/modules/firebase.js';
-import { escHtml, cleanHtml } from '/modules/sanitize.js';
-import { doc, getDoc, setDoc, increment }
+import { escHtml, cleanHtml }       from '/modules/sanitize.js';
+import { doc, getDoc, setDoc, increment, collection, getDocs, query, orderBy, limit }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 // Session-level set of already-viewed article IDs (prevents double-counting per session)
@@ -43,21 +43,26 @@ export function _incrementArticleViews(article) {
     sessionStorage.setItem(_VIEWED_KEY, JSON.stringify(viewed));
   } catch (_) { /* silent */ }
 
-  const cur  = parseCount(article.views);
-  const next = cur + 1;
-  article.views    = toArabicDigits(formatCount(next));
-  article._viewsRaw = next;
+  const ref = doc(db, 'views', String(article.id));
+  setDoc(ref, { count: increment(1) }, { merge: true })
+    .then(() => getDoc(ref))
+    .then(snap => { (_fb.views ??= {})[article.id] = Number(snap.data()?.count) || 1; _showViews(article); })
+    .catch(() => { /* reading matters more than counting */ });
+}
 
-  // Update visible views pill in the article page
-  const viewsPill = document.querySelector('#article-meta .views-pill');
-  if (viewsPill) viewsPill.textContent = _viewsText(article.views);
+function _showViews(article) {
+  const pill = document.querySelector('#article-meta .views-pill'), n = _fb.views?.[article.id];
+  if (!pill || window._currentArticle !== article) return;
+  pill.hidden = !n;
+  pill.textContent = n ? _viewsText(toArabicDigits(formatCount(n))) : '';
+}
 
-  // Persist locally so trending section reflects real readership
+/** Read counts of the most read stories, for the home page. */
+export async function loadViews() {
   try {
-    const counts = JSON.parse(localStorage.getItem('atq_view_counts') || '{}');
-    counts[String(article.id)] = next;
-    localStorage.setItem('atq_view_counts', JSON.stringify(counts));
-  } catch (_) { /* silent */ }
+    const snap = await getDocs(query(collection(db, 'views'), orderBy('count', 'desc'), limit(40)));
+    _fb.views = { ...Object.fromEntries(snap.docs.map(d => [d.id, Number(d.data().count) || 0])), ..._fb.views };
+  } catch (_) { /* the block stays hidden */ }
 }
 
 // ─── SEO / OPEN GRAPH META ────────────────────────────────────────
@@ -67,9 +72,10 @@ export function _updateArticleMetaTags(article) {
   if (!article) return;
   const brand = window._brandName || 'الأحداث التقنية';
   const title = article.title ? `${article.title} — ${brand}` : brand;
-  const desc  = (stripTags(article.excerpt || '') || article.title || '').substring(0, 200);
-  const img   = /^https?:/.test(article.thumbnail || '') ? article.thumbnail : _SHARE_IMG;
-  const url   = article.isFooterPage ? location.origin + '/' : location.origin + articleUrl(article.id);
+  const desc  = (article.description || stripTags(article.excerpt || '') || article.title || '').substring(0, 200);
+  const photo = article.isFooterPage ? '' : photoOf(article);
+  const img   = photo.startsWith('/') ? location.origin + photo : /^https?:/.test(photo) ? photo : _SHARE_IMG;
+  const url   = location.origin + (article.path || articleUrl(article.id));
   document.title = title;
   const set = (id, attr, val) => {
     const el = document.getElementById(id);
@@ -87,21 +93,32 @@ export function _updateArticleMetaTags(article) {
   set('canonical',        'href',    url);
 }
 
+// What is under an open article: the home page, a section, a search…
+const _base = { path: '/', title: '', desc: '' };
+
+/** Name the page behind the articles, and put its address in the address bar. */
+export function setBasePage(path, title = '', desc = '', { fromHistory = false, replace = false } = {}) {
+  Object.assign(_base, { path, title, desc });
+  if (!fromHistory && location.pathname + location.search + location.hash !== path) history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  _resetArticleMetaTags();
+}
+
 export function _resetArticleMetaTags() {
-  const brand       = window._brandName || 'الأحداث التقنية';
-  const defaultDesc = 'منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي';
-  document.title = brand;
+  const brand = window._brandName || 'الأحداث التقنية';
+  const title = _base.title ? `${_base.title} — ${brand}` : brand;
+  const desc  = _base.desc || 'منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي';
+  document.title = title;
   const set = (id, attr, val) => { const el = document.getElementById(id); if (el) el.setAttribute(attr, val); };
-  set('meta-description', 'content', defaultDesc);
+  set('meta-description', 'content', desc);
   set('og-type',          'content', 'website');
-  set('og-title',         'content', brand);
-  set('og-description',   'content', defaultDesc);
+  set('og-title',         'content', title);
+  set('og-description',   'content', desc);
   set('og-image',         'content', _SHARE_IMG);
-  set('tw-title',         'content', brand);
-  set('tw-description',   'content', defaultDesc);
+  set('tw-title',         'content', title);
+  set('tw-description',   'content', desc);
   set('tw-image',         'content', _SHARE_IMG);
-  set('og-url',           'content', location.origin + '/');
-  set('canonical',        'href',    location.origin + '/');
+  set('og-url',           'content', location.origin + _base.path);
+  set('canonical',        'href',    location.origin + _base.path);
 }
 
 // ─── INTERACTION TOGGLES ──────────────────────────────────────────
@@ -143,7 +160,9 @@ export function openArticle(article, { fromHistory = false } = {}) {
     document.body.style.overflow = '';
   }
 
-  document.getElementById('article-cat').textContent          = article.cat || '';
+  const catEl = document.getElementById('article-cat');
+  catEl.innerHTML = article.isFooterPage || !article.cat ? ''
+    : `<a href="${escHtml(sectionUrl(article.cat))}" data-cat="${escHtml(article.cat)}">${escHtml(article.cat)}</a>`;
   document.getElementById('article-title').textContent        = article.title || '';
   document.getElementById('article-topbar-title').textContent = article.title || '';
 
@@ -161,22 +180,29 @@ export function openArticle(article, { fromHistory = false } = {}) {
     }
   }
 
-  const readTime  = calcReadTime((article.content || '') + (article.excerpt || ''));
-  const views     = article.views || '٠';
-  const showAuthor = article.showAuthor !== false;
-  const showDate   = article.showDate   !== false;
-  const showViews  = article.showViews  !== false;
+  const showAuthor = article.showAuthor !== false && article.author;
+  const day        = article.showDate !== false && !article.isFooterPage ? storyDay(article) : null;
+  const iso        = d => `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+  const changed    = day && Date.parse(article.updatedAt || '');
+  const updated    = changed && storyDay({ id: changed });
 
-  document.getElementById('article-meta').innerHTML =
-    `${showAuthor && article.author ? `<span class="by">${escHtml(article.author)}</span>` : ''}
-     ${showDate   && article.date   ? `<span>${escHtml(article.date)}</span>` : ''}
-     ${article.isFooterPage ? '' : `<span>${escHtml(readTime)}</span>`}
-     ${showViews && !article.isFooterPage ? `<span class="views-pill">${escHtml(_viewsText(views))}</span>` : ''}`;
+  document.getElementById('article-meta').innerHTML = article.isFooterPage ? '' :
+    `${showAuthor ? `<a class="by" href="${escHtml(authorUrl(article.author))}" data-author="${escHtml(article.author)}">${escHtml(article.author)}</a>` : ''}
+     ${day ? `<time datetime="${iso(day)}">${escHtml(fullDate(day))}</time>` : ''}
+     ${updated ? `<span>آخر تحديث: <time datetime="${iso(updated)}">${escHtml(fullDate(updated))}</time></span>` : ''}
+     <span>${escHtml(calcReadTime((article.content || '') + (article.excerpt || '')))}</span>
+     ${article.showViews !== false ? '<span class="views-pill" hidden></span>' : ''}`;
 
-  // Hero image
+  // Photo, or the section's picture
   const img = document.getElementById('article-hero-img');
-  img.hidden = !article.thumbnail;
-  img.innerHTML = article.thumbnail ? `<img src="${escHtml(article.thumbnail)}" alt="">` : '';
+  img.hidden = !!article.isFooterPage;
+  img.innerHTML = article.isFooterPage ? ''
+    : photoImg(article, '') + (article.thumbnail && article.photoCaption ? `<p class="photo-note">${escHtml(article.photoCaption)}</p>` : '');
+  if (article.thumbnail) img.querySelector('img')?.setAttribute('alt', article.photoCaption || article.title || '');
+
+  const tags = document.getElementById('article-tags');
+  tags.innerHTML = (Array.isArray(article.tags) ? article.tags : []).map(t =>
+    `<a href="${escHtml(searchUrl(t))}" data-tag="${escHtml(t)}">${escHtml(t)}</a>`).join('');
 
   document.getElementById('article-body').innerHTML = buildArticleBody(article);
 
@@ -194,11 +220,11 @@ export function openArticle(article, { fromHistory = false } = {}) {
   window._currentArticle = article;
 
   // Its own address, for sharing and for the back button
-  const _url = article.isFooterPage ? location.pathname + '#info' : articleUrl(article.id);
+  const _url = article.path || articleUrl(article.id);
   if (!fromHistory) history[location.pathname === _url ? 'replaceState' : 'pushState']({ art: true, id: article.id }, '', _url);
 
   _updateArticleMetaTags(article);
-  if (!article.isFooterPage) _incrementArticleViews(article);
+  if (!article.isFooterPage) { _showViews(article); _incrementArticleViews(article); }
 
   const page = document.getElementById('article-page');
   page.style.display = 'block';
@@ -242,10 +268,12 @@ export function closeArticle({ fromHistory = false } = {}) {
   const prog = document.getElementById('reading-progress');
   if (prog) { prog.style.display = 'none'; prog.style.transform = 'scaleX(0)'; }
   page.removeEventListener('scroll', _updateProgress);
-  if (!fromHistory) history.replaceState(null, '', '/');
+  if (!fromHistory) history.replaceState(null, '', _base.path);
   showHead();
   _resetArticleMetaTags();
   window.scrollTo({ top: window._scrollPos || 0 });
+  // An article opened from the all-news page closes back to it.
+  if (!fromHistory && _base.path === '/latest') window.openAllNewsPage?.();
 }
 
 // ─── OPEN BY ID (from any card onclick) ──────────────────────────

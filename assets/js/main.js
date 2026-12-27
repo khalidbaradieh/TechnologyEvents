@@ -18,21 +18,21 @@ import {
 
 // ── Config ───────────────────────────────────────────────────────
 import { DB } from '/config.js';
-import { toArabicDigits, showToast } from '/modules/helpers.js';
+import { toArabicDigits } from '/modules/helpers.js';
 
 // ── Shared state (must import before feature modules) ────────────
-import { _fb, getNewsData } from '/assets/js/site-state.js';
+import { _fb } from '/assets/js/site-state.js';
 import { articleIdFromUrl } from '/assets/js/site-cards.js';
 import '/assets/js/site-head.js';
 
 // ── Feature modules ───────────────────────────────────────────────
 import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage,
          filterByCat, navFilter, openSaved, clearCatFilter, liveSearch,
-         showMoreNews, _applyCatsStrip, syncActiveNav }        from '/assets/js/site-news-render.js';
+         showMoreNews, _applyCatsStrip, syncActiveNav, openAuthor, tryRoute }        from '/assets/js/site-news-render.js';
 import { openArticle, closeArticle, openById,
          shareArticle, toggleArticleLike,
          toggleBookmark, submitComment, changeTextSize,
-         renderSuggestedNews,
+         renderSuggestedNews, loadViews,
          loadLikeCountForArticle }              from '/assets/js/site-article.js';
 import { checkBreaking, closeBreaking }         from '/assets/js/site-breaking.js';
 import { renderTicker }                         from '/assets/js/site-ticker.js';
@@ -42,7 +42,7 @@ import {
   toggleTheme, syncThemeBtn, toggleLang, applySiteButtons,
   scrollToTop, setBrand, renderNav, _fitNav, _toggleSearch, goNewsletter,
   openContactModal, closeContactModal, submitContact,
-  subscribeNewsletter, openFooterLink, openFooterNewWin,
+  subscribeNewsletter,
   _applySocialMedia, _applyFooterCol,
   _applyLayoutSettings, _applyIdentitySettings,
   _applyMaintenance,
@@ -94,13 +94,7 @@ function startFirebaseListeners() {
       try { localStorage.setItem('atq_cache_news', JSON.stringify(items.slice(0, 50))); } catch (_) { /* silent */ }
     }
     _scheduleRender();
-    // Restore pending deep-link article after refresh
-    if (window._pendingArticleId && !snap.metadata.fromCache) {
-      const art = getNewsData().find(x => x.status === 'منشور' && String(x.id) === window._pendingArticleId);
-      window._pendingArticleId = null; // later updates must not open it again
-      if (art) openArticle(art);
-      else { history.replaceState(null, '', '/'); showToast('هذا الخبر غير متاح'); }
-    }
+    tryRoute();
   }, err => { console.warn('[FB] news:', err); window._newsSettled = true; _scheduleRender(); });
 
   // ── MOVING NEWS STRIP ───────────────────────────────────────────
@@ -118,7 +112,10 @@ function startFirebaseListeners() {
     _fb.cats = items;
     _applyCatsStrip(items);
     _showNav();
-    try { localStorage.setItem('atq_cache_cats', JSON.stringify(items.map(c => ({ name: c.name, inMenu: c.inMenu })))); } catch (_) { /* silent */ }
+    _scheduleRender(); // the sections' own pictures
+    tryRoute();
+    // Uploaded pictures are too big to keep in the browser; linked ones are kept.
+    try { localStorage.setItem('atq_cache_cats', JSON.stringify(items.map(c => ({ name: c.name, slug: c.slug, desc: c.desc, inMenu: c.inMenu, photo: /^https?:/.test(c.photo || '') ? c.photo : undefined })))); } catch (_) { /* silent */ }
   }, err => console.warn('[FB] cats:', err));
 
   // ── BREAKING NEWS ───────────────────────────────────────────────
@@ -161,12 +158,6 @@ function startFirebaseListeners() {
 
     _applySocialMedia(s.social_media);
 
-    // Legacy footer link URL cache
-    const flinks = window._footerLinks || {};
-    ['ai','devices','space','security','gaming','about','team','ads','privacy','contact',
-     'newsletter','podcast','popular','archive','reports','terms','cookie','accessibility']
-      .forEach(k => { if (s['flink-' + k]) flinks['flink-' + k] = s['flink-' + k]; });
-
     // Comments global toggle
     window._commentsEnabled = s.comments_enabled !== false;
 
@@ -204,16 +195,16 @@ function startFirebaseListeners() {
 
     checkBreaking();
     _scheduleRender();
+    tryRoute();
   }, err => console.warn('[FB] site:', err));
+
+  loadViews().then(_scheduleRender);
 }
 
 // ─────────────────────────────────────────────────────────────────
 // PAGE INIT
 // ─────────────────────────────────────────────────────────────────
 (function init() {
-  // Detect article hash for direct/shared links
-  window._pendingArticleId = articleIdFromUrl();
-
   // Apply saved user preferences immediately (no flash)
   document.body.classList.toggle('light', localStorage.getItem('atq_theme') !== 'dark');
   syncThemeBtn();
@@ -237,10 +228,7 @@ function startFirebaseListeners() {
     }
     if (_fb.breaking) checkBreaking();
     renderTicker();
-    if (window._pendingArticleId && _fb.news) {
-      const cached = _fb.news.find(x => String(x.id) === window._pendingArticleId);
-      if (cached) { window._pendingArticleId = null; setTimeout(() => openArticle(cached), 80); }
-    }
+    if (articleIdFromUrl() && _fb.news.some(n => String(n.id) === articleIdFromUrl())) tryRoute();
   }
 
   // Start Firebase real-time listeners
@@ -250,6 +238,7 @@ function startFirebaseListeners() {
   setTimeout(() => {
     window._newsSettled = true;
     if (!_fb.news) renderSite();
+    tryRoute(true);
   }, 8000);
 
   // Poll breaking bar every 10 s
@@ -284,8 +273,7 @@ window.openAllNewsPage      = openAllNewsPage;
 window.openArticle          = openArticle;
 window.openById             = openById;
 window.openContactModal     = openContactModal;
-window.openFooterLink       = openFooterLink;
-window.openFooterNewWin     = openFooterNewWin;
+window.openAuthor           = openAuthor;
 window.renderAllNewsPage    = renderAllNewsPage;
 window.renderSite           = renderSite;
 window.renderSuggestedNews  = renderSuggestedNews;

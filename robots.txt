@@ -2,5 +2,8 @@ User-agent: *
 Disallow: /admin.html
 Disallow: /rbac.html
 Disallow: /api/
+Disallow: /search
+Disallow: /saved
 
 Sitemap: https://technology-events.vercel.app/sitemap.xml
+Sitemap: https://technology-events.vercel.app/news-sitemap.xml

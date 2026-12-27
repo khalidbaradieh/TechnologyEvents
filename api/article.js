@@ -1,58 +1,41 @@
 // api/article.js — /article/<id>: the site with this article's title, summary
 // and photo in the page head, so shared links and search engines show them.
 
-const fs   = require('fs');
-const path = require('path');
-const { getArticle, esc, text, siteUrl, photoUrl, addedAt } = require('./_news.js');
-
-const page = name => fs.readFileSync(path.join(process.cwd(), name), 'utf8');
+const { getArticle, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath } = require('./_news.js');
+const { render, notFound, plain, crumbs } = require('./_page.js');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  let n;
+  let n, cats;
   try {
-    n = await getArticle(req.query.id);
+    [n, { items: cats = [] }] = await Promise.all([getArticle(req.query.id), getSettings('cats')]);
   } catch (err) {
-    // The page itself still loads the article in the browser.
     console.error('[article]', err.message);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).send(page('index.html'));
+    return plain(res);
   }
-  if (!n) {
-    res.setHeader('Cache-Control', 'public, s-maxage=30');
-    return res.status(404).send(page('404.html'));
-  }
+  if (!n) return notFound(res);
 
   const site    = siteUrl(req);
   const url     = `${site}/article/${n.id}`;
   const title   = text(n.title);
   const summary = text(n.excerpt).slice(0, 200) || title;
-  const photo   = photoUrl(n, site) || `${site}/assets/img/share.png`;
+  const image   = photoUrl(n, site, cats);
   const added   = addedAt(n);
+  const updated = Date.parse(n.updatedAt || '') ? new Date(n.updatedAt) : added;
   const byline  = n.showAuthor !== false && n.author ? text(n.author) : '';
+  const section = n.cat ? site + sectionPath(cats, n.cat) : '';
+  const org     = { '@type': 'NewsMediaOrganization', name: 'الأحداث التقنية', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/assets/img/icon-512.png` } };
 
-  const data = {
-    '@context': 'https://schema.org', '@type': 'NewsArticle',
-    headline: title, description: summary, image: [photo], mainEntityOfPage: url, inLanguage: 'ar',
-    ...(added && { datePublished: added.toISOString() }),
-    ...(byline && { author: { '@type': 'Person', name: byline } }),
-    publisher: { '@type': 'Organization', name: 'الأحداث التقنية', logo: { '@type': 'ImageObject', url: `${site}/assets/img/icon-512.png` } },
-  };
-
-  const values = {
-    'meta-description': summary, 'og-type': 'article', 'og-title': title, 'og-description': summary,
-    'og-image': photo, 'og-url': url, 'tw-title': title, 'tw-description': summary, 'tw-image': photo,
-  };
-  let html = page('index.html')
-    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} — الأحداث التقنية</title>`)
-    .replace(/(<link rel="canonical" id="canonical" href=")[^"]*/, (_, a) => a + esc(url));
-  for (const [id, value] of Object.entries(values)) {
-    html = html.replace(new RegExp(`(<meta [^>]*id="${id}"\\s+content=")[^"]*`), (_, a) => a + esc(value));
-  }
-  html = html
-    .replace('</head>', () => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n</head>`)
-    .replace(/<body[^>]*>/, b => `${b}\n<noscript><h1>${esc(title)}</h1><p>${esc(text(n.excerpt))}</p><p>${esc(text(n.content))}</p></noscript>`);
-
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
-  return res.status(200).send(html);
+  return render(res, {
+    title, summary, url, image, type: 'article',
+    data: [{
+      '@type': 'NewsArticle', headline: title, description: summary, image: [image], mainEntityOfPage: url, inLanguage: 'ar', isAccessibleForFree: true,
+      ...(added && { datePublished: added.toISOString(), dateModified: updated.toISOString() }),
+      ...(n.cat && { articleSection: n.cat }),
+      ...(Array.isArray(n.tags) && n.tags.length && { keywords: n.tags.map(text) }),
+      author: byline ? { '@type': /^(فريق|هيئة|قسم) /.test(byline) ? 'Organization' : 'Person', name: byline, url: `${site}/author/${encodeURIComponent(n.author)}` } : org,
+      publisher: org,
+    }, crumbs([['الرئيسية', `${site}/`], ...(section ? [[n.cat, section]] : []), [title, url]])],
+    body: `<h1>${esc(title)}</h1><p>${esc(text(n.excerpt))}</p><p>${esc(text(n.content))}</p>`,
+  });
 };

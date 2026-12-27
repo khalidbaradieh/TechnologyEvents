@@ -20,17 +20,17 @@ export const SECTION_LAYOUTS = [
   { value: 'scroll',   label: '↔ تمرير أفقي' },
   { value: 'grid',     label: '⊞ شبكة بطاقات' },
   { value: 'list',     label: '≡ قائمة عمودية' },
-  { value: 'featured', label: 'بطاقة مميزة كبيرة' },
+  { value: 'featured', label: 'خبر كبير مع أخبار جانبية' },
 ];
 export const SECTION_LOCATIONS = [
   { value: 'after-hero',     label: 'بعد الخبر الرئيسي' },
-  { value: 'after-trending', label: 'بعد الأكثر تداولاً' },
-  { value: 'after-grid',     label: 'بعد شبكة الأخبار' },
+  { value: 'after-trending', label: 'بعد آخر الأخبار' },
+  { value: 'after-grid',     label: 'بعد المزيد من الأخبار' },
   { value: 'before-footer',  label: 'قبل التذييل' },
 ];
 export const SECTION_SORTS = [
   { value: 'newest', label: 'الأحدث أولاً' },
-  { value: 'views',  label: 'الأكثر مشاهدةً' },
+  { value: 'views',  label: 'الأكثر قراءة' },
   { value: 'manual', label: 'ترتيب يدوي' },
 ];
 
@@ -97,11 +97,8 @@ export async function toggleSectionActive(id) {
 // Fix 3: Built-in sections toggle
 // ─────────────────────────────────────────────────────────────────
 export function toggleBuiltinSection(id, enabled) {
-  if (id === '__trending__') {
-    if (typeof window.saveTrendingToggle === 'function') window.saveTrendingToggle(enabled);
-    // update the display immediately
-    setTimeout(renderBuiltInSections, 300);
-  }
+  window.saveHomeBlock?.(id, enabled);
+  setTimeout(renderBuiltInSections, 300);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -111,17 +108,14 @@ export function renderBuiltInSections() {
   const cont = document.getElementById('builtin-sections-list');
   if (!cont) return;
 
-  let trendingOn = true;
-  try {
-    const sc = localStorage.getItem('atq_cache_site');
-    if (sc) trendingOn = JSON.parse(sc).trending_enabled !== false;
-  } catch (_) {}
-
+  const on = key => window.homeBlockOn?.(key) !== false;
+  // The same blocks, names and order as the home page.
   const builtins = [
-    { id: '__hero__',     name: 'الخبر الرئيسي',    icon: '🎯', desc: 'الخبر العاجل في الواجهة الرئيسية',          layout: 'featured', location: 'أعلى الصفحة',        active: true,       canToggle: false },
-    { id: '__trending__', name: 'الأكثر تداولاً',   icon: '🔥', desc: 'شريط التمرير الأفقي أسفل الخبر الرئيسي',   layout: 'scroll',   location: 'بعد الخبر الرئيسي', active: trendingOn, canToggle: true  },
-    { id: '__featured__', name: 'أبرز المقالات',    icon: '⭐', desc: 'البطاقة الكبيرة بجانب الخبر الرئيسي',       layout: 'featured', location: 'بجانب الخبر الرئيسي',active: true,       canToggle: false },
-    { id: '__grid__',     name: 'شبكة الأخبار',     icon: '⊞', desc: 'البطاقات الست الرئيسية أسفل الواجهة',        layout: 'grid',     location: 'وسط الصفحة',          active: true,       canToggle: false },
+    { id: 'hero',   name: 'الخبر الرئيسي',      desc: 'أحدث خبر، أو الخبر الذي تثبّته في البانر',              location: 'أعلى الصفحة',              active: true },
+    { id: 'latest', name: 'آخر الأخبار',        desc: 'ستة أخبار، تبدأ بالأخبار المثبّتة ثم الأحدث',          location: 'تحت الخبر الرئيسي',        active: true },
+    { id: 'more',   name: 'المزيد من الأخبار',  desc: 'بقية الأخبار في قائمة، ويمكن للقارئ اختيار المواضيع', location: 'وسط الصفحة',               active: true },
+    { id: 'picks_enabled',     name: 'اختيارات المحرر', desc: 'الأخبار التي تحدد لها «اختيارات المحرر» عند إضافتها', location: 'بجانب المزيد من الأخبار', active: on('picks_enabled'),     canToggle: true },
+    { id: 'most_read_enabled', name: 'الأكثر قراءة',    desc: 'أكثر خمسة أخبار قراءة خلال ٣٠ يوماً، وتُحسب تلقائياً', location: 'بجانب المزيد من الأخبار', active: on('most_read_enabled'), canToggle: true },
   ];
 
   cont.innerHTML = builtins.map(s => {
@@ -138,13 +132,12 @@ export function renderBuiltInSections() {
       : `<span style="font-size:12px;padding:3px 8px;background:color-mix(in srgb,var(--brand) 10%,transparent);color:var(--brand);border-radius:var(--radius);white-space:nowrap;flex-shrink:0">دائم</span>`;
     return `<div style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
       ${toggle}
-      <span style="font-size:22px">${escHtml(s.icon)}</span>
       <div style="flex:1;min-width:0">
         <div style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(s.name)}</div>
         <div style="font-size:12px;color:var(--text-dim);margin-top:2px">${escHtml(s.desc)}</div>
       </div>
       <div style="text-align:left;font-size:12px;color:var(--text-dim);flex-shrink:0">
-        <div>${escHtml(s.layout)} · ${escHtml(s.location)}</div>
+        <div>${escHtml(s.location)}</div>
         <div style="margin-top:3px">${badge}</div>
       </div>
     </div>`;
@@ -230,19 +223,6 @@ export function syncSectionCheckboxesToNewsForm(list) {
     </div>`;
 }
 
-function _syncSectionsToPriorityDropdown(list) {
-  const sel = document.getElementById('n-priority');
-  if (!sel) return;
-  // Remove previously injected options
-  Array.from(sel.options).forEach(opt => { if (opt.dataset.cs) opt.remove(); });
-  // Inject active custom sections
-  (list || []).filter(s => s.active).forEach(s => {
-    const opt = new Option(s.icon + ' ' + s.name, s.newsFlag || s.id);
-    opt.dataset.cs = '1';
-    sel.appendChild(opt);
-  });
-}
-
 export function getCheckedCustomSections(all) {
   const res = {};
   (all || _sectionsCache).filter(s => s.active).forEach(s => {
@@ -268,7 +248,6 @@ function _afterChange(list) {
   renderBuiltInSections();
   renderSectionsAdmin(list);
   syncSectionCheckboxesToNewsForm(list);
-  _syncSectionsToPriorityDropdown(list);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -280,7 +259,6 @@ export async function initAdminSections() {
   renderBuiltInSections();
   renderSectionsAdmin(list);
   syncSectionCheckboxesToNewsForm(list);
-  _syncSectionsToPriorityDropdown(list);
   if (!_listenerStarted) {
     _listenerStarted = true;
     startSectionsListener(updated => _afterChange(updated));

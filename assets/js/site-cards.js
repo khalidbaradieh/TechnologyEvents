@@ -3,8 +3,9 @@
 // Every story is a real link, so it works with the keyboard and in new tabs.
 // ================================================================
 
-import { _reg }                          from '/assets/js/site-state.js';
-import { stripTags, toArabicDigits, toWesternDigits } from '/modules/helpers.js';
+import { _fb, _reg }                     from '/assets/js/site-state.js';
+import { defaultPhoto }                  from '/modules/photos.js';
+import { stripTags, toArabicDigits, toWesternDigits, lsGet, jsonParse } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -37,7 +38,7 @@ export function dayLabel(day) {
 }
 
 /** "٢٤ ديسمبر ٢٠٢٦" */
-const _fullDate = day => day ? `${toArabicDigits(day.d)} ${MONTHS[day.m - 1]} ${toArabicDigits(day.y)}` : '';
+export const fullDate = day => day ? `${toArabicDigits(day.d)} ${MONTHS[day.m - 1]} ${toArabicDigits(day.y)}` : '';
 
 /** One, two, few and many forms of a number of minutes or hours. */
 const _count = (n, one, two, few, many) =>
@@ -54,6 +55,25 @@ export function agoLabel(n) {
   return 'قبل ' + _count(Math.floor(min / 60), 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
 }
 
+// ── Sections, their addresses and pictures ────────────────────────
+export const siteCats = () => (_fb.cats || jsonParse(lsGet('atq_cache_cats'), []) || []).filter(c => c?.name);
+
+/** "/section/ai". The short name comes from the panel; the full name also works. */
+export function sectionUrl(name) {
+  const cats = siteCats(), slug = cats.find(c => c.name === name)?.slug;
+  const own  = slug && !/[\s/?#]/.test(slug) && cats.filter(c => c.slug === slug).length === 1;
+  return `/section/${encodeURIComponent(own ? slug : name)}`;
+}
+export const sectionFromSlug = slug =>
+  (siteCats().find(c => c.slug === slug) || siteCats().find(c => c.name === slug))?.name || null;
+export const authorUrl = name => `/author/${encodeURIComponent(name)}`;
+export const searchUrl = text => `/search?q=${encodeURIComponent(text)}`;
+
+export const photoOf = n => n.thumbnail || defaultPhoto(siteCats(), n.cat, n.id);
+/** The photo of a story. If its own photo fails to load, the section's picture takes its place. */
+export const photoImg = (n, attrs = 'loading="lazy" decoding="async"') => `<img src="${escHtml(photoOf(n))}" alt=""` +
+  `${n.thumbnail ? ` data-fallback="${escHtml(defaultPhoto(siteCats(), n.cat, n.id))}"` : ''} ${attrs}>`;
+
 /** Section name and time, for the latest news. */
 export const latestMeta = n => `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}` +
   `<span class="cat">${escHtml(n.cat || '')}</span><span class="ago">${escHtml(agoLabel(n))}</span></p>`;
@@ -67,17 +87,16 @@ export const articleIdFromUrl = () => decodeURIComponent(
   (location.pathname.match(/^\/article\/([\w-]+)\/?$/) || location.hash.match(/^#article-([\w-]+)/) || [])[1] || '');
 
 /**
- * One story. Without a photo it is set in type, never with a stand-in picture.
+ * One story.
  * @param {Object} n
  * @param {string} variant — CSS modifier: a (large), b (row), g (grid), r (latest news, with the time)
  */
 export function storyCard(n, variant = 'g', { date = false } = {}) {
   _reg(n);
-  const img     = n.thumbnail;
-  const excerpt = img && variant !== 'a' ? '' : stripTags(n.excerpt || '');
+  const excerpt = variant === 'a' ? stripTags(n.excerpt || '') : '';
   const when    = date && n.showDate !== false ? dayLabel(storyDay(n)) : '';
-  return `<article class="story story-${variant}${img ? '' : ' no-photo'}"><a ${storyLink(n)}>
-    ${img ? `<img src="${escHtml(n.thumbnail)}" alt="" loading="lazy" decoding="async">` : ''}
+  return `<article class="story story-${variant}"><a ${storyLink(n)}>
+    ${photoImg(n)}
     <div class="story-text">
       ${variant === 'r' ? latestMeta(n) : `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>`}
       <h3>${escHtml(n.title)}</h3>
@@ -89,10 +108,9 @@ export function storyCard(n, variant = 'g', { date = false } = {}) {
 /** One line of the "more news" list: photo, title and full date. */
 export function storyRow(n) {
   _reg(n);
-  const when = n.showDate === false ? '' : _fullDate(storyDay(n));
+  const when = n.showDate === false ? '' : fullDate(storyDay(n));
   return `<article class="story story-row"><a ${storyLink(n)}>
-    ${n.thumbnail ? `<img src="${escHtml(n.thumbnail)}" alt="" loading="lazy" decoding="async">`
-                  : `<span class="row-tile" aria-hidden="true">${escHtml(n.cat || '')}</span>`}
+    ${photoImg(n)}
     <div class="story-text">
       <h3>${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.title)}</h3>
       ${when ? `<p class="story-date"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>${escHtml(when)}</p>` : ''}

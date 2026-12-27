@@ -4,10 +4,13 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
-import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta } from '/assets/js/site-cards.js';
-import { stripTags, lsGet, lsSet, jsonParse } from '/modules/helpers.js';
+import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoImg, sectionUrl, sectionFromSlug,
+         authorUrl, searchUrl, articleIdFromUrl, siteCats } from '/assets/js/site-cards.js';
+import { stripTags, lsGet, lsSet, jsonParse, showToast } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
+import { setBasePage, openArticle }      from '/assets/js/site-article.js';
+import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
 const LATEST_CARDS = 6;  // stories shown under the large one
@@ -27,12 +30,20 @@ function _setHtml(el, html) {
 }
 
 // ── LATEST NEWS ───────────────────────────────────────────────────
-// The newest story is always the large one.
+// Newest first, unless the panel pins a story (field "pin"):
+// 'hero' puts it in the banner, 'latest' at the top of the latest news.
+function _homeOrder() {
+  const pub    = published().sort(byNewest);
+  const hero   = pub.find(n => n.pin === 'hero') || pub.find(n => n.pin !== 'latest') || pub[0];
+  const rest   = pub.filter(n => n !== hero);
+  return [hero, ...rest.filter(n => n.pin === 'latest'), ...rest.filter(n => n.pin !== 'latest')].filter(Boolean);
+}
+
 function _leadHtml(n) {
   _reg(n);
   const excerpt = stripTags(n.excerpt || '');
-  return `<a class="lead${n.thumbnail ? '' : ' no-photo'}" ${storyLink(n)}>
-    ${n.thumbnail ? `<img src="${escHtml(n.thumbnail)}" alt="">` : ''}
+  return `<a class="lead" ${storyLink(n)}>
+    ${photoImg(n, 'fetchpriority="high"')}
     <div class="lead-text">
       ${latestMeta(n)}
       <h1>${escHtml(n.title)}</h1>
@@ -81,7 +92,7 @@ $('topic-list')?.addEventListener('click', e => {
 
 // ── MORE NEWS ─────────────────────────────────────────────────────
 function _renderMore() {
-  const pub  = published().sort(byNewest);
+  const pub  = _homeOrder();
   // Without a topic choice, the list carries on from where the latest news stops.
   const list = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.slice(1 + LATEST_CARDS);
   _setHtml($('main-news-grid'), list.length
@@ -89,6 +100,25 @@ function _renderMore() {
     : (_topics.size ? '<p class="empty">لا توجد أخبار في المواضيع التي اخترتها. اختر موضوعاً آخر أو اضغط «الكل».</p>' : ''));
   $('section-title-el').hidden = !list.length && !_topics.size;
   $('show-more-wrap').hidden   = list.length <= _storiesWanted;
+  _renderSide(pub);
+}
+
+// ── BESIDE THE LIST: editor's choice and most read ────────────────
+// Each block stays hidden until it has enough stories.
+function _renderSide(pub) {
+  const line  = n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`;
+  const picks = _fb.site?.picks_enabled === false ? [] : pub.filter(n => n.picked === true).sort(byNewest).slice(0, 5);
+  const views = _fb.views || {}, month = Date.now() - 30 * 864e5;
+  const read  = _fb.site?.most_read_enabled === false ? [] : pub.filter(n => views[n.id] && Number(n.id) > month)
+    .sort((a, b) => views[b.id] - views[a.id]).slice(0, 5);
+  const show  = (id, tag, list, min) => {
+    const on = list.length >= min;
+    $(id).hidden = !on;
+    if (on) _setHtml($(id).querySelector(tag), list.map(line).join(''));
+    return on;
+  };
+  const a = show('side-picks', 'ul', picks, 1), b = show('side-read', 'ol', read, 3);
+  $('home-side').hidden = !a && !b;
 }
 
 export function showMoreNews() {
@@ -101,7 +131,7 @@ export function showMoreNews() {
 // ── MAIN RENDER (called by Firebase onSnapshot) ───────────────────
 export function renderSite() {
   checkBreaking();
-  const pub  = published().sort(byNewest);
+  const pub  = _homeOrder();
   const hero = $('site-hero');
   if (!_fb.news && !pub.length) {
     if (window._newsSettled) _setHtml(hero, '<p class="empty">تعذّر تحميل الأخبار. تحقق من اتصالك ثم أعد تحميل الصفحة.</p>');
@@ -150,64 +180,77 @@ export function syncActiveNav() {
 }
 
 function _closeOverlays() {
-  if ($('article-page')?.style.display === 'block') window.closeArticle?.();
-  if ($('all-news-page')?.style.display === 'block') closeAllNewsPage();
+  if ($('article-page')?.style.display === 'block') window.closeArticle?.({ fromHistory: true });
+  if ($('all-news-page')?.style.display === 'block') _hideAllNews();
+}
+
+/** Every list has its own address. `fromHistory`: the address is already right. */
+function _open(nav, path, title, desc, opts) {
+  _closeOverlays();
+  _setActiveNav(nav);
+  setBasePage(path, title, desc, opts);
+  window.scrollTo({ top: 0 });
 }
 
 export function filterByCat(cat) {
-  if (cat === 'الكل') { _showResults(false); return; }
-  const isToday = cat === 'اليوم';
-  const today   = todayKey();
+  const isToday = cat === 'اليوم', today = todayKey();
   _results(isToday ? 'أخبار اليوم' : cat,
     published().filter(n => isToday ? storyDay(n)?.key === today : n.cat === cat).sort(byNewest),
     isToday ? 'لم تُنشر أخبار اليوم بعد.' : 'لا توجد أخبار في هذا القسم حالياً.');
 }
 
+export function openAuthor(name, opts) {
+  _open(null, authorUrl(name), `أخبار ${name}`, `كل ما كتبه ${name}.`, opts);
+  _results(name, published().filter(n => n.author === name && n.showAuthor !== false).sort(byNewest), 'لا توجد أخبار لهذا الكاتب.');
+}
+
 // ── SAVED ARTICLES (kept on this device) ──────────────────────────
 const SAVED = '@saved';
-export function openSaved() {
-  _closeOverlays();
-  _setActiveNav(SAVED);
+export function openSaved(opts) {
+  _open(SAVED, '/saved', 'المحفوظات', '', opts);
   const live = published();
   _results('المحفوظات', getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
     'لم تحفظ أي خبر بعد. افتح خبراً واضغط «حفظ» ليظهر هنا.');
-  window.scrollTo({ top: 0 });
 }
 
-export function navFilter(cat) {
-  _closeOverlays();
-  _setActiveNav(cat);
+export function navFilter(cat, opts) {
+  if (cat === HOME) { clearCatFilter(opts); window.scrollTo({ top: 0 }); return false; }
+  const desc = siteCats().find(c => c.name === cat)?.desc || '';
+  _open(cat, cat === 'اليوم' ? '/latest' : sectionUrl(cat), cat, desc, opts);
   filterByCat(cat);
-  window.scrollTo({ top: 0 });
   return false;
 }
 
-export function clearCatFilter() {
+export function clearCatFilter(opts) {
   _closeOverlays();
   const input = document.querySelector('#search-row input');
   if (input) input.value = '';
   window._toggleSearch?.(false);
   _setActiveNav(HOME);
   _showResults(false);
+  setBasePage('/', '', '', opts);
 }
 
-const _matches = (n, q) => [n.title, stripTags(n.excerpt || ''), n.cat, n.author]
+const _matches = (n, q) => [n.title, stripTags(n.excerpt || ''), n.cat, n.author, ...(Array.isArray(n.tags) ? n.tags : [])]
   .some(v => String(v || '').toLowerCase().includes(q));
 
-export function liveSearch(value) {
+export function liveSearch(value, opts = {}) {
   const q = value.trim().toLowerCase();
-  if (!q) { _setActiveNav(HOME); _showResults(false); return; }
+  if (!q) { _setActiveNav(HOME); _showResults(false); setBasePage('/'); return; }
   _closeOverlays(); // the search box also works while an article is open
   _setActiveNav(null);
+  // One step in the history for the whole search, not one for every letter.
+  setBasePage(searchUrl(value.trim()), `نتائج البحث عن «${value.trim()}»`, '', { replace: location.pathname === '/search', ...opts });
   _results(`نتائج البحث عن «${value.trim()}»`, published().filter(n => _matches(n, q)).sort(byNewest),
     'لا توجد نتائج. جرّب كلمة أخرى.');
 }
 
 // ── ALL-NEWS PAGE ─────────────────────────────────────────────────
-export function openAllNewsPage() {
+export function openAllNewsPage(opts) {
   const page = $('all-news-page');
   if (!page) return;
-  if ($('article-page')?.style.display === 'block') window.closeArticle?.();
+  if ($('article-page')?.style.display === 'block') window.closeArticle?.({ fromHistory: true });
+  setBasePage('/latest', 'كل الأخبار', 'كل أخبار التقنية، الأحدث أولاً.', opts);
   const cats = [...new Set(published().map(n => n.cat).filter(Boolean))].sort();
   _setHtml($('all-news-cat-filter'), '<option value="">كل الأقسام</option>' +
     cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join(''));
@@ -221,12 +264,17 @@ export function openAllNewsPage() {
   if (ad) window._applyAdBanner?.('allnews', ad);
 }
 
-export function closeAllNewsPage() {
-  const page = $('all-news-page');
-  if (!page) return;
-  page.style.display = 'none';
+function _hideAllNews() {
+  $('all-news-page').style.display = 'none';
   document.body.style.overflow = '';
+}
+
+export function closeAllNewsPage() {
+  if ($('all-news-page')?.style.display !== 'block') return;
+  _hideAllNews();
   _setActiveNav(HOME);
+  _showResults(false);
+  setBasePage('/');
 }
 
 export function renderAllNewsPage() {
@@ -237,3 +285,43 @@ export function renderAllNewsPage() {
   _setHtml($('all-news-grid'), list.map(n => storyCard(n, 'g', { date: true })).join(''));
   $('all-news-empty').hidden = list.length > 0;
 }
+
+// ── ADDRESSES ─────────────────────────────────────────────────────
+let _routed = location.pathname === '/' && !location.hash.startsWith('#article-');
+if (!_routed) document.body.classList.add('is-routing'); // keeps the home page from flashing first
+
+/** Show what the address asks for: on arrival, and on back and forward. */
+export function showRoute(opts = { fromHistory: true }) {
+  _routed = true;
+  document.body.classList.remove('is-routing');
+  const [kind = '', value = ''] = location.pathname.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch (_) { return p; } });
+  const id = articleIdFromUrl();
+  if (id) {
+    const art = published().find(n => String(n.id) === id);
+    if (art) { openArticle(art, { fromHistory: kind === 'article' }); return; }
+    clearCatFilter({ replace: true });
+    showToast('هذا الخبر غير متاح');
+  }
+  else if (kind === 'section' && sectionFromSlug(value)) navFilter(sectionFromSlug(value), opts);
+  else if (kind === 'author' && value) openAuthor(value, opts);
+  else if (kind === 'search') {
+    const q = new URLSearchParams(location.search).get('q') || '';
+    window._toggleSearch?.(true);
+    const input = document.querySelector('#search-row input');
+    if (input) input.value = q;
+    if (q) liveSearch(q, opts); else { _closeOverlays(); _showResults(false); }
+  }
+  else if (kind === 'saved')  openSaved(opts);
+  else if (kind === 'latest') openAllNewsPage(opts);
+  else if (kind === 'page' ? value : isPageSlug(kind)) openInfoPage(kind === 'page' ? value : kind, opts);
+  else clearCatFilter(kind ? { replace: true } : opts);
+}
+
+/** On arrival: wait for what the address needs, then show it once. */
+export function tryRoute(force = false) {
+  if (_routed) return;
+  const kind = location.pathname.split('/')[1];
+  const ready = kind === 'section' ? _fb.news && siteCats().length : kind === 'page' || isPageSlug(kind) ? _fb.site : _fb.news;
+  if (ready || force) showRoute();
+}
+window.addEventListener('popstate', () => showRoute());

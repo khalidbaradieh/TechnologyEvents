@@ -1,7 +1,13 @@
 {
   "functions": {
     "api/article.js": {
-      "includeFiles": "{index,404}.html"
+      "includeFiles": "{index.html,404.html,assets/data/pages.json}"
+    },
+    "api/page.js": {
+      "includeFiles": "{index.html,404.html,assets/data/pages.json}"
+    },
+    "api/feed.js": {
+      "includeFiles": "{index.html,404.html,assets/data/pages.json}"
     }
   },
   "rewrites": [
@@ -14,12 +20,88 @@
       "destination": "/api/image?id=:id"
     },
     {
+      "source": "/section-image/:id",
+      "destination": "/api/image?section=:id"
+    },
+    {
+      "source": "/section/:id",
+      "destination": "/api/page?kind=section&id=:id"
+    },
+    {
+      "source": "/author/:id",
+      "destination": "/api/page?kind=author&id=:id"
+    },
+    {
+      "source": "/latest",
+      "destination": "/api/page?kind=latest"
+    },
+    {
+      "source": "/page/:id",
+      "destination": "/api/page?kind=page&id=:id"
+    },
+    {
+      "source": "/about",
+      "destination": "/api/page?kind=page&id=about"
+    },
+    {
+      "source": "/team",
+      "destination": "/api/page?kind=page&id=team"
+    },
+    {
+      "source": "/editorial-policy",
+      "destination": "/api/page?kind=page&id=editorial-policy"
+    },
+    {
+      "source": "/corrections",
+      "destination": "/api/page?kind=page&id=corrections"
+    },
+    {
+      "source": "/advertise",
+      "destination": "/api/page?kind=page&id=advertise"
+    },
+    {
+      "source": "/contact",
+      "destination": "/api/page?kind=page&id=contact"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/api/page?kind=page&id=privacy"
+    },
+    {
+      "source": "/terms",
+      "destination": "/api/page?kind=page&id=terms"
+    },
+    {
+      "source": "/cookies",
+      "destination": "/api/page?kind=page&id=cookies"
+    },
+    {
+      "source": "/accessibility",
+      "destination": "/api/page?kind=page&id=accessibility"
+    },
+    {
+      "source": "/site-map",
+      "destination": "/api/page?kind=page&id=site-map"
+    },
+    {
+      "source": "/search",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/saved",
+      "destination": "/index.html"
+    },
+    {
       "source": "/rss.xml",
       "destination": "/api/feed?type=rss"
     },
     {
       "source": "/sitemap.xml",
       "destination": "/api/feed?type=sitemap"
+    },
+    {
+      "source": "/news-sitemap.xml",
+      "destination": "/api/feed?type=news"
     }
   ],
   "headers": [

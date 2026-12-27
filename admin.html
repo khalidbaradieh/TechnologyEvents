@@ -1195,20 +1195,6 @@
             </div>
           </div>
 
-          <!-- Trending Section Control -->
-          <div hidden>
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px;margin-top:4px">قسم أخبار "الأكثر تداولاً"</div>
-          <div class="card" style="margin-bottom:24px">
-            <div style="padding:14px 16px;display:flex;align-items:center;gap:12px">
-              <div style="flex:1">
-                <div style="font-size:13px;font-weight:600;color:var(--text)">قسم الأكثر تداولاً</div>
-                <div style="font-size:12px;color:var(--text-dim)">يظهر أسفل الخبر الرئيسي — يشمل الأخبار التي تم ضبط أهميتها إلى "trending" من نموذج الخبر</div>
-              </div>
-              <label class="toggle-switch"><input type="checkbox" id="ctrl-trending-on" checked onchange="saveTrendingToggle(this.checked)"><span class="toggle-slider"></span></label>
-            </div>
-          </div>
-          </div>
-
           <!-- Section 3: Page Sections -->
           <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أقسام الصفحة</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px">
@@ -1596,8 +1582,8 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">التصنيف * <span style="font-size:12px;color:var(--text-dim)">(يظهر في الفلتر)</span></label>
-          <select class="form-select" id="n-cat"><option value="">اختر القسم</option></select>
+          <label class="form-label">القسم *</label>
+          <select class="form-select" id="n-cat" onchange="showDefaultThumb()"><option value="">اختر القسم</option></select>
         </div>
         <div class="form-group">
           <label class="form-label">الكاتب *</label>
@@ -1616,6 +1602,8 @@
           </div>
         </div>
         <input type="hidden" id="n-thumbnail">
+        <div id="n-thumb-note" style="font-size:12px;color:var(--text-dim);margin-top:6px">إذا لم تختر صورة ظهرت الصورة الافتراضية للقسم.</div>
+        <input class="form-input" id="n-photo-caption" placeholder="وصف الصورة ومصدرها (اختياري)" style="font-size:12px;margin-top:8px">
       </div>
       <div class="form-group">
         <label class="form-label">ملخص الخبر</label>
@@ -1718,14 +1706,13 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">القسم</label>
-          <select class="form-select" id="n-priority">
-            <option value="عادي">عادي</option>
-            <option value="مميز">مميز</option>
-            <option value="عاجل">عاجل</option>
-            <option value="ابرز المقالات">ابرز المقالات</option>
-            <option value="trending">Trending (الأكثر تداولاً)</option>
+          <label class="form-label">مكان الخبر في الصفحة الرئيسية</label>
+          <select class="form-select" id="n-pin">
+            <option value="">حسب الوقت: الأحدث أولاً</option>
+            <option value="hero">تثبيت في الخبر الرئيسي (البانر)</option>
+            <option value="latest">تثبيت في أول «آخر الأخبار»</option>
           </select>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يبقى التثبيت حتى تلغيه. إذا ثبّتّ أكثر من خبر في البانر ظهر الأحدث.</div>
         </div>
       </div>
 
@@ -1741,20 +1728,34 @@
         <input class="form-input" id="n-schedule-date" type="datetime-local">
       </div>
 
-      <!-- Extra sections (checkboxes) — publish_articles required to appear in homepage sections -->
+      <!-- Where else the story appears on the home page -->
       <div class="form-group" data-perm="publish_articles">
-        <label class="form-label">إظهار أيضاً في أقسام إضافية</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="form-label">إظهار الخبر أيضاً في</label>
+        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-also-trending" style="width:14px;height:14px">
-            <span>الأكثر تداولاً</span>
+            <input type="checkbox" id="n-urgent" style="width:14px;height:14px">
+            <span>علامة «عاجل» بجانب العنوان</span>
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-also-featured" style="width:14px;height:14px">
-            <span>ابرز المقالات</span>
+            <input type="checkbox" id="n-picked" style="width:14px;height:14px">
+            <span>اختيارات المحرر</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px" data-perm="manage_ticker">
+            <input type="checkbox" id="n-in-ticker" style="width:14px;height:14px">
+            <span>شريط أبرز العناوين المتحرك</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px" data-perm="manage_breaking">
+            <input type="checkbox" id="n-in-breaking" style="width:14px;height:14px">
+            <span>شريط الأخبار العاجلة</span>
           </label>
         </div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يمكن أن يظهر الخبر في أكثر من قسم في نفس الوقت (مثلاً: Hero + Trending).</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يُضاف العنوان إلى الشريطين عندما تكون حالة الخبر «منشور».</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">الوسوم</label>
+        <input class="form-input" id="n-tags" placeholder="مثال: آبل، آيفون، معالجات">
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">افصل بينها بفاصلة. تظهر أسفل الخبر وتساعد القارئ على إيجاد أخبار مشابهة.</div>
       </div>
 
       <!-- Dynamic custom sections checkboxes — injected by admin-sections.js -->
@@ -1829,6 +1830,20 @@
       <div class="form-group">
         <label class="form-label">وصف القسم</label>
         <textarea class="form-textarea" id="c-desc" placeholder="وصف مختصر عن هذا القسم..." style="min-height:70px"></textarea>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يظهر في نتائج بحث جوجل تحت اسم القسم.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">الصورة الافتراضية للقسم</label>
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          <div id="c-photo-preview" style="width:142px;height:80px;border-radius:var(--radius);border:1px solid var(--border-dim);background:var(--dark-3);flex-shrink:0;overflow:hidden"></div>
+          <div style="flex:1">
+            <input type="file" id="c-photo-file" accept="image/*" style="display:none" onchange="pickCatPhoto(this)">
+            <button type="button" class="btn-secondary" onclick="document.getElementById('c-photo-file').click()" style="width:100%;margin-bottom:8px">اختر صورة من الجهاز</button>
+            <button type="button" class="btn-secondary" id="c-photo-reset" onclick="setCatPhoto('')" style="width:100%">العودة إلى صورة الموقع</button>
+          </div>
+        </div>
+        <input type="hidden" id="c-photo">
+        <div style="font-size:12px;color:var(--text-dim);margin-top:6px">تظهر مع كل خبر في هذا القسم ليست له صورة.</div>
       </div>
     </div>
     <div class="modal-foot">
