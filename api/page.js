@@ -22,13 +22,13 @@ module.exports = async function handler(req, res) {
       const [{ items = [] }, news] = await Promise.all([getSettings('cats'), listNews()]);
       const cat = items.find(c => c.slug === id) || items.find(c => c.name === id);
       if (!cat) return notFound(res);
-      return list(cat.name, `آخر أخبار ${cat.name}${cat.desc && !cat.desc.includes(cat.name) ? `: ${cat.desc}` : ''} من الأحداث التقنية.`, sectionPath(items, cat.name), news.filter(n => n.cat === cat.name));
+      return list(cat.name, `آخر أخبار ${cat.name}${cat.desc && !cat.desc.includes(cat.name) ? `: ${cat.desc}` : ''} من العلوم والتقنية.`, sectionPath(items, cat.name), news.filter(n => n.cat === cat.name));
     }
     if (kind === 'author') {
       const news = (await listNews()).filter(n => n.author === id && n.showAuthor !== false);
-      return news.length ? list(`أخبار ${id}`, `كل ما كتبه ${id} في الأحداث التقنية.`, `/author/${encodeURIComponent(id)}`, news) : notFound(res);
+      return news.length ? list(`أخبار ${id}`, `كل ما كتبه ${id} في العلوم والتقنية.`, `/author/${encodeURIComponent(id)}`, news) : notFound(res);
     }
-    if (kind === 'latest') return list('كل الأخبار', 'كل أخبار التقنية من الأحداث التقنية، الأحدث أولاً.', '/latest', await listNews());
+    if (kind === 'latest') return list('كل الأخبار', 'كل أخبار العلوم والتقنية، الأحدث أولاً.', '/latest', await listNews());
 
     // Footer pages. Text written in the panel comes before the starting text.
     const known = pages()[id], s = await getSettings('site');

@@ -24,7 +24,7 @@ module.exports = async function handler(req, res) {
   const updated = Date.parse(n.updatedAt || '') ? new Date(n.updatedAt) : added;
   const byline  = n.showAuthor !== false && n.author ? text(n.author) : '';
   const section = n.cat ? site + sectionPath(cats, n.cat) : '';
-  const org     = { '@type': 'NewsMediaOrganization', name: 'الأحداث التقنية', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/assets/img/icon-512.png` } };
+  const org     = { '@type': 'NewsMediaOrganization', name: 'العلوم والتقنية', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/assets/img/icon-512.png` } };
 
   return render(res, {
     title, summary, url, image, type: 'article',

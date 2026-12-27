@@ -1,7 +1,7 @@
 {
-  "name": "الأحداث التقنية",
-  "short_name": "الأحداث التقنية",
-  "description": "أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي",
+  "name": "العلوم والتقنية",
+  "short_name": "العلوم والتقنية",
+  "description": "أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة",
   "lang": "ar", "dir": "rtl",
   "start_url": "/", "display": "standalone",
   "background_color": "#FFFFFF", "theme_color": "#063B3F",

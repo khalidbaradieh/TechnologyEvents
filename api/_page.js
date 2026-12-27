@@ -6,7 +6,7 @@ const path = require('path');
 const { esc } = require('./_news.js');
 
 const file = name => fs.readFileSync(path.join(process.cwd(), name), 'utf8');
-const BRAND = 'الأحداث التقنية';
+const BRAND = 'العلوم والتقنية';
 
 exports.pages = () => JSON.parse(file('assets/data/pages.json'));
 exports.notFound = res => { res.setHeader('Cache-Control', 'public, s-maxage=30'); return res.status(404).send(file('404.html')); };

@@ -70,7 +70,7 @@ const _SHARE_IMG = location.origin + '/assets/img/share.png';
 
 export function _updateArticleMetaTags(article) {
   if (!article) return;
-  const brand = window._brandName || 'الأحداث التقنية';
+  const brand = window._brandName || 'العلوم والتقنية';
   const title = article.title ? `${article.title} — ${brand}` : brand;
   const desc  = (article.description || stripTags(article.excerpt || '') || article.title || '').substring(0, 200);
   const photo = article.isFooterPage ? '' : photoOf(article);
@@ -104,9 +104,9 @@ export function setBasePage(path, title = '', desc = '', { fromHistory = false, 
 }
 
 export function _resetArticleMetaTags() {
-  const brand = window._brandName || 'الأحداث التقنية';
+  const brand = window._brandName || 'العلوم والتقنية';
   const title = _base.title ? `${_base.title} — ${brand}` : brand;
-  const desc  = _base.desc || 'منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي';
+  const desc  = _base.desc || 'موقع إخباري عربي يتابع أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة';
   document.title = title;
   const set = (id, attr, val) => { const el = document.getElementById(id); if (el) el.setAttribute(attr, val); };
   set('meta-description', 'content', desc);

@@ -774,7 +774,7 @@ function initDashboard() {
 
 // ─── NAV ──────────────────────────────────────────────────────
 const PAGE_TITLES = {
-  overview:            ['نظرة عامة',              'مرحباً بك في لوحة تحكم الأحداث التقنية'],
+  overview:            ['نظرة عامة',              'مرحباً بك في لوحة تحكم العلوم والتقنية'],
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
   categories:          ['الأقسام والتصنيفات',      'أسماء الأقسام وترتيبها وظهورها في الموقع'],
@@ -2674,7 +2674,7 @@ function loadPageControls() {
 
   const titleEl = document.getElementById('ctrl-site-title');
   const subEl   = document.getElementById('ctrl-subscribe-text');
-  if (titleEl) titleEl.value = localStorage.getItem('atq_site_title') || 'الأحداث التقنية';
+  if (titleEl) titleEl.value = localStorage.getItem('atq_site_title') || 'العلوم والتقنية';
   if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'النشرة البريدية';
   const sectEl = document.getElementById('ctrl-section-title');
   const nlTEl  = document.getElementById('ctrl-newsletter-title');
@@ -2691,7 +2691,7 @@ function loadPageControls() {
   const fyt= document.getElementById('ctrl-footer-youtube');
   const fig= document.getElementById('ctrl-footer-instagram');
   if (fd)  fd.value  = footerData.footer_desc      || localStorage.getItem('atq_footer_desc')      || '';
-  if (fc)  fc.value  = footerData.footer_copy      || localStorage.getItem('atq_footer_copy')      || '© ٢٠٢٥ الأحداث التقنية · جميع الحقوق محفوظة';
+  if (fc)  fc.value  = footerData.footer_copy      || localStorage.getItem('atq_footer_copy')      || '© ٢٠٢٥ العلوم والتقنية · جميع الحقوق محفوظة';
   if (ftw) ftw.value = footerData.footer_twitter   || localStorage.getItem('atq_footer_twitter')   || '';
   if (fli) fli.value = footerData.footer_linkedin  || localStorage.getItem('atq_footer_linkedin')  || '';
   if (fyt) fyt.value = footerData.footer_youtube   || localStorage.getItem('atq_footer_youtube')   || '';
@@ -2719,7 +2719,7 @@ function loadPageControls() {
 // ─── LOGIN SCREEN CUSTOMIZATION ───────────────────────────────────
 const _LOGIN_DEFAULTS = {
   icon:       'ت',
-  brand:      'الأحداث التقنية',
+  brand:      'العلوم والتقنية',
   title:      'تسجيل الدخول إلى لوحة التحكم',
   userLabel:  'البريد الإلكتروني',
   passLabel:  'كلمة المرور',
@@ -3092,7 +3092,7 @@ function resetNavMenu() {
 
 
 // ─── IDENTITY SETTINGS (logo + brand name) ─────────────────────────
-const _IDENTITY_DEFAULTS = { logoIcon: 'ت', brandName: 'الأحداث التقنية', logoImage: '' };
+const _IDENTITY_DEFAULTS = { logoIcon: 'ت', brandName: 'العلوم والتقنية', logoImage: '' };
 
 function loadIdentitySettings() {
   const id = (_siteSettingsCache && _siteSettingsCache.identity) || {};
@@ -3588,9 +3588,9 @@ function forwardInboxMessage(id) {
     showToast('لم يتم ضبط بريد التحويل في أعلى الصفحة');
     return;
   }
-  const subject = encodeURIComponent('تحويل: ' + (m.subject || 'رسالة من موقع الأحداث التقنية'));
+  const subject = encodeURIComponent('تحويل: ' + (m.subject || 'رسالة من موقع العلوم والتقنية'));
   const body = encodeURIComponent(
-    `رسالة مُحوَّلة من موقع الأحداث التقنية\n\n` +
+    `رسالة مُحوَّلة من موقع العلوم والتقنية\n\n` +
     `من: ${m.name}\n` +
     `البريد: ${m.email}\n` +
     (m.mobile ? `الهاتف: ${m.mobile}\n` : '') +
@@ -4874,9 +4874,9 @@ async function searchInternetNews() {
 
   var today = new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'});
 
-  var systemPrompt = 'أنت محرر صحفي متخصص في أخبار التكنولوجيا. مهمتك البحث عن آخر الأخبار التقنية وكتابتها بأسلوب صحفي عربي احترافي. يجب أن تكتب الأخبار كأنها مكتوبة بشكل أصلي من قِبل محررين متخصصين، ولا تذكر أنها مولّدة بالذكاء الاصطناعي. الكاتب دائماً هو "فريق التحرير".';
+  var systemPrompt = 'أنت محرر صحفي متخصص في أخبار العلوم والتقنية. مهمتك البحث عن آخر الأخبار العلمية والتقنية وكتابتها بأسلوب صحفي عربي احترافي. يجب أن تكتب الأخبار كأنها مكتوبة بشكل أصلي من قِبل محررين متخصصين، ولا تذكر أنها مولّدة بالذكاء الاصطناعي. الكاتب دائماً هو "فريق التحرير".';
 
-  var userPrompt = 'ابحث في الإنترنت عن آخر الأخبار التقنية المتعلقة بـ: "' + query + '"\n\n' +
+  var userPrompt = 'ابحث في الإنترنت عن آخر الأخبار العلمية والتقنية المتعلقة بـ: "' + query + '"\n\n' +
     'اعثر على 3 أخبار حديثة ومختلفة، ولكل خبر أنشئ المحتوى التالي:\n' +
     '1. عنوان جذاب باللغة العربية\n' +
     '2. قسم من: [الذكاء الاصطناعي، الهواتف والأجهزة، الفضاء والعلوم، الأمن الرقمي، الشركات والأعمال، السيارات الكهربائية، الروبوتات، ألعاب الفيديو]\n' +

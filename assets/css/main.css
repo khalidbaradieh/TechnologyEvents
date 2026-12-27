@@ -154,11 +154,16 @@ a.lead:hover h1, .story a:hover h3 { text-decoration: underline; text-decoration
 .home-side[hidden] { display: none; }
 .side-title { font: 600 25px/1.5 var(--font-head); color: var(--brand); margin-bottom: 14px; }
 .home-side li { border-top: 1px solid var(--border-dim); }
-.home-side li a { display: block; padding: 14px 0; font: 600 15px/1.7 var(--font-head); }
-.home-side li a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: .28em; }
+/* Titles in both lists get a soft background under the mouse; it reaches 10px past the text so the text stays in line. */
+.home-side li a, .story-row h3 { margin-inline: -10px; padding-inline: 10px; border-radius: var(--radius); transition: background-color .25s ease, color .25s ease; }
+.home-side li a { display: block; padding-block: 14px; font: 600 15px/1.7 var(--font-head); }
+.home-side li a:hover, .story-row a:hover h3 { background: var(--lead); color: var(--brand); }
+.story-row a:hover h3 { text-decoration: none; }
+.story-row h3 { margin-block: 0 -4px; padding-block: 4px; }
 .home-side ol { counter-reset: read; list-style: none; padding: 0; }
 .home-side ol a { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; counter-increment: read; }
-.home-side ol a::before { content: counter(read, arabic-indic); display: grid; place-items: center; box-sizing: border-box; height: 36px; padding-top: 4px; border-radius: var(--radius); background: var(--lead); font-size: 20px; line-height: 1; color: var(--brand); }
+.home-side ol a::before { content: counter(read, arabic-indic); display: grid; place-items: center; box-sizing: border-box; height: 36px; padding-top: 4px; border-radius: var(--radius); background: var(--lead); font-size: 20px; line-height: 1; color: var(--brand); transition: background-color .25s ease; }
+.home-side ol a:hover::before { background: var(--dark); }
 @media (max-width: 1099px) { .home-side { margin-top: 44px; } }
 @media (min-width: 1100px) {
   .more-layout:not(:has(> [hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 60px; }
@@ -378,6 +383,11 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .footer-top { grid-template-columns: 1fr 1fr; gap: 40px; }
 }
 
+@media (max-width: 940px) {
+  /* No room for a logo image and the name together: the name stays for screen readers. */
+  .site-head .nav-logo-icon:has(img) + .nav-logo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 /* ─── PHONE ─── */
 @media (max-width: 768px) {
   .wrap, .article-wrap, main ~ .custom-news-section { padding-inline: 18px; }
@@ -386,8 +396,6 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .nav-logo-text { font-size: 20px; }
   .nav-logo-icon { width: 36px; height: 36px; font-size: 20px; }
   .nav-logo-icon img { max-width: 130px; }
-  /* No room for a logo image and the name together: the name stays for screen readers. */
-  .site-head .nav-logo-icon:has(img) + .nav-logo-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nav-right .btn, .nav-right .btn-subscribe { display: none; }
   body.nav-compact .nav-menu a { padding-inline: 18px; }
   .search-row { padding-bottom: 14px; }
@@ -414,7 +422,7 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .story-row a { grid-template-columns: 124px 1fr; gap: 14px; }
   .story-row img, .row-tile { height: 94px; }
   .row-tile { font-size: 15px; padding: 8px; }
-  .story-row h3 { font-size: 17px; margin-top: 0; }
+  .story-row h3 { font-size: 17px; margin-top: -4px; }
   .more-layout .story-row h3 { font-size: 16px; }
   .story-row .story-date { font-size: 14px; }
   .day-title { font-size: 25px; }

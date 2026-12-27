@@ -250,7 +250,7 @@ export function openAllNewsPage(opts) {
   const page = $('all-news-page');
   if (!page) return;
   if ($('article-page')?.style.display === 'block') window.closeArticle?.({ fromHistory: true });
-  setBasePage('/latest', 'كل الأخبار', 'كل أخبار التقنية، الأحدث أولاً.', opts);
+  setBasePage('/latest', 'كل الأخبار', 'كل أخبار العلوم والتقنية، الأحدث أولاً.', opts);
   const cats = [...new Set(published().map(n => n.cat).filter(Boolean))].sort();
   _setHtml($('all-news-cat-filter'), '<option value="">كل الأقسام</option>' +
     cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join(''));

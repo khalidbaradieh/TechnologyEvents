@@ -4,7 +4,7 @@
 const { listNews, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath } = require('./_news.js');
 const { pages } = require('./_page.js');
 
-const NAME = 'الأحداث التقنية';
+const NAME = 'العلوم والتقنية';
 
 module.exports = async function handler(req, res) {
   let news, cats;
@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
         `<news:publication_date>${addedAt(n).toISOString()}</news:publication_date><news:title>${esc(text(n.title))}</news:title></news:news>`)).join('\n') + '\n</urlset>';
   } else {
     xml = `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><channel>
-<title>${NAME}</title><link>${esc(site)}/</link><description>أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي</description><language>ar</language>
+<title>${NAME}</title><link>${esc(site)}/</link><description>أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة</description><language>ar</language>
 <atom:link href="${esc(site)}/rss.xml" rel="self" type="application/rss+xml"/>
 ${own.slice(0, 30).map(n => `<item><title>${esc(text(n.title))}</title><link>${link(n)}</link><guid>${link(n)}</guid>` +
       `${n.cat ? `<category>${esc(n.cat)}</category>` : ''}${addedAt(n) ? `<pubDate>${addedAt(n).toUTCString()}</pubDate>` : ''}` +
