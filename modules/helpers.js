@@ -62,7 +62,9 @@ export function parseCount(s) {
 export function calcReadTime(text) {
   const words = (text || '').replace(/<[^>]+>/g, '').split(/\s+/).length;
   const mins  = Math.max(1, Math.ceil(words / 200));
-  return toArabicDigits(mins) + ' دقائق قراءة';
+  if (mins === 1) return 'دقيقة قراءة';
+  if (mins === 2) return 'دقيقتا قراءة';
+  return toArabicDigits(mins) + (mins <= 10 ? ' دقائق قراءة' : ' دقيقة قراءة');
 }
 
 /**

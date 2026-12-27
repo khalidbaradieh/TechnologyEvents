@@ -1,4 +1,27 @@
 {
+  "functions": {
+    "api/article.js": {
+      "includeFiles": "{index,404}.html"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/article/:id",
+      "destination": "/api/article?id=:id"
+    },
+    {
+      "source": "/article-image/:id",
+      "destination": "/api/image?id=:id"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/feed?type=rss"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/feed?type=sitemap"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

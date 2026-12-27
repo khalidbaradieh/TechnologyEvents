@@ -16,17 +16,23 @@
 <meta property="og:site_name"   id="og-site-name"   content="الأحداث التقنية">
 <meta property="og:title"       id="og-title"       content="الأحداث التقنية">
 <meta property="og:description" id="og-description" content="منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي">
-<meta property="og:image"       id="og-image"       content="">
+<meta property="og:image"       id="og-image"       content="https://technology-events.vercel.app/assets/img/share.png">
+<meta property="og:url"         id="og-url"         content="https://technology-events.vercel.app/">
 <meta property="og:locale"                        content="ar_AR">
 
 <!-- Twitter / X -->
 <meta name="twitter:card"        content="summary_large_image">
 <meta name="twitter:title"       id="tw-title"       content="الأحداث التقنية">
 <meta name="twitter:description" id="tw-description" content="منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا">
-<meta name="twitter:image"       id="tw-image"       content="">
+<meta name="twitter:image"       id="tw-image"       content="https://technology-events.vercel.app/assets/img/share.png">
+<link rel="canonical" id="canonical" href="https://technology-events.vercel.app/">
+<link rel="alternate" type="application/rss+xml" title="الأحداث التقنية" href="/rss.xml">
 
 <!-- Favicon (inline SVG as default; replaced dynamically if admin sets logoImage) -->
 <link rel="icon" id="site-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23063B3F'/%3E%3Ctext x='16' y='22' font-family='Tajawal,sans-serif' font-size='18' font-weight='900' text-anchor='middle' fill='%23FFFFFF'%3Eت%3C/text%3E%3C/svg%3E">
+
+<link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
 
 <!-- Preconnect to Firebase and Google Fonts to eliminate cold-connection delay -->
 
@@ -75,7 +81,8 @@
       <button class="icon-btn" id="search-box" aria-label="ابحث في الأخبار" title="ابحث في الأخبار" aria-expanded="false" aria-controls="search-row"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
       <button class="icon-btn" id="theme-btn" onclick="toggleTheme()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Switch to English">EN</button>
-      <button class="btn-subscribe" id="subscribe-btn" onclick="document.getElementById('site-newsletter').scrollIntoView();document.getElementById('nl-email-input').focus({preventScroll:true})">اشترك مجاناً</button>
+      <button class="btn btn-quiet" id="contact-btn" onclick="openContactModal()">تواصل معنا</button>
+      <button class="btn-subscribe" id="subscribe-btn" onclick="goNewsletter()">النشرة البريدية</button>
     </div>
   </div>
   <div class="search-row wrap" id="search-row" hidden>
@@ -101,6 +108,10 @@
   <div class="article-topbar">
     <button class="btn-back" onclick="closeArticle()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
     <div class="article-topbar-title" id="article-topbar-title"></div>
+    <div class="text-size" role="group" aria-label="حجم الخط">
+      <button class="icon-btn" onclick="changeTextSize(-1)" aria-label="تصغير الخط" title="تصغير الخط">أ−</button>
+      <button class="icon-btn" onclick="changeTextSize(1)" aria-label="تكبير الخط" title="تكبير الخط">أ+</button>
+    </div>
   </div>
   <div class="article-layout">
   <div class="article-wrap">
@@ -307,7 +318,7 @@
       <div>
         <h2 class="footer-label">المزيد</h2>
         <ul class="footer-links" id="footer-col-more">
-          <li><a href="#" id="flink-newsletter" onclick="openFooterNewWin('flink-newsletter');return false">النشرة البريدية</a></li>
+          <li><a href="#" id="flink-newsletter" onclick="goNewsletter();return false">النشرة البريدية</a></li>
           <li><a href="/rss.xml" id="flink-rss" target="_blank" rel="noopener">خلاصة RSS</a></li>
           <li><a href="/sitemap.xml" id="flink-sitemap" target="_blank" rel="noopener">خريطة الموقع</a></li>
         </ul>

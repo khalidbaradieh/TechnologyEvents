@@ -5,6 +5,8 @@
 // identity, maintenance, social media, site buttons.
 // ================================================================
 
+import { defaultPage }                  from '/assets/js/site-pages.js';
+import { articleIdFromUrl }             from '/assets/js/site-cards.js';
 import { _fb }                         from '/assets/js/site-state.js';
 import { _applyAdBanner,
          _applyCustomBanners }          from '/assets/js/site-ads.js';
@@ -120,8 +122,9 @@ export function _applyIdentitySettings(identity) {
   });
   setBrand(identity.brandName);
   if (identity.brandName) {
-    document.title       = identity.brandName;
     window._brandName    = identity.brandName;
+    // An open article keeps its own title.
+    if (document.getElementById('article-page')?.style.display !== 'block') document.title = identity.brandName;
   }
   const fav = document.getElementById('site-favicon');
   if (fav) {
@@ -183,7 +186,10 @@ export function renderNav() {
   }).join('');
   const bar = document.getElementById('nav-links');
   if (bar) bar.innerHTML = `<li><a href="#" data-cat="الكل">${escHtml(home)}</a></li>` +
-    cats.filter(c => c.inMenu !== false).map(cat).join('') + other;
+    cats.filter(c => c.inMenu !== false).map(cat).join('') + other +
+    '<li><a href="#" data-saved>المحفوظات</a></li>' +
+    '<li class="phone-only first"><a href="#" data-act="contact">تواصل معنا</a></li>' +
+    '<li class="phone-only"><a href="#" data-act="newsletter">النشرة البريدية</a></li>';
   const foot = document.getElementById('footer-col-sections');
   if (foot) foot.innerHTML = cats.map(cat).join('');
   document.getElementById('nav-menu')?.replaceChildren(); // the bar has the full list again
@@ -240,10 +246,13 @@ document.fonts?.ready.then(_fitNav);
 _fitNav();
 
 document.addEventListener('click', e => {
-  const link = e.target.closest('a[data-cat], a[data-allnews]');
+  const link = e.target.closest('a[data-cat], a[data-allnews], a[data-saved], a[data-act]');
   if (!link) return;
   e.preventDefault();
-  if ('allnews' in link.dataset) window.openAllNewsPage?.();
+  if ('saved' in link.dataset) window.openSaved?.();
+  else if (link.dataset.act === 'contact') openContactModal();
+  else if (link.dataset.act === 'newsletter') goNewsletter();
+  else if ('allnews' in link.dataset) window.openAllNewsPage?.();
   else window.navFilter?.(link.dataset.cat);
 });
 
@@ -294,6 +303,8 @@ export function _applyFooterCol(colId, items) {
       onclick = `navFilter('${escJs(item.url.replace('#filter:', ''))}');return false`;
     } else if (!item.url && !item.content && (item.label || '').trim() === 'تواصل معنا') {
       onclick = 'openContactModal();return false';
+    } else if (!item.url && (item.label || '').trim() === 'النشرة البريدية') {
+      onclick = 'goNewsletter();return false'; // the form itself, not a page about it
     } else {
       onclick = `openFooterNewWin('${escJs(customKey)}');return false`;
     }
@@ -317,12 +328,14 @@ export function openFooterNewWin(id) {
   let label, content, commentsEnabled = true;
   if (cached) {
     label           = cached.label || 'صفحة';
-    content         = cached.content || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
+    const own       = String(cached.content || '');
+    content         = own.replace(/<[^>]*>|&nbsp;/g, '').trim() || /<(img|iframe|video)/i.test(own) ? own
+      : defaultPage(label) || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
     commentsEnabled = cached.commentsEnabled !== false;
   } else {
     const el = document.getElementById(id);
     label   = el ? el.textContent.trim() : id;
-    content = `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف من لوحة التحكم في قسم إعدادات الفوتر.</p>`;
+    content = defaultPage(label) || `<p>محتوى صفحة <strong>${escHtml(label)}</strong> سيُضاف قريباً.</p>`;
   }
   if (typeof window.openArticle === 'function') {
     window.openArticle({
@@ -362,6 +375,14 @@ export function scrollToTop() {
 }
 
 // ─── NEWSLETTER SUBSCRIPTION ─────────────────────────────────────
+/** Go to the sign-up form at the foot of the page, from anywhere. */
+export function goNewsletter() {
+  window.closeArticle?.();
+  if (document.getElementById('all-news-page')?.style.display === 'block') window.closeAllNewsPage?.();
+  document.getElementById('site-newsletter')?.scrollIntoView();
+  document.getElementById('nl-email-input')?.focus({ preventScroll: true });
+}
+
 export async function subscribeNewsletter() {
   const inp = document.getElementById('nl-email-input');
   const btn = document.getElementById('nl-submit-btn');
@@ -455,7 +476,11 @@ document.addEventListener('keydown', e => {
 });
 
 // ─── POPSTATE (browser back button) ──────────────────────────────
-window.addEventListener('popstate', () => window.closeArticle?.());
+window.addEventListener('popstate', () => {
+  const id = articleIdFromUrl();
+  if (id && window._store[id]) window.openArticle?.(window._store[id], { fromHistory: true });
+  else window.closeArticle?.({ fromHistory: true });
+});
 
 // ─── OPENING STORIES ─────────────────────────────────────────────
 // Stories are real links; a plain click opens them in place.

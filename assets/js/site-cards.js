@@ -59,7 +59,12 @@ export const latestMeta = n => `<p class="story-cat">${n.priority === 'عاجل'
   `<span class="cat">${escHtml(n.cat || '')}</span><span class="ago">${escHtml(agoLabel(n))}</span></p>`;
 
 /** Attributes that make a link open a story (handled once, in site-ui.js). */
-export const storyLink = n => `href="#article-${escHtml(n.id)}" data-open="${escHtml(n.id)}"`;
+export const storyLink = n => `href="${escHtml(articleUrl(n.id))}" data-open="${escHtml(n.id)}"`;
+
+/** Every article has its own address. Old #article-… links still open. */
+export const articleUrl = id => `/article/${encodeURIComponent(id)}`;
+export const articleIdFromUrl = () => decodeURIComponent(
+  (location.pathname.match(/^\/article\/([\w-]+)\/?$/) || location.hash.match(/^#article-([\w-]+)/) || [])[1] || '');
 
 /**
  * One story. Without a photo it is set in type, never with a stand-in picture.

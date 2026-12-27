@@ -7,6 +7,7 @@ import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
 import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta } from '/assets/js/site-cards.js';
 import { stripTags, lsGet, lsSet, jsonParse } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
+import { getBookmarks }                  from '/modules/storage.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
 const LATEST_CARDS = 6;  // stories shown under the large one
@@ -140,7 +141,7 @@ function _setActiveNav(current) {
 
 export function syncActiveNav() {
   document.querySelectorAll('.nav-bar a').forEach(a => {
-    const on = _current !== null && (_current === ALL_NEWS ? 'allnews' in a.dataset : a.dataset.cat === _current);
+    const on = _current !== null && (_current === ALL_NEWS ? 'allnews' in a.dataset : _current === SAVED ? 'saved' in a.dataset : a.dataset.cat === _current);
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -160,6 +161,17 @@ export function filterByCat(cat) {
   _results(isToday ? 'أخبار اليوم' : cat,
     published().filter(n => isToday ? storyDay(n)?.key === today : n.cat === cat).sort(byNewest),
     isToday ? 'لم تُنشر أخبار اليوم بعد.' : 'لا توجد أخبار في هذا القسم حالياً.');
+}
+
+// ── SAVED ARTICLES (kept on this device) ──────────────────────────
+const SAVED = '@saved';
+export function openSaved() {
+  _closeOverlays();
+  _setActiveNav(SAVED);
+  const live = published();
+  _results('المحفوظات', getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
+    'لم تحفظ أي خبر بعد. افتح خبراً واضغط «حفظ» ليظهر هنا.');
+  window.scrollTo({ top: 0 });
 }
 
 export function navFilter(cat) {
@@ -185,6 +197,7 @@ const _matches = (n, q) => [n.title, stripTags(n.excerpt || ''), n.cat, n.author
 export function liveSearch(value) {
   const q = value.trim().toLowerCase();
   if (!q) { _setActiveNav(HOME); _showResults(false); return; }
+  _closeOverlays(); // the search box also works while an article is open
   _setActiveNav(null);
   _results(`نتائج البحث عن «${value.trim()}»`, published().filter(n => _matches(n, q)).sort(byNewest),
     'لا توجد نتائج. جرّب كلمة أخرى.');

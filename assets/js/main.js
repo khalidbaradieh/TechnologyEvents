@@ -18,18 +18,20 @@ import {
 
 // ── Config ───────────────────────────────────────────────────────
 import { DB } from '/config.js';
-import { toArabicDigits } from '/modules/helpers.js';
+import { toArabicDigits, showToast } from '/modules/helpers.js';
 
 // ── Shared state (must import before feature modules) ────────────
-import { _fb } from '/assets/js/site-state.js';
+import { _fb, getNewsData } from '/assets/js/site-state.js';
+import { articleIdFromUrl } from '/assets/js/site-cards.js';
+import '/assets/js/site-head.js';
 
 // ── Feature modules ───────────────────────────────────────────────
 import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage,
-         filterByCat, navFilter, clearCatFilter, liveSearch,
+         filterByCat, navFilter, openSaved, clearCatFilter, liveSearch,
          showMoreNews, _applyCatsStrip, syncActiveNav }        from '/assets/js/site-news-render.js';
 import { openArticle, closeArticle, openById,
          shareArticle, toggleArticleLike,
-         toggleBookmark, submitComment,
+         toggleBookmark, submitComment, changeTextSize,
          renderSuggestedNews,
          loadLikeCountForArticle }              from '/assets/js/site-article.js';
 import { checkBreaking, closeBreaking }         from '/assets/js/site-breaking.js';
@@ -38,7 +40,7 @@ import { _applyAdBanner, _applyCustomBanners }  from '/assets/js/site-ads.js';
 import { renderCustomSections }                  from '/assets/js/site-sections.js';
 import {
   toggleTheme, syncThemeBtn, toggleLang, applySiteButtons,
-  scrollToTop, setBrand, renderNav, _fitNav, _toggleSearch,
+  scrollToTop, setBrand, renderNav, _fitNav, _toggleSearch, goNewsletter,
   openContactModal, closeContactModal, submitContact,
   subscribeNewsletter, openFooterLink, openFooterNewWin,
   _applySocialMedia, _applyFooterCol,
@@ -93,9 +95,11 @@ function startFirebaseListeners() {
     }
     _scheduleRender();
     // Restore pending deep-link article after refresh
-    if (window._pendingArticleId) {
-      const art = items.find(x => String(x.id) === String(window._pendingArticleId));
-      if (art) { setTimeout(() => openArticle(art), 200); }
+    if (window._pendingArticleId && !snap.metadata.fromCache) {
+      const art = getNewsData().find(x => x.status === 'منشور' && String(x.id) === window._pendingArticleId);
+      window._pendingArticleId = null; // later updates must not open it again
+      if (art) openArticle(art);
+      else { history.replaceState(null, '', '/'); showToast('هذا الخبر غير متاح'); }
     }
   }, err => { console.warn('[FB] news:', err); window._newsSettled = true; _scheduleRender(); });
 
@@ -208,10 +212,7 @@ function startFirebaseListeners() {
 // ─────────────────────────────────────────────────────────────────
 (function init() {
   // Detect article hash for direct/shared links
-  if (location.hash && location.hash.startsWith('#article-')) {
-    const _hashId = location.hash.replace('#article-', '').split('?')[0];
-    if (_hashId) window._pendingArticleId = _hashId;
-  }
+  window._pendingArticleId = articleIdFromUrl();
 
   // Apply saved user preferences immediately (no flash)
   document.body.classList.toggle('light', localStorage.getItem('atq_theme') !== 'dark');
@@ -237,8 +238,8 @@ function startFirebaseListeners() {
     if (_fb.breaking) checkBreaking();
     renderTicker();
     if (window._pendingArticleId && _fb.news) {
-      const cached = _fb.news.find(x => String(x.id) === String(window._pendingArticleId));
-      if (cached) setTimeout(() => openArticle(cached), 80);
+      const cached = _fb.news.find(x => String(x.id) === window._pendingArticleId);
+      if (cached) { window._pendingArticleId = null; setTimeout(() => openArticle(cached), 80); }
     }
   }
 
@@ -300,5 +301,8 @@ window.toggleBookmark       = toggleBookmark;
 window.toggleLang           = toggleLang;
 window.toggleTheme          = toggleTheme;
 
+window.openSaved            = openSaved;
+window.changeTextSize       = changeTextSize;
+window.goNewsletter         = goNewsletter;
 window._toggleSearch        = _toggleSearch;
 window._applyAdBanner       = _applyAdBanner;

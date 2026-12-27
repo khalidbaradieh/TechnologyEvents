@@ -975,7 +975,7 @@ function renderNewsTable(data) {
       const schedLabel  = (n.scheduledPublished && n.status === 'منشور') ? 'مجدول - تم النشر' : null;
       const displayLabel = schedLabel || (wf.icon + ' ' + wf.label);
       const statusBadge = isPublished
-        ? `<a href="/index.html#article-${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
+        ? `<a href="/article/${escHtml(n.id)}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap;text-decoration:none" title="انقر لمعاينة الخبر على الموقع">${escHtml(displayLabel)} ↗</a>`
         : `<span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:var(--radius);background:${escHtml(wf.bg)};color:${escHtml(wf.color)};white-space:nowrap">${escHtml(wf.icon)} ${escHtml(wf.label)}</span>`;
 
       // ── Review note tooltip if present ─────────────────────
@@ -2612,7 +2612,7 @@ function loadPageControls() {
   const titleEl = document.getElementById('ctrl-site-title');
   const subEl   = document.getElementById('ctrl-subscribe-text');
   if (titleEl) titleEl.value = localStorage.getItem('atq_site_title') || 'الأحداث التقنية';
-  if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'اشترك مجاناً';
+  if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'النشرة البريدية';
   const sectEl = document.getElementById('ctrl-section-title');
   const nlTEl  = document.getElementById('ctrl-newsletter-title');
   const nlSEl  = document.getElementById('ctrl-newsletter-sub');

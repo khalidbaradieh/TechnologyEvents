@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /rbac.html
+Disallow: /api/
+
+Sitemap: https://technology-events.vercel.app/sitemap.xml

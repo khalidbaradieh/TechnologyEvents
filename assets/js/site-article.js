@@ -5,9 +5,10 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
-import { storyRow }                from '/assets/js/site-cards.js';
+import { storyRow, articleUrl }    from '/assets/js/site-cards.js';
+import { showHead }                 from '/assets/js/site-head.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
-import { calcReadTime, showToast,
+import { calcReadTime, showToast, stripTags, lsGet, lsSet,
          toArabicDigits, parseCount,
          formatCount }              from '/modules/helpers.js';
 import { getBookmarks, saveBookmarks,
@@ -60,12 +61,15 @@ export function _incrementArticleViews(article) {
 }
 
 // ─── SEO / OPEN GRAPH META ────────────────────────────────────────
+const _SHARE_IMG = location.origin + '/assets/img/share.png';
+
 export function _updateArticleMetaTags(article) {
   if (!article) return;
-  const brand = document.title.split(' — ')[0] || 'الأحداث التقنية';
+  const brand = window._brandName || 'الأحداث التقنية';
   const title = article.title ? `${article.title} — ${brand}` : brand;
-  const desc  = (article.excerpt || article.title || '').substring(0, 200);
-  const img   = article.thumbnail || '';
+  const desc  = (stripTags(article.excerpt || '') || article.title || '').substring(0, 200);
+  const img   = /^https?:/.test(article.thumbnail || '') ? article.thumbnail : _SHARE_IMG;
+  const url   = article.isFooterPage ? location.origin + '/' : location.origin + articleUrl(article.id);
   document.title = title;
   const set = (id, attr, val) => {
     const el = document.getElementById(id);
@@ -79,10 +83,12 @@ export function _updateArticleMetaTags(article) {
   set('tw-title',         'content', title);
   set('tw-description',   'content', desc);
   set('tw-image',         'content', img);
+  set('og-url',           'content', url);
+  set('canonical',        'href',    url);
 }
 
 export function _resetArticleMetaTags() {
-  const brand       = (window._brandName || document.title || 'الأحداث التقنية').split(' — ')[0];
+  const brand       = window._brandName || 'الأحداث التقنية';
   const defaultDesc = 'منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي';
   document.title = brand;
   const set = (id, attr, val) => { const el = document.getElementById(id); if (el) el.setAttribute(attr, val); };
@@ -90,10 +96,12 @@ export function _resetArticleMetaTags() {
   set('og-type',          'content', 'website');
   set('og-title',         'content', brand);
   set('og-description',   'content', defaultDesc);
-  set('og-image',         'content', '');
+  set('og-image',         'content', _SHARE_IMG);
   set('tw-title',         'content', brand);
   set('tw-description',   'content', defaultDesc);
-  set('tw-image',         'content', '');
+  set('tw-image',         'content', _SHARE_IMG);
+  set('og-url',           'content', location.origin + '/');
+  set('canonical',        'href',    location.origin + '/');
 }
 
 // ─── INTERACTION TOGGLES ──────────────────────────────────────────
@@ -125,8 +133,9 @@ export function buildArticleBody(a) {
 }
 
 // ─── OPEN ARTICLE ─────────────────────────────────────────────────
-export function openArticle(article) {
+export function openArticle(article, { fromHistory = false } = {}) {
   if (!article) return;
+  showHead();
   // Close all-news page if open
   const anp = document.getElementById('all-news-page');
   if (anp && anp.style.display !== 'none') {
@@ -184,12 +193,12 @@ export function openArticle(article) {
   window._scrollPos     = window.scrollY;
   window._currentArticle = article;
 
-  // URL hash for direct sharing
-  const _artHash = '#article-' + (article.id || Date.now());
-  history.pushState({ art: true, id: article.id }, '', location.pathname + _artHash);
+  // Its own address, for sharing and for the back button
+  const _url = article.isFooterPage ? location.pathname + '#info' : articleUrl(article.id);
+  if (!fromHistory) history[location.pathname === _url ? 'replaceState' : 'pushState']({ art: true, id: article.id }, '', _url);
 
   _updateArticleMetaTags(article);
-  _incrementArticleViews(article);
+  if (!article.isFooterPage) _incrementArticleViews(article);
 
   const page = document.getElementById('article-page');
   page.style.display = 'block';
@@ -225,7 +234,7 @@ export function openArticle(article) {
 }
 
 // ─── CLOSE ARTICLE ────────────────────────────────────────────────
-export function closeArticle() {
+export function closeArticle({ fromHistory = false } = {}) {
   const page = document.getElementById('article-page');
   if (!page || page.style.display !== 'block') return;
   page.style.display = 'none';
@@ -233,7 +242,8 @@ export function closeArticle() {
   const prog = document.getElementById('reading-progress');
   if (prog) { prog.style.display = 'none'; prog.style.transform = 'scaleX(0)'; }
   page.removeEventListener('scroll', _updateProgress);
-  history.replaceState(null, '', location.pathname);
+  if (!fromHistory) history.replaceState(null, '', '/');
+  showHead();
   _resetArticleMetaTags();
   window.scrollTo({ top: window._scrollPos || 0 });
 }
@@ -362,6 +372,18 @@ export function toggleBookmark() {
   }
   saveBookmarks(saved);
 }
+
+// ─── TEXT SIZE (kept on this device) ─────────────────────────────
+const _SIZES = [0.9, 1, 1.15, 1.3, 1.5];
+let _size = Number(lsGet('atq_text_size') ?? 1);
+if (!(_size in _SIZES)) _size = 1;
+const _applySize = () => document.getElementById('article-page')?.style.setProperty('--text-scale', _SIZES[_size]);
+export function changeTextSize(step) {
+  _size = Math.max(0, Math.min(_SIZES.length - 1, _size + step));
+  lsSet('atq_text_size', String(_size));
+  _applySize();
+}
+_applySize();
 
 // ─── COMMENTS ────────────────────────────────────────────────────
 export function submitComment() {
