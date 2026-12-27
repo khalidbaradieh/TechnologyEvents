@@ -378,7 +378,11 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
 .submit-modal .form-hint { margin: 0 0 16px; }
 .submit-agree { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; cursor: pointer; }
 .submit-agree input { flex: none; width: 20px; height: 20px; margin-top: 4px; accent-color: var(--brand); }
-.side-btn { width: 100%; margin-top: 16px; }
+.side-btn { display: block; margin-bottom: 10px; padding: 8px 0; border: 0; background: none; font: 600 16px/1.6 var(--font-head); color: var(--brand); cursor: pointer; }
+@supports (color: oklch(from red l c h)) {
+  body.light .side-btn { color: oklch(from var(--brand) .5 calc(c * 2) h); } /* the theme colour, brighter than the titles around it */
+}
+.side-btn:hover { text-decoration: underline; text-underline-offset: .35em; }
 .contact-field .req { color: var(--red); }
 #contact-success { color: var(--green); }
 .contact-submit-btn { width: 100%; padding: 13px; }

@@ -114,8 +114,8 @@ function _renderSide(pub) {
     if (!stories.length && !invite) return '';
     const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
     return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2>${
-      stories.length ? `<ol>${stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol>` : '<p>اكتب في العلوم أو التقنية، وننشر مقالتك هنا باسمك بعد مراجعتها.</p>'}${
-      invite ? '<button class="btn side-btn" data-do="openSubmitModal">شارك مقالتك</button>' : ''}</section>`;
+      invite ? '<button class="side-btn" data-do="openSubmitModal">شارك مقالتك</button>' : ''}${
+      stories.length ? `<ol>${stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol>` : '<p>اكتب في العلوم أو التقنية، وننشر مقالتك هنا باسمك بعد مراجعتها.</p>'}</section>`;
   }).join('');
   _setHtml($('home-side'), html);
   $('home-side').hidden = !html;
