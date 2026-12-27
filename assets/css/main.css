@@ -33,6 +33,7 @@ button { cursor: pointer; }
 .btn:hover, .contact-submit-btn:hover { background: var(--brand-light); }
 .btn-quiet { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
 .btn-quiet:hover { background: var(--dark-3); }
+#saved-btn.active { box-shadow: inset 0 0 0 2px var(--brand); color: var(--brand); }
 .btn-subscribe:hover { background: var(--brand-light); }
 .icon-btn { min-width: 44px; height: 44px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); font-weight: 600; font-size: 14px; }
 .text-btn { border: 0; background: none; padding: 10px 8px; font-size: 15px; white-space: nowrap; }
@@ -112,7 +113,8 @@ body.nav-compact .nav-right { margin-inline-start: auto; }
 .lead-excerpt { margin-top: 16px; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .lead.no-photo { grid-template-columns: 1fr; min-height: 340px; }
 .lead.no-photo .lead-text { max-width: 900px; }
-a.lead:hover h1, .story a:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .28em; }
+.lead h1, .story h3 { transition: color .25s ease; }
+a.lead:hover h1, .story a:hover h3 { color: var(--hover); }
 .lead.skeleton { animation: wait 1.4s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .55; } }
 .is-loading .latest-head, .is-loading .topics, .is-loading .more-title, .is-loading .more-row { visibility: hidden; }
@@ -156,14 +158,14 @@ a.lead:hover h1, .story a:hover h3 { text-decoration: underline; text-decoration
 /* ─── MORE NEWS ─── */
 .home-side { display: grid; gap: 40px; align-content: start; }
 .home-side[hidden] { display: none; }
-.side-title { font: 600 25px/1.5 var(--font-head); color: var(--brand); margin-bottom: 14px; }
+/* As wide as the highlight under the stories below it, so the words line up with them. */
+.side-title { margin: 0 -10px 14px; padding-inline: 10px; font: 600 22px/45px var(--font-head); border-radius: var(--radius); background: var(--title-bg, var(--brand)); color: var(--title-text, var(--dark)); overflow-wrap: anywhere; }
 .home-side li { border-top: 1px solid var(--border-dim); }
 /* Titles in both lists get a soft background under the mouse; it reaches 10px past the text so the text stays in line. */
 .home-side li a, .story-row .story-text { margin-inline: -10px; padding-inline: 10px; border-radius: var(--radius); transition: background-color .25s ease, color .25s ease; }
 .home-side li a { display: block; padding-block: 14px; font: 600 15px/1.7 var(--font-head); }
 .home-side li a:hover, .story-row a:hover .story-text { background: var(--lead); }
 .home-side li a:hover, .story-row a:hover :is(h3, .story-date) { color: var(--brand); }
-.story-row a:hover h3 { text-decoration: none; }
 .story-row .story-text { margin-block: 2px -8px; padding-block: 4px 8px; }
 .story-row :is(h3, .story-date) { transition: color .25s ease; }
 .home-side ol { counter-reset: read; list-style: none; padding: 0; }
@@ -174,7 +176,7 @@ a.lead:hover h1, .story a:hover h3 { text-decoration: underline; text-decoration
 @media (min-width: 1100px) {
   .more-layout:not(:has(> [hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 60px; }
   /* Same line height and space below as the main title, so both titles and both lists start level. */
-  .side-title { line-height: 45px; margin-bottom: 24px; }
+  .side-title { margin-bottom: 24px; }
 }
 body.is-routing main { visibility: hidden; }
 

@@ -137,6 +137,7 @@ function startFirebaseListeners() {
     if (!snap.exists()) return;
     const s = snap.data();
     _fb.site = s;
+    window.siteTheme.apply(s.theme_color); // before the logo, which uses it
 
     // Cache (skip large base64 logos to avoid localStorage quota)
     try {

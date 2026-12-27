@@ -391,14 +391,15 @@ export function toggleBookmark() {
   if (exists) {
     saved = saved.filter(x => String(x.id) !== String(art.id));
     if (btn) btn.textContent = 'حفظ';
-    showToast('تم إزالة الخبر من المحفوظات');
+    showToast('أُزيل الخبر من المفضلة');
   } else {
     saved.unshift({ id: art.id, title: art.title, cat: art.cat, date: art.date, thumbnail: art.thumbnail || '' });
     if (saved.length > 50) saved = saved.slice(0, 50);
     if (btn) btn.textContent = 'محفوظ';
-    showToast('تم حفظ الخبر — اقرأه لاحقاً');
+    showToast('أُضيف الخبر إلى المفضلة');
   }
   saveBookmarks(saved);
+  window.updateSavedLink?.();
 }
 
 // ─── TEXT SIZE (kept on this device) ─────────────────────────────

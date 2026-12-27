@@ -48,6 +48,7 @@
 
 <!-- Styles -->
 <link rel="stylesheet" href="/assets/css/tokens.css">
+<script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/main.css">
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -95,6 +96,7 @@
       <button class="icon-btn" id="theme-btn" onclick="toggleTheme()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Switch to English">EN</button>
       <button class="btn btn-quiet" id="contact-btn" onclick="openContactModal()">تواصل معنا</button>
+      <a class="btn btn-quiet" id="saved-btn" href="/saved" data-saved hidden>المفضلة</a>
       <button class="btn-subscribe" id="subscribe-btn" onclick="goNewsletter()">النشرة البريدية</button>
     </div>
   </div>
@@ -210,10 +212,7 @@
         <h2 class="day-title more-title" id="section-title-el">المزيد من الأخبار</h2>
         <div class="story-rows" id="main-news-grid"></div>
       </div>
-      <aside class="home-side" id="home-side" hidden>
-        <section id="side-picks" hidden><h2 class="side-title">اختيارات المحرر</h2><ul></ul></section>
-        <section id="side-read" hidden><h2 class="side-title">الأكثر قراءة</h2><ol></ol></section>
-      </aside>
+      <aside class="home-side" id="home-side" hidden></aside>
     </div>
     <div class="ad-banner" id="ad-grid"><div class="ad-banner-inner" id="ad-grid-inner"></div></div>
     <div class="more-row">

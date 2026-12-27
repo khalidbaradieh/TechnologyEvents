@@ -94,42 +94,24 @@ export async function toggleSectionActive(id) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Fix 3: Built-in sections toggle
-// ─────────────────────────────────────────────────────────────────
-export function toggleBuiltinSection(id, enabled) {
-  window.saveHomeBlock?.(id, enabled);
-  setTimeout(renderBuiltInSections, 300);
-}
-
-// ─────────────────────────────────────────────────────────────────
 // Fix 3: Render built-in sections at top of page
 // ─────────────────────────────────────────────────────────────────
 export function renderBuiltInSections() {
   const cont = document.getElementById('builtin-sections-list');
   if (!cont) return;
 
-  const on = key => window.homeBlockOn?.(key) !== false;
   // The same blocks, names and order as the home page.
   const builtins = [
     { id: 'hero',   name: 'الخبر الرئيسي',      desc: 'أحدث خبر، أو الخبر الذي تثبّته في البانر',              location: 'أعلى الصفحة',              active: true },
     { id: 'latest', name: 'آخر الأخبار',        desc: 'ستة أخبار، تبدأ بالأخبار المثبّتة ثم الأحدث',          location: 'تحت الخبر الرئيسي',        active: true },
     { id: 'more',   name: 'المزيد من الأخبار',  desc: 'بقية الأخبار في قائمة، ويمكن للقارئ اختيار المواضيع', location: 'وسط الصفحة',               active: true },
-    { id: 'picks_enabled',     name: 'اختيارات المحرر', desc: 'الأخبار التي تحدد لها «اختيارات المحرر» عند إضافتها', location: 'بجانب المزيد من الأخبار', active: on('picks_enabled'),     canToggle: true },
-    { id: 'most_read_enabled', name: 'الأكثر قراءة',    desc: 'أكثر خمسة أخبار قراءة خلال ٣٠ يوماً، وتُحسب تلقائياً', location: 'بجانب المزيد من الأخبار', active: on('most_read_enabled'), canToggle: true },
   ];
 
   cont.innerHTML = builtins.map(s => {
     const badge = s.active
       ? `<span style="font-size:12px;color:var(--green);font-weight:700">● نشط</span>`
       : `<span style="font-size:12px;color:var(--text-dim)">● مخفي</span>`;
-    const toggle = s.canToggle
-      ? `<label style="position:relative;display:inline-block;width:44px;height:22px;cursor:pointer;flex-shrink:0">
-           <input type="checkbox" ${escHtml(s.active ? 'checked' : '')} onchange="toggleBuiltinSection('${escJs(s.id)}',this.checked)" style="opacity:0;width:0;height:0">
-           <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(s.active ? 'var(--green)' : 'var(--dark-4)')};border-radius:22px;transition:.3s">
-             <span style="position:absolute;height:16px;width:16px;right:${escHtml(s.active ? '24px' : '3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
-           </span>
-         </label>`
-      : `<span style="font-size:12px;padding:3px 8px;background:color-mix(in srgb,var(--brand) 10%,transparent);color:var(--brand);border-radius:var(--radius);white-space:nowrap;flex-shrink:0">دائم</span>`;
+    const toggle = `<span style="font-size:12px;padding:3px 8px;background:color-mix(in srgb,var(--brand) 10%,transparent);color:var(--brand);border-radius:var(--radius);white-space:nowrap;flex-shrink:0">دائم</span>`;
     return `<div style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
       ${toggle}
       <div style="flex:1;min-width:0">
@@ -272,5 +254,4 @@ window.addSection            = addSection;
 window.updateSection         = updateSection;
 window.deleteSection         = deleteSection;
 window.toggleSectionActive   = toggleSectionActive;
-window.toggleBuiltinSection  = toggleBuiltinSection;
 window.renderBuiltInSections = renderBuiltInSections;

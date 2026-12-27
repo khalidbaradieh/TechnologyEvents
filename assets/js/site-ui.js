@@ -15,6 +15,7 @@ import { _applyInteractionToggles,
 import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { lsGet, jsonParse }             from '/modules/helpers.js';
+import { getBookmarks }                 from '/modules/storage.js';
 import { collection, addDoc,
          serverTimestamp }              from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -134,7 +135,7 @@ export function _applyIdentitySettings(identity) {
       fav.setAttribute('href', identity.logoImage);
     } else {
       const letter = (identity.logoIcon || 'ت').replace(/[<>&"']/g, '');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="%23063B3F"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%23FFFFFF">${escHtml(letter)}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="${window.siteTheme.petrol()}"/><text x="16" y="22" font-family="Tajawal,sans-serif" font-size="18" font-weight="900" text-anchor="middle" fill="%23FFFFFF">${escHtml(letter)}</text></svg>`;
       fav.setAttribute('type', 'image/svg+xml');
       fav.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/%2523/g, '%23'));
     }
@@ -188,14 +189,23 @@ export function renderNav() {
   const bar = document.getElementById('nav-links');
   if (bar) bar.innerHTML = `<li><a href="/" data-cat="الكل">${escHtml(home)}</a></li>` +
     cats.filter(c => c.inMenu !== false).map(cat).join('') + other +
-    '<li><a href="/saved" data-saved>المحفوظات</a></li>' +
     '<li class="phone-only first"><a href="/contact" data-act="contact">تواصل معنا</a></li>' +
+    '<li class="phone-only" id="saved-item" hidden><a href="/saved" data-saved>المفضلة</a></li>' +
     '<li class="phone-only"><a href="/#site-newsletter" data-act="newsletter">النشرة البريدية</a></li>';
   const foot = document.getElementById('footer-col-sections');
   if (foot) foot.innerHTML = cats.map(cat).join('');
   document.getElementById('nav-menu')?.replaceChildren(); // the bar has the full list again
-  _fitNav();
+  updateSavedLink();
 }
+
+/** «المفضلة» is in the header only while the reader has saved something. */
+export function updateSavedLink() {
+  const none = !getBookmarks().length;
+  ['saved-btn', 'saved-item'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = none; });
+  _fitNav(); // the button changes the room left for sections
+}
+window.updateSavedLink = updateSavedLink;
+window.addEventListener('storage', e => { if (e.key === 'atq_bookmarks') updateSavedLink(); });
 
 /** Keep the sections that fit on one line; the rest go into the menu. */
 export function _fitNav() {
@@ -245,7 +255,7 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('resize', _fitNav);
 document.fonts?.ready.then(_fitNav);
-_fitNav();
+updateSavedLink();
 
 document.addEventListener('click', e => {
   const link = e.target.closest('a[data-cat], a[data-allnews], a[data-saved], a[data-act], a[data-page], a[data-author], a[data-tag]');

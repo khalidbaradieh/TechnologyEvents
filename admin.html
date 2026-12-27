@@ -8,6 +8,7 @@
 <link rel="icon" href="/assets/img/icon-192.png">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/assets/css/tokens.css">
+<script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/admin.css">
 
 </head>
@@ -95,7 +96,7 @@
           الهوية والتخطيط
         </a>
         <a class="nav-item" onclick="showPage('custom-sections', this)" data-page="custom-sections" data-perm="manage_sections">
-          أقسام الأخبار
+          أقسام وقوائم الأخبار
         </a>
         <a class="nav-item" onclick="showPage('pagecontrols', this)" data-page="pagecontrols">
           تحكم في الصفحة
@@ -553,6 +554,17 @@
           </div>
           <div id="builtin-sections-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px"></div>
 
+          <!-- Lists beside «المزيد من الأخبار» — rendered by admin-side-lists.js -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <div style="font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px">
+              <span style="display:block;width:4px;height:18px;background:var(--brand);border-radius:2px"></span>
+              القوائم الجانبية
+              <span style="font-size:12px;font-weight:400;color:var(--text-dim);margin-right:4px">— بجانب المزيد من الأخبار، وبهذا الترتيب</span>
+            </div>
+            <button class="btn-secondary" onclick="addSideList()" style="font-size:13px">＋ إضافة قائمة</button>
+          </div>
+          <div id="side-lists-admin" style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px"></div>
+
           <!-- Divider -->
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
             <div style="flex:1;height:1px;background:var(--border-dim)"></div>
@@ -976,7 +988,7 @@
           <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
             <div>
               <div style="font-size:14px;font-weight:700;color:var(--text)">هوية الموقع وتخطيط الصفحة الرئيسية</div>
-              <div style="font-size:12px;color:var(--text-dim);margin-top:2px">شعار الموقع، اسمه، وأبعاد الخبر الرئيسي</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-top:2px">شعار الموقع، اسمه، ألوانه، وأبعاد الخبر الرئيسي</div>
             </div>
             <a class="btn-secondary" href="/index.html" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">فتح الموقع</a>
           </div>
@@ -1020,6 +1032,32 @@
                   <span id="id-preview-brand" style="font-size:18px;font-weight:700;color:var(--text)">العلوم والتقنية</span>
                 </div>
                 <button class="btn-secondary" onclick="restoreIdentityDefaults()" style="font-size:12px;padding:6px 12px;white-space:nowrap">القيم الافتراضية</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── Colours ── -->
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">ألوان الموقع</div>
+          <div class="card" style="margin-bottom:24px">
+            <div style="padding:20px;display:grid;gap:20px">
+              <div class="form-group" style="margin:0;grid-column:1/-1">
+                <label class="form-label" for="theme-color-pick">اللون الأساسي: <span id="theme-color-name"></span></label>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+                  <div id="theme-color-swatches" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);cursor:pointer">
+                    <input type="color" id="theme-color-pick" oninput="previewThemeColor(this.value)" style="width:44px;height:36px;border:none;cursor:pointer;background:none">لون آخر
+                  </label>
+                  <button class="btn-primary" id="theme-color-save" onclick="saveThemeColor()" style="font-size:12px">حفظ</button>
+                </div>
+                <div id="theme-color-note" role="status" style="font-size:12px;color:var(--text-dim);margin-top:6px"></div>
+              </div>
+              <div class="form-group" style="margin:0">
+                <label class="form-label">الوضع عند فتح الموقع</label>
+                <div style="display:flex;gap:8px">
+                  <button class="btn-secondary" onclick="setSiteTheme('dark')" id="theme-dark-btn" style="flex:1;font-size:12px">داكن</button>
+                  <button class="btn-secondary" onclick="setSiteTheme('light')" id="theme-light-btn" style="flex:1;font-size:12px">فاتح</button>
+                </div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:6px">خلفية فاتحة أو داكنة، ولون الموقع يناسب الوضعين</div>
               </div>
             </div>
           </div>
@@ -1262,7 +1300,7 @@
           </div>
 
           <!-- Section 4: Site Appearance -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">هوية الموقع</div>
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">نصوص الموقع واللغة</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
               <div class="form-group" style="margin:0">
@@ -1270,13 +1308,6 @@
                 <div style="display:flex;gap:8px">
                   <input class="form-input" id="ctrl-site-title" placeholder="العلوم والتقنية" style="flex:1">
                   <button class="btn-secondary" onclick="saveSiteAppearance()" style="white-space:nowrap;font-size:12px">حفظ</button>
-                </div>
-              </div>
-              <div class="form-group" style="margin:0">
-                <label class="form-label">لون السمة الافتراضية</label>
-                <div style="display:flex;gap:8px">
-                  <button class="btn-secondary" onclick="setSiteTheme('dark')" id="theme-dark-btn" style="flex:1;font-size:12px">داكن</button>
-                  <button class="btn-secondary" onclick="setSiteTheme('light')" id="theme-light-btn" style="flex:1;font-size:12px">فاتح</button>
                 </div>
               </div>
               <div class="form-group" style="margin:0">
@@ -1738,8 +1769,9 @@
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
             <input type="checkbox" id="n-picked" style="width:14px;height:14px">
-            <span>اختيارات المحرر</span>
+            <span id="n-picked-name">اختيارات المحرر</span>
           </label>
+          <div id="n-side-lists" style="display:contents"></div>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px" data-perm="manage_ticker">
             <input type="checkbox" id="n-in-ticker" style="width:14px;height:14px">
             <span>شريط أبرز العناوين المتحرك</span>

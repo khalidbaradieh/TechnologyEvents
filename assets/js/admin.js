@@ -17,6 +17,7 @@ import {
   getCheckedCustomSections, setCustomSectionCheckboxes, resetCustomSectionCheckboxes,
   renderBuiltInSections,
 } from '/assets/js/admin-sections.js';
+import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import { defaultPhoto } from '/modules/photos.js';
@@ -248,6 +249,9 @@ async function _loadAllFromFirestore() {
     // Restore site settings cache
     if (fbSite) {
       _siteSettingsCache = fbSite;
+      window.siteTheme.apply(fbSite.theme_color);
+      renderThemeColors();
+      renderSideLists();
       // Re-apply site settings to admin UI
       if (fbSite.site_buttons) localStorage.setItem('atq_site_buttons', JSON.stringify(fbSite.site_buttons));
       if (fbSite.ticker_speed) localStorage.setItem('atq_ticker_speed', String(fbSite.ticker_speed));
@@ -785,14 +789,14 @@ const PAGE_TITLES = {
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
   'general-settings':  ['التعليقات والتفاعل',      'التعليقات وأزرار التفاعل مع المقالات'],
-  identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، القائمة الرئيسية، وأبعاد الخبر الرئيسي'],
+  identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، الألوان، وأبعاد الخبر الرئيسي'],
   editors:             ['إدارة المستخدمين',        'إضافة وإدارة المستخدمين والصلاحيات'],
   settings:            ['إعدادات النظام',           'الإعدادات العامة وكلمة المرور'],
   'footer-control':    ['إدارة الفوتر',            'تحكم كامل في عناصر الفوتر'],
   'ads-manager':       ['إدارة الإعلانات',         'تفعيل وتخصيص جميع البانرات الإعلانية'],
   'nav-links-manager': ['روابط القائمة الرئيسية',  'إدارة روابط شريط التنقل العلوي'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
-  'custom-sections':   ['أقسام الأخبار',            'إدارة الأقسام المخصصة وطريقة عرضها على الموقع'],
+  'custom-sections':   ['أقسام وقوائم الأخبار',      'القوائم الجانبية والأقسام المخصصة وطريقة عرضها على الموقع'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
   inbox:               ['صندوق الرسائل',           'رسائل الزوار من نموذج تواصل معنا'],
 };
@@ -823,9 +827,9 @@ function showPage(id, el) {
   if (id === 'footer-control') { renderFooterColEditor('company'); renderFooterColEditor('more'); renderSocialMedia(); loadPageControls(); }
   if (id === 'ads-manager') { renderAdsManager(); loadLayoutSettings(); }
   if (id === 'nav-links-manager') renderNavMenuEditor();
-  if (id === 'custom-sections') { if (typeof renderBuiltInSections === 'function') renderBuiltInSections(); if (typeof initAdminSections === 'function') initAdminSections(); }
+  if (id === 'custom-sections') { if (typeof renderBuiltInSections === 'function') renderBuiltInSections(); renderSideLists(); if (typeof initAdminSections === 'function') initAdminSections(); }
   if (id === 'general-settings') { loadInteractionToggles(); loadCommentsControl(); }
-  if (id === 'identity') { loadIdentitySettings(); loadLayoutSettings(); loadMaintenance(); }
+  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); loadMaintenance(); }
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
 
@@ -969,7 +973,7 @@ function renderNewsTable(data) {
       const badge = n.priority==='عاجل'
         ? '<span style="color:var(--red);font-size:12px;margin-left:4px">● عاجل</span>'
         : '';
-      const place = [n.pin === 'hero' && 'مثبّت في البانر', n.pin === 'latest' && 'مثبّت في آخر الأخبار', n.picked && 'اختيارات المحرر']
+      const place = [n.pin === 'hero' && 'مثبّت في البانر', n.pin === 'latest' && 'مثبّت في آخر الأخبار', ...markedListNames(n)]
         .filter(Boolean).map(t => `<span style="color:var(--brand);font-size:12px;margin-left:6px">${t}</span>`).join('');
 
       // ── Full workflow status badge ─────────────────────────
@@ -1448,6 +1452,7 @@ function resetNewsForm() {
   ['n-urgent','n-picked','n-in-ticker','n-in-breaking'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = false;
   });
+  setStoryLists(null);
   // Reset custom section checkboxes
   if (typeof resetCustomSectionCheckboxes === 'function') resetCustomSectionCheckboxes(getSectionsCache());
   // Reset metadata-visibility toggles
@@ -1556,6 +1561,7 @@ function saveNews() {
     // Place on the home page: '' by time, 'hero' the banner, 'latest' first in the latest news
     pin:        document.getElementById('n-pin').value,
     picked:     chk('n-picked'),
+    lists:      storyLists(newsData.find(n => n.id == eid)),
     tags:       [...new Set(document.getElementById('n-tags').value.split(/[,،]/).map(t => t.trim()).filter(Boolean))].slice(0, 10),
     photoCaption: document.getElementById('n-photo-caption').value.trim(),
     excerpt:    excerptGetContent(),
@@ -1719,6 +1725,7 @@ function editNews(id) {
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
   setChk('n-urgent', n.priority === 'عاجل');
   setChk('n-picked', n.picked);
+  setStoryLists(n);
   setChk('n-in-ticker', latestData.some(l => l.text === n.title));
   setChk('n-in-breaking', breakingData.some(b => b.text === n.title));
   // Load custom section state for this article
@@ -2561,12 +2568,39 @@ function savePageControl(key, value) {
   showToast(value ? 'تم التفعيل' : 'تم الإيقاف');
 }
 
-/** Show or hide a block beside the "more news" list: 'picks_enabled' or 'most_read_enabled'. */
-window.saveHomeBlock = (key, enabled) => {
-  _fbUpdateSite({ [key]: enabled });
-  showToast(enabled ? 'سيظهر القسم على الموقع' : 'تم إخفاء القسم');
+// ── The lists beside «المزيد من الأخبار» ──────────────────────────
+initSideLists({
+  read: () => _siteSettingsCache,
+  save: list => _fbUpdateSite({ side_lists: list }),
+  cats: () => catsData.map(c => c.name).filter(Boolean),
+});
+
+// ── The site's theme colour ('' = the default petrol) ─────────────
+const THEME_COLORS = [
+  ['', 'بترولي (الافتراضي)', '#063B3F'], ['#1d4289', 'أزرق'], ['#312e81', 'نيلي'], ['#5b2a6e', 'بنفسجي'],
+  ['#8a1c3b', 'عنابي'], ['#8c3a12', 'نحاسي'], ['#1e5631', 'أخضر'], ['#334155', 'رمادي'],
+];
+function renderThemeColors() {
+  const box = document.getElementById('theme-color-swatches'); if (!box) return;
+  const now = window.siteTheme.color;
+  box.innerHTML = THEME_COLORS.map(([hex, name, shown]) => `<button type="button" class="theme-swatch" aria-pressed="${hex === now}" title="${name}" aria-label="${name}" style="--swatch:${shown || hex}" onclick="previewThemeColor('${hex}')"></button>`).join('');
+  document.getElementById('theme-color-pick').value = now || THEME_COLORS[0][2].toLowerCase();
+  document.getElementById('theme-color-name').textContent = THEME_COLORS.find(([hex]) => hex === now)?.[1] || now;
+  const mode = _siteSettingsCache?.site_buttons?.['force-theme'] || 'light';
+  for (const m of ['light', 'dark']) document.getElementById(`theme-${m}-btn`).setAttribute('aria-pressed', String(m === mode));
+  const saved = _siteSettingsCache?.theme_color || '', changed = now !== saved;
+  document.getElementById('theme-color-save').disabled = !changed;
+  document.getElementById('theme-color-note').textContent = changed ? 'هذه معاينة في لوحة التحكم فقط. اضغط «حفظ» ليظهر اللون على الموقع.' : 'هذا هو اللون الظاهر على الموقع الآن.';
+}
+/** Shown in the panel only, until it is saved. */
+window.previewThemeColor = hex => { window.siteTheme.apply(hex, false); renderThemeColors(); };
+window.saveThemeColor = () => {
+  const hex = window.siteTheme.color;
+  _fbUpdateSite({ theme_color: hex });
+  try { hex ? localStorage.setItem('atq_theme_color', hex) : localStorage.removeItem('atq_theme_color'); } catch (_) { /* private mode */ }
+  renderThemeColors();
+  showToast('تم حفظ لون الموقع');
 };
-window.homeBlockOn = key => _siteSettingsCache?.[key] !== false;
 
 function updateTickerSpeed(val) {
   // Slider 1=slowest(200s) → 100=fastest(10s), linear interpolation
@@ -2613,6 +2647,7 @@ function setSiteTheme(theme) {
   ctrl['force-theme'] = theme;
   localStorage.setItem('atq_site_buttons', JSON.stringify(ctrl));
   _fbUpdateSite({ site_buttons: ctrl });
+  renderThemeColors();
   showToast(theme === 'light' ? 'السمة الفاتحة مفعّلة' : 'السمة الداكنة مفعّلة');
 }
 

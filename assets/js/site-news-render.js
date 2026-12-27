@@ -9,6 +9,7 @@ import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoIm
 import { stripTags, lsGet, lsSet, jsonParse, showToast } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
+import { sideLists, isMarked }           from '/modules/side-lists.js';
 import { setBasePage, openArticle }      from '/assets/js/site-article.js';
 import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
@@ -103,22 +104,27 @@ function _renderMore() {
   _renderSide(pub);
 }
 
-// ── BESIDE THE LIST: editor's choice and most read ────────────────
-// Each block stays hidden until it has enough stories.
+// ── BESIDE THE LIST: the lists set up in the panel ────────────────
+const MONTH = 30 * 864e5;
+function _sideStories(list, pub) {
+  const views = _fb.views || {};
+  if (list.source === 'read') return pub.filter(n => views[n.id] && Number(n.id) > Date.now() - MONTH).sort((a, b) => views[b.id] - views[a.id]);
+  const own = list.source === 'marked' ? pub.filter(n => isMarked(n, list.id))
+    : list.source === 'cat' ? pub.filter(n => n.cat === list.cat) : [...pub];
+  return own.sort(byNewest);
+}
+
 function _renderSide(pub) {
-  const line  = n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`;
-  const picks = _fb.site?.picks_enabled === false ? [] : pub.filter(n => n.picked === true).sort(byNewest).slice(0, 5);
-  const views = _fb.views || {}, month = Date.now() - 30 * 864e5;
-  const read  = _fb.site?.most_read_enabled === false ? [] : pub.filter(n => views[n.id] && Number(n.id) > month)
-    .sort((a, b) => views[b.id] - views[a.id]).slice(0, 5);
-  const show  = (id, tag, list, min) => {
-    const on = list.length >= min;
-    $(id).hidden = !on;
-    if (on) _setHtml($(id).querySelector(tag), list.map(line).join(''));
-    return on;
-  };
-  const a = show('side-picks', 'ul', picks, 1), b = show('side-read', 'ol', read, 3);
-  $('home-side').hidden = !a && !b;
+  const html = sideLists(_fb.site).filter(l => l.active).map(l => {
+    const stories = _sideStories(l, pub).slice(0, l.count);
+    // An empty list stays hidden; "most read" waits until there is something to compare.
+    if (stories.length < (l.source === 'read' ? Math.min(3, l.count) : 1)) return '';
+    const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
+    return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2><ol>${
+      stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol></section>`;
+  }).join('');
+  _setHtml($('home-side'), html);
+  $('home-side').hidden = !html;
 }
 
 export function showMoreNews() {
@@ -170,7 +176,7 @@ function _setActiveNav(current) {
 }
 
 export function syncActiveNav() {
-  document.querySelectorAll('.nav-bar a').forEach(a => {
+  document.querySelectorAll('.nav-bar a, #saved-btn').forEach(a => {
     const on = _current !== null && (_current === ALL_NEWS ? 'allnews' in a.dataset : _current === SAVED ? 'saved' in a.dataset : a.dataset.cat === _current);
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -207,9 +213,9 @@ export function openAuthor(name, opts) {
 // ── SAVED ARTICLES (kept on this device) ──────────────────────────
 const SAVED = '@saved';
 export function openSaved(opts) {
-  _open(SAVED, '/saved', 'المحفوظات', '', opts);
+  _open(SAVED, '/saved', 'المفضلة', '', opts);
   const live = published();
-  _results('المحفوظات', getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
+  _results('المفضلة', getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
     'لم تحفظ أي خبر بعد. افتح خبراً واضغط «حفظ» ليظهر هنا.');
 }
 
