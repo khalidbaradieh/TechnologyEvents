@@ -58,7 +58,8 @@ exports.sectionPath = (cats, name) => {
   return `/section/${encodeURIComponent(slug && !/[\s/?#]/.test(slug) && cats.filter(c => c.slug === slug).length === 1 ? slug : name)}`;
 };
 const DRAWN = {
-  ai: 'الذكاء الاصطناعي', devices: 'الهواتف والأجهزة', space: 'الفضاء والعلوم', security: 'الأمن الرقمي',
+  ai: 'الذكاء الاصطناعي', devices: 'الهواتف والأجهزة', space: 'الفضاء',
+  science: 'العلوم', health: 'الصحة والطب', climate: 'البيئة والمناخ', security: 'الأمن الرقمي',
   business: 'الشركات والأعمال', gaming: 'ألعاب الفيديو', ev: 'السيارات الكهربائية', robots: 'الروبوتات', biotech: 'التقنية الحيوية',
 };
 
