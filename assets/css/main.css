@@ -350,6 +350,11 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
 /* ─── ICONS MOVE SOFTLY UNDER THE MOUSE ─── */
 .icon-btn, .social-btn { transition: background-color .25s ease; }
 :is(.icon-btn, .nav-more, .social-btn, .btn-back, #scroll-top, .contact-modal-close) svg { transition: translate .3s ease, rotate .3s ease, scale .3s ease; }
+/* News photos zoom slowly inside their own frame: the clip takes off exactly what the zoom adds. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.lead, .story) img { clip-path: inset(0); transition: transform .7s cubic-bezier(.2, .6, .2, 1), clip-path .7s cubic-bezier(.2, .6, .2, 1); }
+  :is(.lead, .story):is(:hover, :focus-within, :focus-visible) img { transform: scale(1.05); clip-path: inset(2.381%); }
+}
 @media (hover: hover) {
   :is(#search-box, #ticker-pause, .social-btn):hover svg { scale: 1.18; }
   #theme-btn:hover svg { rotate: -24deg; scale: 1.1; }
