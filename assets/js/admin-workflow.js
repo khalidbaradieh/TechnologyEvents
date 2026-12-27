@@ -6,9 +6,13 @@
 //
 //   مسودة → مقدم → قيد المراجعة → معتمد → منشور (or مجدول → منشور)
 //             ↳ يحتاج تعديل → مقدم      ↳ مرفوض      منشور → مؤرشف
+//   A reviewer who cannot approve ends with «تمت المراجعة», and an approver decides.
+//
+// story.reviewer = { uid, name, by, at, done }: a story can be assigned to a member
+// («إسناد»). Until that review is done only they, and members of a higher role, change it.
 //
 // Permissions are the ones firestore.rules checks (statusAllowed).
-// Every event: { action, who, role, ts, from, to, note, when, changed }
+// Every event: { action, who, role, ts, from, to, note, when, changed, reviewer, before }
 // ================================================================
 
 import { escHtml, toNum, safeUrl, cleanHtml } from '/modules/sanitize.js';
@@ -20,6 +24,7 @@ export const STATUS = {
   'مسودة':        { label: 'مسودة',              color: 'var(--text-dim)', by: 'الإنشاء',  next: 'ليس على الموقع. يكمله كاتبه ثم يقدّمه أو ينشره.' },
   'مقدم':         { label: 'مقدم للمراجعة',      color: 'var(--orange)',   by: 'التقديم',  next: 'ليس على الموقع. ينتظر من يراجعه في قائمة الاعتماد.' },
   'قيد المراجعة': { label: 'قيد المراجعة',       color: 'var(--accent)',   by: 'المراجعة', next: 'ليس على الموقع. ينتظر القرار في قائمة الاعتماد.' },
+  'تمت المراجعة': { label: 'روجع، ينتظر الاعتماد', color: 'var(--purple)', by: 'المراجعة', next: 'ليس على الموقع. أنهى المراجع عمله، وينتظر من يعتمده.' },
   'يحتاج تعديل':  { label: 'يحتاج تعديل',        color: 'var(--red)',      by: 'الإرجاع',  next: 'ليس على الموقع. عاد إلى الكاتب مع الملاحظات ليعدّله ويقدّمه من جديد.' },
   'معتمد':        { label: 'معتمد، ينتظر النشر', color: 'var(--purple)',   by: 'الاعتماد', next: 'ليس على الموقع بعد. يظهر عندما تنشره أو تجدوله.' },
   'مجدول':        { label: 'مجدول',              color: 'var(--accent)',   by: 'الجدولة',  next: 'ليس على الموقع بعد. يُنشر وحده في موعده.' },
@@ -27,15 +32,17 @@ export const STATUS = {
   'مرفوض':        { label: 'مرفوض',              color: 'var(--red)',      by: 'الرفض',    next: 'ليس على الموقع. يمكن إعادته للمراجعة.' },
   'مؤرشف':        { label: 'مؤرشف',              color: 'var(--text-dim)', by: 'الأرشفة',  next: 'ليس على الموقع. يمكن استعادته من تبويب «مؤرشف».' },
 };
-export const PENDING = ['مقدم', 'قيد المراجعة', 'يحتاج تعديل'];
+export const PENDING = ['تمت المراجعة', 'مقدم', 'قيد المراجعة', 'يحتاج تعديل'];
+export const REVIEWING = ['مقدم', 'قيد المراجعة', 'تمت المراجعة'];
 const APPROVED = ['معتمد', 'مجدول', 'منشور'];
 
 // Where a story can go from each status. '' = a new story.
 const MOVES = {
   '':             ['مسودة', 'مقدم', 'معتمد', 'مجدول', 'منشور'],
   'مسودة':        ['مقدم', 'منشور', 'معتمد', 'مجدول', 'مؤرشف'],
-  'مقدم':         ['قيد المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
-  'قيد المراجعة': ['معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
+  'مقدم':         ['قيد المراجعة', 'تمت المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
+  'قيد المراجعة': ['تمت المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
+  'تمت المراجعة': ['معتمد', 'منشور', 'مجدول', 'قيد المراجعة', 'يحتاج تعديل', 'مرفوض'],
   'يحتاج تعديل':  ['مقدم', 'مرفوض'],
   'معتمد':        ['منشور', 'مجدول', 'قيد المراجعة', 'مؤرشف'],
   'مجدول':        ['منشور', 'معتمد'],
@@ -44,29 +51,88 @@ const MOVES = {
   'مؤرشف':        ['معتمد'],
 };
 // Offered in the form only, so the lists show just the usual next steps.
-const IN_FORM_ONLY = ['مسودة>معتمد', 'مسودة>مجدول', 'مسودة>مؤرشف', 'مقدم>مجدول', 'قيد المراجعة>مجدول', 'معتمد>مؤرشف', 'مرفوض>مؤرشف'];
+const IN_FORM_ONLY = ['مسودة>معتمد', 'مسودة>مجدول', 'مسودة>مؤرشف', 'مقدم>مجدول', 'قيد المراجعة>مجدول', 'تمت المراجعة>مجدول', 'معتمد>مؤرشف', 'مرفوض>مؤرشف'];
 
 const NAMES = {
   'مسودة': 'حفظ كمسودة', 'مقدم': 'تقديم للمراجعة', 'قيد المراجعة': 'بدء المراجعة', 'يحتاج تعديل': 'إرجاع للتعديل', 'معتمد': 'اعتماد',
-  'مجدول': 'جدولة', 'منشور': 'نشر', 'مرفوض': 'رفض', 'مؤرشف': 'أرشفة',
+  'مجدول': 'جدولة', 'منشور': 'نشر', 'مرفوض': 'رفض', 'تمت المراجعة': 'رفع للاعتماد', 'مؤرشف': 'أرشفة',
   'منشور>معتمد': 'إلغاء النشر', 'مجدول>معتمد': 'إلغاء الجدولة', 'مجدول>منشور': 'نشر الآن', 'مؤرشف>معتمد': 'استعادة',
-  'معتمد>قيد المراجعة': 'إعادة للمراجعة', 'مرفوض>قيد المراجعة': 'إعادة للمراجعة', 'يحتاج تعديل>مقدم': 'تقديم من جديد',
+  'معتمد>قيد المراجعة': 'إعادة للمراجعة', 'تمت المراجعة>قيد المراجعة': 'إعادة للمراجعة', 'مرفوض>قيد المراجعة': 'إعادة للمراجعة', 'يحتاج تعديل>مقدم': 'تقديم من جديد',
 };
 /** The same words on the button and in the history. */
 export const moveName = (from, to) => NAMES[`${from}>${to}`] || NAMES[to] || to;
 
-const ACTIONS = { 'مقدم': 'submit', 'قيد المراجعة': 'review', 'يحتاج تعديل': 'return', 'معتمد': 'approve', 'مجدول': 'schedule', 'منشور': 'publish', 'مرفوض': 'reject', 'مؤرشف': 'archive' };
+const ACTIONS = { 'مقدم': 'submit', 'قيد المراجعة': 'review', 'تمت المراجعة': 'reviewed', 'يحتاج تعديل': 'return', 'معتمد': 'approve', 'مجدول': 'schedule', 'منشور': 'publish', 'مرفوض': 'reject', 'مؤرشف': 'archive' };
 const LEADS_TO = Object.fromEntries(Object.entries(ACTIONS).map(([to, action]) => [action, to]));
 
 let _host = null;
-/** host: { can(perm), canEdit(story), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
+/** host: { can(perm), me(), outranks(uid), reviewers(cat), update(id, fields), canEdit(story), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
 export function initWorkflow(host) { _host = host; }
+
+// ── THE REVIEWER ──────────────────────────────────────────────────
+/** The member a story is with now, if its review is not done. */
+const _holder = n => n?.reviewer?.uid && !n.reviewer.done ? n.reviewer.uid : '';
+export const isMyReview  = n => !!_holder(n) && _holder(n) === _host.me();
+/** Another member has it, and this one's role is not higher. */
+export const heldByOther = n => { const uid = _holder(n); return !!uid && uid !== _host.me() && !_host.outranks(uid); };
+export const canReview   = () => _host.can('review_articles') || _host.can('approve_articles');
+export const reviewerLine = n => n.reviewer?.uid ? `المراجع: ${escHtml(n.reviewer.name)}، أسنده ${escHtml(n.reviewer.by)}${n.reviewer.done ? '، انتهت مراجعته' : ''}` : '';
+export const canAssign    = n => _host.can('assign_articles') && PENDING.includes(n.status);
+export const assignButton = n => canAssign(n) ? `<button class="flow-btn" onclick="assignStory(${toNum(n.id)})">${n.reviewer?.uid ? 'تغيير المراجع' : 'إسناد'}</button>` : '';
+
+/** Choose a reviewer. Gives { uid, name }, uid '' for nobody, or null when closed. */
+export function chooseReviewer(story) {
+  const people = _host.reviewers(story.cat), now = story.reviewer?.uid || '';
+  if (!people.length) { _host.toast('لا يوجد عضو يراجع هذا القسم. أضف صلاحية «مراجعة المقالات» لعضو من صفحة الأدوار'); return Promise.resolve(null); }
+  const box = document.getElementById('assign-dialog'), sel = box.querySelector('select');
+  const load = uid => _host.stories().filter(x => _holder(x) === uid && PENDING.includes(x.status)).length;
+  box.querySelector('.flow-story').textContent = story.title;
+  sel.innerHTML = `<option value="">${now ? 'بلا مراجع (إلغاء الإسناد)' : 'اختر المراجع'}</option>` +
+    people.map(p => `<option value="${escHtml(p.uid)}">${escHtml(p.name)} (${escHtml(p.role)})، لديه الآن: ${load(p.uid)}</option>`).join('');
+  sel.value = people.some(p => p.uid === now) ? now : '';
+  sel.required = !now;
+  box.returnValue = '';
+  box.showModal();
+  return new Promise(done => box.addEventListener('close', () => {
+    if (box.returnValue !== 'yes') return done(null);
+    done({ uid: sel.value, name: people.find(p => p.uid === sel.value)?.name || '' });
+  }, { once: true }));
+}
+/** Write the choice on the story, and in its history. */
+export function applyReviewer(story, { uid, name }) {
+  const before = story.reviewer?.name || '';
+  story.reviewer = uid ? { uid, name, by: '', at: new Date().toISOString() } : null;
+  _host.stamp(story, 'assign', { reviewer: name, before });
+  if (uid) story.reviewer.by = story.audit[0].who;
+  return story;
+}
+window.assignStory = async id => {
+  const shown = _host.stories().find(x => x.id === id);
+  if (!shown || _busy || !canAssign(shown)) return;
+  const choice = await chooseReviewer(shown);
+  if (!choice || (choice.uid === (shown.reviewer?.uid || '') && !shown.reviewer?.done)) return;
+  _busy = true;
+  try {
+    const story = await _host.read(id);
+    if (!story) { _host.toast('لم يعد هذا الخبر موجوداً. أعد تحميل الصفحة'); return; }
+    if (!canAssign(story)) { _host.changed(story, story.status); _host.toast(`تغيّرت حالة الخبر إلى «${STATUS[story.status]?.label || story.status}»`); return; }
+    applyReviewer(story, choice);
+    // Only these two fields: a member who assigns may have no right to change the story itself
+    if (!await _host.update(id, { reviewer: story.reviewer, audit: story.audit })) return;
+    _host.changed(story, story.status);
+    _host.toast(choice.uid ? `أُسند الخبر إلى ${choice.name}` : 'أُلغي الإسناد');
+  } catch (e) {
+    console.warn('[Workflow]', e);
+    _host.toast('لم يُحفظ الإسناد. تحقق من اتصالك ثم حاول من جديد');
+  } finally { _busy = false; }
+};
 
 // ── WHO MAY DO WHAT ───────────────────────────────────────────────
 function _may(from, to) {
   const can = _host.can;
   if (from === 'منشور' && !can('publish_articles')) return false;
   if (from === 'مجدول' && !can('publish_articles') && !can('schedule_articles')) return false;
+  if (from === 'تمت المراجعة' && !can('approve_articles')) return false;
   // Whoever publishes a story nobody approved is approving it too.
   const approved = can('approve_articles') || APPROVED.includes(from);
   switch (to) {
@@ -75,6 +141,7 @@ function _may(from, to) {
     case 'معتمد': return can('approve_articles');
     case 'مؤرشف': return can('publish_articles');
     case 'مقدم': case 'مسودة': return true;
+    case 'تمت المراجعة': return can('review_articles') && !can('approve_articles'); // who can approve, approves
     default:      return can('review_articles') || can('approve_articles');
   }
 }
@@ -91,8 +158,14 @@ export function nextStatuses(story) {
 export function applyMove(story, from, to, { note = '', when = '', who, role } = {}) {
   story.status = to;
   delete story.scheduledPublished;
+  // What the reviewer had written while working goes with the decision
+  const draft = story.reviewDraft || '';
+  if (to !== 'قيد المراجعة') delete story.reviewDraft;
+  if (to === 'تمت المراجعة') note = note || draft;
+  // The review is done with a decision. Sent back to the writer or to review, the story stays with its reviewer.
+  if (story.reviewer) story.reviewer = { ...story.reviewer, done: !['مقدم', 'قيد المراجعة', 'يحتاج تعديل'].includes(to) };
   if (to === 'مجدول') story.scheduledAt = when; else if (from === 'مجدول') story.scheduledAt = '';
-  if (['يحتاج تعديل', 'مرفوض'].includes(to)) story.reviewNote = note; else if (APPROVED.includes(to)) story.reviewNote = '';
+  if (['يحتاج تعديل', 'مرفوض', 'تمت المراجعة'].includes(to)) story.reviewNote = note; else if (APPROVED.includes(to)) story.reviewNote = '';
   // Publishing straight from the review is two steps: it was approved, then published.
   const steps = PENDING.includes(from) && ['منشور', 'مجدول'].includes(to) ? ['معتمد', to] : [to];
   for (const step of steps) {
@@ -115,6 +188,11 @@ window.moveStory = async (id, to) => {
     // Another member may have decided meanwhile, so look at the saved story, not at the page.
     const story = await _host.read(id);
     if (!story) { _host.toast('لم يعد هذا الخبر موجوداً. أعد تحميل الصفحة'); return; }
+    if (story.status === from && !nextStatuses(story).includes(to)) {
+      _host.changed(story, from);
+      _host.toast(story.reviewer?.name ? `أُسند هذا الخبر إلى ${story.reviewer.name}` : 'لم تعد هذه الخطوة متاحة لك');
+      return;
+    }
     if (story.status !== from) {
       _host.changed(story, from);
       _host.toast(`غيّر عضو آخر حالة هذا الخبر إلى «${STATUS[story.status]?.label || story.status}»`);
@@ -140,7 +218,7 @@ function _ask(story, from, to) {
   $('.flow-text').textContent = leaves ? `يختفي الخبر من الموقع. ${to === 'مؤرشف' ? 'يمكنك استعادته لاحقاً من تبويب «مؤرشف».' : 'يبقى معتمداً، ويمكنك نشره من جديد متى شئت.'}` : '';
   $('.flow-note').hidden = !reason; $('.flow-when').hidden = !time;
   $('.flow-note span').textContent = to === 'مرفوض' ? 'سبب الرفض' : 'ما المطلوب تعديله؟';
-  f.note.value = ''; f.note.required = reason; f.when.required = time;
+  f.note.value = story.reviewDraft || ''; f.note.required = reason; f.when.required = time;
   const soon = new Date(Date.now() + 864e5); soon.setHours(9, 0, 0, 0);
   f.when.value = time ? toField(soon) : ''; f.when.min = toField(new Date());
   $('[value=yes]').textContent = moveName(from, to);
@@ -219,11 +297,13 @@ window.previewStory = id => {
 export function eventHtml(ev, n) {
   const to = _to(ev), from = ev.from || '';
   const alone = ev.action === 'create' && !(n.audit || []).some(e => e !== ev && _to(e)); // old stories noted only their creation
-  const name = ev.action === 'create' ? 'إنشاء الخبر' : ev.action === 'edit' ? 'تعديل المحتوى' : ev.role === 'قارئ' ? 'وصول مقالة من قارئ' : ev.who === 'النظام' ? 'نشر في الموعد' : moveName(from, to);
+  const name = ev.action === 'create' ? 'إنشاء الخبر' : ev.action === 'edit' ? 'تعديل المحتوى' : ev.action === 'save' ? 'حفظ المراجعة للمتابعة لاحقاً'
+    : ev.action === 'assign' ? (!ev.reviewer ? 'إلغاء الإسناد' : ev.before ? 'تغيير المراجع' : 'إسناد المراجعة') : ev.role === 'قارئ' ? 'وصول مقالة من قارئ' : ev.who === 'النظام' ? 'نشر في الموعد' : moveName(from, to);
   const path = alone && n.status !== 'مسودة' ? `بحالة «${STATUS[n.status]?.label || n.status}»`
     : from && to ? `من «${STATUS[from]?.label || from}» إلى «${STATUS[to]?.label || to}»` : to ? `الحالة: «${STATUS[to]?.label || to}»` : '';
   const facts = [
     path && escHtml(path),
+    ev.action === 'assign' && escHtml(!ev.reviewer ? `كان المراجع: ${ev.before}` : ev.before && ev.before !== ev.reviewer ? `من ${ev.before} إلى ${ev.reviewer}` : `المراجع: ${ev.reviewer}`),
     ev.when && `موعد النشر: ${time(ev.when)}`,
     ev.changed?.length && `ما تغيّر: ${escHtml(ev.changed.join('، '))}`,
     ev.note && `<q>${escHtml(ev.note)}</q>`,
@@ -244,6 +324,7 @@ window.showArticleHistory = id => {
       <p>${escHtml(n.cat)}، بقلم ${escHtml(n.author || 'غير معروف')}${n.fromReader ? ' (قارئ)' : ''}</p>
       <p>الحالة الآن: ${statusBadge(n)}</p>
       <p>${escHtml(STATUS[n.status]?.next || '')}${n.status === 'مجدول' ? ` الموعد: ${time(n.scheduledAt)}` : ''}</p>
+      ${n.reviewer?.uid ? `<p>${reviewerLine(n)}، ${time(n.reviewer.at)}</p>` : ''}
       ${n.reviewNote ? `<p>ملاحظة المراجع: <q>${escHtml(n.reviewNote)}</q></p>` : ''}
     </div>
     ${events.length ? `<h4>الخطوات، من الأحدث إلى الأقدم</h4><ol class="flow-log">${events.map(ev => `<li style="--dot:${STATUS[_to(ev)]?.color || 'var(--text-dim)'}">${eventHtml(ev, n)}</li>`).join('')}</ol>`

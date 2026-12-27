@@ -14,7 +14,7 @@ import {
 import {
   initSections, initAdminSections, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
-import { initWorkflow, STATUS, PENDING, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
+import { initWorkflow, STATUS, PENDING, REVIEWING, moveName, isMyReview, heldByOther, canReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
@@ -451,11 +451,14 @@ const RBAC_PAGE_MAP = _ENGINE_PERM_PAGE_MAP;
 const NEWS_SUBTAB_PERMS = _ENGINE_NEWS_SUBTAB_PERMS;
 
 // Statuses that lock an article from writer edits entirely
-const WRITER_LOCKED_STATUSES = ['قيد المراجعة', 'معتمد', 'مجدول', 'منشور'];
+const WRITER_LOCKED_STATUSES = ['قيد المراجعة', 'تمت المراجعة', 'معتمد', 'مجدول', 'منشور'];
 
 // Check if current user can edit a specific article (ownership + permission + status lock)
 function _canEditArticle(article) {
   if (!article) return false;
+  // Assigned to a reviewer: theirs until the review is done. The writer still corrects what was sent back.
+  if (isMyReview(article) && canReview()) return true;
+  if (heldByOther(article) && !(article.status === 'يحتاج تعديل' && _isOwn(article))) return false;
   if (!_hasPerm('edit_articles')) return false;
   // Roles with edit_any_article (editor, admin, manager) bypass all locks
   if (_hasPerm('edit_any_article')) return true;
@@ -470,6 +473,12 @@ function _canEditArticle(article) {
   if (WRITER_LOCKED_STATUSES.includes(article.status)) return false;
   return true;
 }
+
+/** Why this story has no edit button, for a message. */
+const _whyLocked = n => heldByOther(n) ? `هذا الخبر مسند إلى ${n.reviewer.name} حتى تنتهي المراجعة`
+  : _isOwn(n) ? `لا يمكن تعديل الخبر وحالته «${STATUS[n.status]?.label || n.status}»` : 'لا يمكنك تعديل مقالات الآخرين';
+/** Role level of a member, as firestore.rules reads it. */
+const _level = roleId => Number(_loadRoles().find(r => r.id === roleId)?.level) || 0;
 
 /** Written by this member? */
 function _isOwn(n) {
@@ -695,6 +704,7 @@ function _updateNewsRoleBanner() {
   if (canDel)     caps.push('حذف');
   if (canReview)  caps.push('مراجعة');
   if (canApprove) caps.push('اعتماد');
+  if (_hasPerm('assign_articles')) caps.push('إسناد');
   if (canPublish) caps.push('نشر');
   if (canImport)  caps.push('استيراد');
 
@@ -829,7 +839,11 @@ function showPage(id, el) {
 }
 
 /** The first page of the menu this role can open: statistics, or «إدارة الأخبار» for a writer. */
-const _firstPage = () => document.querySelector('.sidebar-nav .nav-item[data-page][onclick]:not(.rbac-hidden)')?.dataset.page || 'account';
+const _firstPage = () => {
+  const allowed = _isFullAccess() ? null : _getRbacAllowedPages();
+  return [...document.querySelectorAll('.sidebar-nav .nav-item[data-page][onclick]')].map(a => a.dataset.page)
+    .find(id => !allowed || allowed.includes(id)) || 'account';
+};
 
 /** Open a page from a button inside another page. */
 window.openPage = id => showPage(id, document.querySelector(`.nav-item[data-page="${id}"]`));
@@ -877,7 +891,7 @@ function renderNewsTable(data) {
   // Archived stories are shown only when the status filter asks for them.
   const canSeeAll = _hasPerm('edit_any_article') || _hasPerm('view_analytics');
   const archive   = document.getElementById('news-filter-status').value === 'مؤرشف';
-  data = data.filter(n => (canSeeAll || _isOwn(n)) && (n.status === 'مؤرشف') === archive);
+  data = data.filter(n => (canSeeAll || _isOwn(n) || isMyReview(n)) && (n.status === 'مؤرشف') === archive);
 
   // ── Category restriction ────────────────────────────────────
   const allowedCats = _currentAllowedCats();
@@ -924,7 +938,6 @@ function renderNewsTable(data) {
     grouped[wk].push(n);
   });
 
-  const _canEdit     = _hasPerm('edit_articles');
   const _canDel      = _hasPerm('delete_articles');
   const _canTicker   = _hasPerm('manage_ticker');
   const _canBreak    = _hasPerm('manage_breaking');
@@ -933,7 +946,7 @@ function renderNewsTable(data) {
 
   let html = '';
   Object.entries(grouped).forEach(([week, items]) => {
-    html += `<tr><td colspan="8" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
+    html += `<tr><td colspan="9" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
 
     html += items.map(n => {
       const badge = n.priority==='عاجل'
@@ -950,9 +963,9 @@ function renderNewsTable(data) {
       const inBreaking = breakingTitles.has(n.title);
 
       // Ownership-aware edit button — respects status lock
-      const canEditThis = _canEdit && _canEditArticle(n);
+      const canEditThis = _canEditArticle(n);
       // Own story that can no longer be changed: say why there is no edit button
-      const isOwnButLocked = !canEditThis && _isOwn(n) && WRITER_LOCKED_STATUSES.includes(n.status);
+      const isOwnButLocked = !canEditThis && (heldByOther(n) || (_isOwn(n) && WRITER_LOCKED_STATUSES.includes(n.status)));
 
       const breakBtn = !isPublished || !_canBreak ? '' : inBreaking
         ? `<button class="btn-view" onclick="removeFromBreakingByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);font-size:12px" title="موجود في العاجل">⚡ ✓</button>`
@@ -970,9 +983,9 @@ function renderNewsTable(data) {
       const editBtn = canEditThis
         ? `<button class="btn-edit" onclick="editNews(${toNum(n.id)})" style="font-size:12px">✏️</button>`
         : isOwnButLocked
-        ? `<span title="${escHtml(STATUS[n.status]?.label || n.status)}: لا يمكن تعديله الآن" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
+        ? `<span title="${escHtml(_whyLocked(n))}" style="font-size:13px;cursor:default;opacity:0.5;padding:5px">🔒</span>`
         : '';
-      const delBtn  = _canDel    ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:12px">🗑</button>` : '';
+      const delBtn  = _canDel && !heldByOther(n) ? `<button class="btn-del"  onclick="askDelete('news',${toNum(n.id)},'الخبر')" style="font-size:12px">🗑</button>` : '';
 
       return `<tr>
         <td class="tick-cell"><input type="checkbox" value="${toNum(n.id)}" aria-label="تحديد: ${escHtml(n.title)}" ${_picked.has(toNum(n.id)) ? 'checked' : ''} onchange="pickNews(this)"></td>
@@ -982,6 +995,7 @@ function renderNewsTable(data) {
         </td>
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}${n.fromReader ? '<div style="color:var(--text-dim)">قارئ</div>' : ''}</td>
+        <td style="font-size:12px;min-width:104px">${n.reviewer?.uid ? `${escHtml(n.reviewer.name)}<div style="color:var(--text-dim)">أسنده ${escHtml(n.reviewer.by)}</div>` : '—'}</td>
         <td dir="ltr" style="color:var(--text-dim);font-size:12px;text-align:right;white-space:nowrap">${listDate(n)}</td>
         <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
@@ -990,7 +1004,7 @@ function renderNewsTable(data) {
         </td>
         <td class="flow-cell">
           <div class="actions" style="flex-wrap:wrap;gap:3px">
-            ${moveButtons(n)}${previewButton(n)}${historyButton(n)}
+            ${moveButtons(n)}${assignButton(n)}${previewButton(n)}${historyButton(n)}
           </div>
           <div class="actions" style="flex-wrap:wrap;gap:3px;margin-top:4px">${editBtn}${latestBtn}${breakBtn}${commentBtn}${delBtn}</div>
         </td>
@@ -1040,6 +1054,7 @@ window.bulkArchiveNews = () => {
   _picked.clear(); saveAll(); filterNews(); renderApprovalQueue(); showToast(`نُقل إلى الأرشيف: ${ready.length}`);
 };
 window.bulkDeleteNews = () => {
+  newsData.filter(heldByOther).forEach(n => _picked.delete(n.id)); // with a reviewer: not theirs to delete
   const ids = [..._picked];
   if (!_hasPerm('delete_articles') || !ids.length || !confirm(`حذف ${ids.length} أخبار نهائياً؟ لا يمكن التراجع. إن كنت قد تحتاجها لاحقاً فاختر الأرشفة.`)) return;
   newsData.filter(n => _picked.has(n.id)).forEach(n => _auditStamp(n, 'delete'));
@@ -1074,7 +1089,7 @@ function _leaveStrips(n, from) {
 
 // ── Update approval queue badge count ─────────────────────────
 function _updateApprovalBadge() {
-  const cats = _currentAllowedCats(), pending = newsData.filter(n => ['مقدم', 'قيد المراجعة'].includes(n.status) && (!cats || cats.includes(n.cat)));
+  const cats = _currentAllowedCats(), pending = newsData.filter(n => REVIEWING.includes(n.status) && (!cats || cats.includes(n.cat)));
   const badge = document.getElementById('approval-queue-badge');
   const navBadge = document.getElementById('news-pending-badge');
   const totalPending = pending.length, waiting = totalPending + waitingSubmissions();
@@ -1095,7 +1110,7 @@ let _aqActiveTab = 'pending';
 function aqSetTab(tab) {
   _aqActiveTab = tab;
   // Update tab button styles
-  ['pending','readers','approved','rejected','archived','log'].forEach(t => {
+  ['pending','mine','readers','approved','rejected','archived','log'].forEach(t => {
     const btn = document.getElementById('aq-tab-' + t);
     if (!btn) return;
     if (t === tab) {
@@ -1111,23 +1126,24 @@ function aqSetTab(tab) {
 window.aqSetTab = aqSetTab;
 
 function renderApprovalQueue() {
-  if (!['review_articles', 'approve_articles', 'publish_articles', 'view_audit_log'].some(_hasPerm)) return;
+  if (!['review_articles', 'approve_articles', 'publish_articles', 'assign_articles', 'view_audit_log'].some(_hasPerm)) return;
 
   const allowedCats = _currentAllowedCats();
 
-  const mine = newsData.filter(n => !allowedCats || allowedCats.includes(n.cat));
+  const inCats = newsData.filter(n => !allowedCats || allowedCats.includes(n.cat));
   const TABS = {
     pending:  { statuses: PENDING,             none: 'لا توجد مقالات بانتظار المراجعة' },
+    mine:     { statuses: PENDING, only: isMyReview, none: 'لا توجد أخبار مسندة إليك الآن' },
     approved: { statuses: ['معتمد', 'مجدول'],  none: 'لا توجد مقالات معتمدة تنتظر النشر' },
     rejected: { statuses: ['مرفوض'],           none: 'لا توجد مقالات مرفوضة' },
     archived: { statuses: ['مؤرشف'],           none: 'لا توجد مقالات مؤرشفة' },
   };
-  const inTab = tab => mine.filter(n => TABS[tab].statuses.includes(n.status));
+  const inTab = tab => inCats.filter(n => TABS[tab].statuses.includes(n.status) && (!TABS[tab].only || TABS[tab].only(n)));
 
   const setCount = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   setCount('aq-count-submitted', inTab('pending').length);
-  for (const tab of ['approved', 'rejected', 'archived']) setCount('aq-count-' + tab, inTab(tab).length);
-  setCount('aq-count-log', mine.reduce((sum, n) => sum + (n.audit?.length || 0), 0));
+  for (const tab of ['mine', 'approved', 'rejected', 'archived']) setCount('aq-count-' + tab, inTab(tab).length);
+  setCount('aq-count-log', inCats.reduce((sum, n) => sum + (n.audit?.length || 0), 0));
 
   const list  = document.getElementById('approval-queue-list');
   const empty = document.getElementById('approval-queue-empty');
@@ -1144,7 +1160,7 @@ function renderApprovalQueue() {
 
   // ── TAB: every step of every story ──────────────────────────
   if (_aqActiveTab === 'log') {
-    list.innerHTML = activityHtml(mine) || '<p class="stats-empty">لا توجد خطوات مسجلة بعد.</p>';
+    list.innerHTML = activityHtml(inCats) || '<p class="stats-empty">لا توجد خطوات مسجلة بعد.</p>';
     if (empty) empty.style.display = 'none';
     return;
   }
@@ -1159,15 +1175,16 @@ function renderApprovalQueue() {
       <header>${statusBadge(n)}${n.priority === 'عاجل' ? '<span style="color:var(--red);font-weight:700">عاجل</span>' : ''}<span class="flow-by">${statusLine(n)}</span></header>
       <h4>${escHtml(n.title)}</h4>
       <p>${escHtml(n.cat)}، بقلم ${escHtml(n.author)}${n.fromReader ? ' (قارئ)' : ''}</p>
+      ${n.reviewer?.uid ? `<p><strong>${reviewerLine(n)}</strong></p>` : ''}
       ${n.reviewNote ? `<p class="flow-review">ملاحظة المراجع: ${escHtml(n.reviewNote)}</p>` : ''}
     </div>
-    <footer>${moveButtons(n)}${_canEditArticle(n) ? `<button class="flow-btn" onclick="editNews(${toNum(n.id)})">قراءة وتعديل</button>` : ''}${previewButton(n)}${historyButton(n)}</footer>
+    <footer>${moveButtons(n)}${assignButton(n)}${_canEditArticle(n) ? `<button class="flow-btn" onclick="editNews(${toNum(n.id)})">${REVIEWING.includes(n.status) && canReview() ? 'فتح للمراجعة' : 'قراءة وتعديل'}</button>` : ''}${previewButton(n)}${historyButton(n)}</footer>
   </article>`).join('');
 }
 window.renderApprovalQueue = renderApprovalQueue;
 
 function resetNewsForm() {
-  _review = null;
+  _review = null; _inReview = false;
   ['n-title','n-excerpt','n-content','n-thumbnail','n-photo-url'].forEach(id => {
     const el = document.getElementById(id); if(el) el.value='';
   });
@@ -1221,42 +1238,20 @@ function saveNewsAs(targetStatus) {
 }
 window.saveNewsAs = saveNewsAs;
 
-function saveNews() {
+/** `later`: keep the review open and continue it another time. */
+async function saveNews(later = false) {
   const title = document.getElementById('n-title').value.trim();
   const cat   = document.getElementById('n-cat').value;
   if (!title || !cat) { showToast('الرجاء تعبئة العنوان والقسم'); return; }
 
-  // ── RBAC check 1: must have add or edit permission ─────────
-  if (!_hasPerm('add_articles') && !_hasPerm('edit_articles')) {
-    showToast('ليس لديك صلاحية حفظ الأخبار'); return;
+  const eid = document.getElementById('news-edit-id').value, existing = eid && !_review ? newsData.find(n => n.id == eid) : null;
+  if (existing ? !_canEditArticle(existing) : !_hasPerm('add_articles')) {
+    showToast(existing ? _whyLocked(existing) : 'ليس لديك صلاحية إضافة الأخبار'); return;
   }
-
-  const eid = document.getElementById('news-edit-id').value;
-
-  // ── RBAC check 2: editing requires ownership or edit_any_article ──
-  if (eid) {
-    const existing = newsData.find(n => n.id == eid);
-    if (existing) {
-      // Ownership check
-      if (!_hasPerm('edit_any_article')) {
-        const session = _loadRbacSession();
-        const myName  = _curUser ? _curUser.name : session?.name;
-        const isOwn   = existing.author === myName || existing.createdBy === session?.username;
-        if (!isOwn) {
-          showToast('لا يمكنك تعديل مقالات الآخرين'); return;
-        }
-        // Status lock check (prevents bypassing via direct JS call)
-        if (WRITER_LOCKED_STATUSES.includes(existing.status)) {
-          showToast('لا يمكن تعديل المقال في حالته الحالية'); return;
-        }
-      }
-    }
-  }
-
-  const requestedStatus = document.getElementById('n-status').value;
 
   // ── The status must be a step this member can take (admin-workflow.js) ──
-  const before = _review ? _review.story : eid ? newsData.find(n => n.id == eid) : null, from = before?.status || '';
+  const before = _review ? _review.story : existing, from = before?.status || '';
+  const requestedStatus = later ? (from === 'مقدم' ? 'قيد المراجعة' : from) : document.getElementById('n-status').value;
   if (requestedStatus !== from && !nextStatuses(before).includes(requestedStatus)) { showToast('ليس لديك صلاحية لهذه الحالة'); return; }
   const noteEl = document.getElementById('n-review-note');
   if (requestedStatus !== from && ['يحتاج تعديل', 'مرفوض'].includes(requestedStatus) && !noteEl.value.trim()) {
@@ -1272,7 +1267,7 @@ function saveNews() {
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
   const obj = {
     title, cat,
-    author:     document.getElementById('n-author').value,
+    author:     existing && !_hasPerm('edit_any_article') ? existing.author : document.getElementById('n-author').value,
     date:       new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'}),
     views:      '٠',
     status:     requestedStatus,
@@ -1288,7 +1283,7 @@ function saveNews() {
     thumbnail:  document.getElementById('n-thumbnail').value,
     navCat:     document.getElementById('n-nav-cat')?.value || '',
     // Review note (supervisor feedback to writer)
-    reviewNote: document.getElementById('n-review-note-group').style.display === 'none' ? before?.reviewNote || '' : noteEl.value.trim(),
+    reviewNote: document.getElementById('n-review-note-group').style.display === 'none' || _inReview ? before?.reviewNote || '' : noteEl.value.trim(),
     // Scheduled date
     scheduledAt: isNaN(time) ? '' : time.toISOString(),
     // Custom sections: spread in the per-section flags (section_<id>: true/false)
@@ -1301,20 +1296,42 @@ function saveNews() {
   if (_review) { _saveReview(obj); return; }
 
   if (eid) {
-    const idx = newsData.findIndex(n => n.id == eid);
-    if (idx !== -1) {
-      const old = newsData[idx], n = { ...old, ...obj, date: old.date || obj.date, views: old.views || obj.views, audit: old.audit || [] };
-      n.status = old.status; n.scheduledPublished = old.scheduledPublished;
+    const buttons = ['n-save-btn', 'n-later-btn'].map(id => document.getElementById(id));
+    if (!existing || buttons[0].disabled) return; // already being saved
+    buttons.forEach(b => { b.disabled = true; });
+    try {
+      // Another member may have decided or been given the story since it was opened here
+      const old = await _freshStory(existing.id), was = existing.reviewer;
+      if (!old) { showToast('لم يعد هذا الخبر موجوداً. أعد تحميل الصفحة'); return; }
+      if (old.status !== from || (old.reviewer?.uid || '') !== (was?.uid || '')) {
+        showToast(old.status !== from ? `لم يُحفظ. غيّر عضو آخر حالة الخبر إلى «${STATUS[old.status]?.label || old.status}»` : `لم يُحفظ. ${old.reviewer?.uid ? `أُسند الخبر إلى ${old.reviewer.name}` : 'أُلغي إسناد الخبر'}`);
+        newsData[newsData.findIndex(n => n.id == eid)] = old;
+        filterNews(); renderApprovalQueue();
+        return;
+      }
+      const n = { ...old, ...obj, date: old.date || obj.date, views: old.views || obj.views, audit: old.audit || [] };
+      n.status = from; n.scheduledPublished = old.scheduledPublished;
+      const note = _inReview ? noteEl.value.trim() : n.reviewNote, moved = requestedStatus !== from;
       const changed = _whatChanged(old, n, requestedStatus);
-      if (changed.length) _auditStamp(n, 'edit', { changed });
-      if (requestedStatus !== old.status) applyMove(n, old.status, requestedStatus, { note: n.reviewNote, when: n.scheduledAt });
-      else if (n.status === 'منشور' && changed.some(c => ['العنوان', 'الملخص', 'النص', 'الصورة'].includes(c))) n.updatedAt = new Date().toISOString(); // shown to readers
+      if (later) {
+        if (note !== (old.reviewDraft || '')) changed.push('ملاحظات المراجعة');
+        if (moved) applyMove(n, from, requestedStatus);
+        n.reviewDraft = note;
+        if (changed.length) _auditStamp(n, 'save', { changed });
+      } else {
+        if (changed.length) _auditStamp(n, 'edit', { changed });
+        if (moved) applyMove(n, from, requestedStatus, { note, when: n.scheduledAt });
+        else if (n.status === 'منشور' && changed.some(c => ['العنوان', 'الملخص', 'النص', 'الصورة'].includes(c))) n.updatedAt = new Date().toISOString(); // shown to readers
+      }
+      if (!await _fbSetNews(n)) return; // it said why; the form stays open with the text
       _syncStrips(old.title, n);
-      newsData[idx] = n;
-      obj.id = n.id;
-      showToast(requestedStatus !== old.status ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? 'حُفظ التعديل' : 'لم يتغير شيء');
-    }
-    _fbSetNews(newsData[newsData.findIndex(n => n.id == obj.id || n.id == eid)]);
+      newsData[newsData.findIndex(x => x.id == eid)] = n;
+      showToast(later ? 'حُفظت المراجعة. تجدها في «قائمة الاعتماد» لتكملها' : moved ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? 'حُفظ التعديل' : 'لم يتغير شيء');
+    } catch (e) {
+      console.warn('[Admin] saveNews', e);
+      showToast('لم يُحفظ. تحقق من اتصالك ثم حاول من جديد');
+      return;
+    } finally { buttons.forEach(b => { b.disabled = false; }); }
   } else {
     obj.id = Date.now();
     _auditStamp(obj, 'create', { to: 'مسودة' });
@@ -1398,33 +1415,18 @@ function editNews(id) {
   const n = newsData.find(x => x.id === id);
   if (!n) return;
 
-  // ── RBAC: ownership check ──────────────────────────────────
-  if (!_hasPerm('edit_any_article')) {
-    // Writer/supervisor: check ownership first
-    const session = _loadRbacSession();
-    const myName  = _curUser ? _curUser.name : session?.name;
-    const isOwn   = n.author === myName || n.createdBy === session?.username;
-
-    if (!isOwn) {
-      showToast('لا يمكنك تعديل مقالات الآخرين');
-      return;
-    }
-
-    // ── Status lock: writer cannot edit once locked ──────────
-    if (WRITER_LOCKED_STATUSES.includes(n.status)) {
-      showToast(`لا يمكن تعديل الخبر وحالته «${STATUS[n.status]?.label || n.status}»`);
-      return;
-    }
-  }
-
+  if (!_canEditArticle(n)) { showToast(_whyLocked(n)); return; }
   _openEditor(n);
 }
 
 // A reader's article that is open for review: { story, save }. It becomes a story only when it is saved.
 let _review = null;
+// A story in the list that is open for review: the form ends with a decision, or keeps the review for later.
+let _inReview = false;
 
 function _openEditor(n, review = null) {
   _review = review;
+  _inReview = !review && REVIEWING.includes(n.status) && canReview() && nextStatuses(n).length > 0;
   document.getElementById('news-edit-id').value  = n.id;
   document.getElementById('n-title').value       = n.title;
   const catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
@@ -1452,11 +1454,11 @@ function _openEditor(n, review = null) {
 
   // ── Load review note ───────────────────────────────────────
   const reviewNoteEl = document.getElementById('n-review-note');
-  if (reviewNoteEl) reviewNoteEl.value = ['يحتاج تعديل', 'مرفوض'].includes(n.status) ? n.reviewNote || '' : '';
+  if (reviewNoteEl) reviewNoteEl.value = _inReview ? n.reviewDraft || '' : ['يحتاج تعديل', 'مرفوض'].includes(n.status) ? n.reviewNote || '' : '';
   // The reviewer's comment, in full, above everything else while the writer works on it
   const said = document.getElementById('n-review-said'), by = (n.audit || []).find(e => e.note);
   said.hidden = !n.reviewNote;
-  said.querySelector('strong').textContent = `${n.status === 'مرفوض' ? 'سبب الرفض' : 'المطلوب تعديله'}${by ? `، كتبه ${by.who}` : ''}`;
+  said.querySelector('strong').textContent = `${n.status === 'مرفوض' ? 'سبب الرفض' : n.status === 'تمت المراجعة' ? 'ملاحظات المراجع' : 'المطلوب تعديله'}${by ? `، كتبه ${by.who}` : ''}`;
   said.querySelector('p').textContent = n.reviewNote || '';
   _toggleReviewNoteField(n.status);
 
@@ -1484,7 +1486,7 @@ function _openEditor(n, review = null) {
   const auditInfo = n.audit && n.audit.length
     ? ` — آخر تعديل: ${n.audit[0].who}`
     : '';
-  document.getElementById('news-modal-title').textContent = review ? `مراجعة مقالة من القارئ ${n.author}` : 'تعديل الخبر' + auditInfo;
+  document.getElementById('news-modal-title').textContent = review ? `مراجعة مقالة من القارئ ${n.author}` : (_inReview ? 'مراجعة الخبر' : 'تعديل الخبر') + auditInfo;
 
   // ── Configure modal action buttons per role ─────────────────
   _setupNewsModalButtons(n);
@@ -1497,10 +1499,12 @@ function _populateStatusDropdown(existingArticle) {
   const sel = document.getElementById('n-status');
   if (!sel) return;
   // The status it has now, and the steps this member can take from it.
-  const now = _review ? null : existingArticle?.status, next = nextStatuses(existingArticle);
+  const now = _review || _inReview ? null : existingArticle?.status, next = nextStatuses(existingArticle).filter(s => !(_inReview && s === 'قيد المراجعة'));
+  document.getElementById('n-status-label').textContent = _inReview ? 'قرار المراجعة' : 'الحالة';
   const options = [...new Set([now, ...next])].filter(Boolean);
-  sel.innerHTML = options.map(s => `<option value="${escHtml(s)}">${escHtml(STATUS[s]?.label || s)}</option>`).join('');
-  sel.value = now || ['منشور', 'معتمد', 'مسودة'].find(s => options.includes(s)) || options[0];
+  sel.innerHTML = options.map(s => `<option value="${escHtml(s)}">${escHtml(_inReview ? moveName(existingArticle.status, s) : STATUS[s]?.label || s)}</option>`).join('');
+  // A review goes to the next level this role reaches: approved, or sent up to who approves
+  sel.value = now || (_inReview && ['معتمد', 'تمت المراجعة'].find(s => options.includes(s))) || ['منشور', 'معتمد', 'مسودة'].find(s => options.includes(s)) || options[0];
 }
 
 // ── Show/hide review note field based on status ──
@@ -1509,9 +1513,10 @@ function _toggleReviewNoteField(status) {
   const label = document.getElementById('n-review-note-label');
   if (!group) return;
   // Written by reviewers only; the writer reads it at the top of the form
-  if (['يحتاج تعديل','مرفوض'].includes(status) && (_hasPerm('review_articles') || _hasPerm('approve_articles'))) {
+  const reason = ['يحتاج تعديل','مرفوض'].includes(status);
+  if ((reason || _inReview) && canReview()) {
     group.style.display = 'block';
-    if (label) label.textContent = status === 'مرفوض' ? 'سبب الرفض' : 'ملاحظات التعديل المطلوب';
+    if (label) label.textContent = !reason ? 'ملاحظات المراجعة (اختيارية)' : status === 'مرفوض' ? 'سبب الرفض' : 'ملاحظات التعديل المطلوب';
   } else {
     group.style.display = 'none';
   }
@@ -1522,7 +1527,9 @@ function _setupNewsModalButtons(article) {
   // Change 4: modal footer simplified to Cancel + Save only.
   // Status workflow is controlled by الحاله dropdown.
   const saveBtn = document.getElementById('n-save-btn');
-  if (saveBtn) saveBtn.style.display = '';
+  if (saveBtn) { saveBtn.style.display = ''; saveBtn.textContent = _inReview ? 'إنهاء المراجعة' : 'حفظ الخبر'; }
+  document.getElementById('n-later-btn').hidden = !_inReview;
+  document.getElementById('n-status-writer-note').style.display = _inReview || _hasPerm('publish_articles') ? 'none' : 'block';
 
   // Toggle review/schedule fields based on current status
   const statusSel = document.getElementById('n-status');
@@ -2154,11 +2161,11 @@ function confirmDelete() {
     closeModal('del-modal');
     return;
   }
-  // Ownership check for news deletion
+  // A story with a reviewer is not deleted from under them
   if (_delType === 'news') {
     const article = newsData.find(n => n.id === _delTarget);
-    if (article && !_canEditArticle(article) && !_hasPerm('delete_articles')) {
-      showToast('لا يمكنك حذف مقالات الآخرين');
+    if (article && heldByOther(article)) {
+      showToast(_whyLocked(article));
       closeModal('del-modal');
       return;
     }
@@ -2211,14 +2218,25 @@ function savePageControl(key, value) {
 
 // ── The lists beside «المزيد من الأخبار» ──────────────────────────
 initComments({ story: id => newsData.find(n => String(n.id) === String(id)), toast: showToast, allowed: () => _hasPerm('manage_comments') });
+/** A reader's article as a story that waits for review. */
+function _readerStory(fields) {
+  return { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [],
+    status: 'مقدم', audit: [{ action: 'submit', to: 'مقدم', who: fields.author, role: 'قارئ', ts: fields.createdAt }] };
+}
+/** The saved story, not the copy on this page. */
+const _freshStory = async id => { const d = await getDoc(_newsDoc(id)); return d.exists() ? _readStory(d) : null; };
 initSubmissions({
   can: _hasPerm, cats: _currentAllowedCats, toast: showToast,
   newsRef: _newsDoc,
-  review: (fields, save) => {
-    const ts = fields.createdAt;
-    const story = { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [],
-      status: 'مقدم', audit: [{ action: 'submit', to: 'مقدم', who: fields.author, role: 'قارئ', ts }] };
-    _openEditor(story, { story, save });
+  review: (fields, save) => { const story = _readerStory(fields); _openEditor(story, { story, save }); },
+  assign: async (fields, save) => {
+    const story = _readerStory(fields), choice = await chooseReviewer(story);
+    if (!choice?.uid) return;
+    applyReviewer(story, choice);
+    if (!await save(story)) return;
+    if (!newsData.some(x => x.id === story.id)) newsData.unshift(story);
+    saveAll(); filterNews(); aqSetTab('pending');
+    showToast(`أُسندت المقالة إلى ${choice.name}`);
   },
   changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); },
 });
@@ -2236,7 +2254,22 @@ initImport({
 initVisitStats({ news: () => newsData, allowed: () => _hasPerm('view_analytics') });
 initWorkflow({
   can: _hasPerm, canEdit: _canEditArticle, isOwn: _isOwn, stories: () => newsData, stamp: _auditStamp, toast: showToast, write: _fbSetNews,
-  read: async id => { const d = await getDoc(_newsDoc(id)); return d.exists() ? _readStory(d) : null; },
+  read: _freshStory,
+  update: async (id, fields) => {
+    try { await updateDoc(_newsDoc(id), JSON.parse(JSON.stringify(fields))); siteChanged(); return true; }
+    catch (e) { _fbWriteFailed('assign', e); return false; }
+  },
+  me: () => _loadRbacSession()?.uid || '',
+  // Same order as firestore.rules: a manager, a higher role, or a reviewer who left the team
+  outranks: uid => {
+    const roleId = _loadRbacSession()?.roleId, other = editorsData.find(e => e.uid === uid);
+    return roleId === 'manager' || !other || other.active === false || _level(roleId) > _level(other.roleId);
+  },
+  reviewers: cat => editorsData.filter(e => {
+    if (!e.uid || e.active === false || (e.allowedCats?.length && !e.allowedCats.includes(cat))) return false;
+    const perms = _getEffectivePerms(e, _loadRoles());
+    return ['*', 'review_articles', 'approve_articles'].some(p => perms.includes(p));
+  }).map(e => ({ uid: e.uid, name: e.name || e.user, role: _loadRoles().find(r => r.id === e.roleId)?.name || '' })),
   changed: (story, from) => {
     const at = newsData.findIndex(n => n.id === story.id);
     if (at !== -1) newsData[at] = story;

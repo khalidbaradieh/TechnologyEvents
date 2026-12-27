@@ -320,9 +320,10 @@
                   <thead>
                     <tr>
                       <th class="tick-cell"><input type="checkbox" id="news-pick-all" aria-label="تحديد كل الأخبار الظاهرة" onchange="pickAllNews(this.checked)"></th>
-                      <th style="width:36%">العنوان</th>
+                      <th style="width:32%">العنوان</th>
                       <th>القسم</th>
                       <th>الكاتب</th>
+                      <th>المراجع</th>
                       <th>التاريخ</th>
                       <th>المشاهدات</th>
                       <th>الحالة</th>
@@ -493,6 +494,10 @@
               <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">بانتظار المراجعة</div>
               <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-submitted">0</div>
             </div>
+            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('mine')">
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مسند إليّ</div>
+              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-mine">0</div>
+            </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('readers')">
               <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مقالات القراء</div>
               <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-readers">0</div>
@@ -518,6 +523,7 @@
           <!-- Tabs -->
           <div id="aq-tabs" style="display:flex;gap:4px;border-bottom:2px solid var(--border-dim);margin-bottom:20px;overflow-x:auto">
             <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--brand);color:var(--brand);cursor:pointer;white-space:nowrap;margin-bottom:-2px">بانتظار المراجعة</button>
+            <button id="aq-tab-mine"  onclick="aqSetTab('mine')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مسند إليّ</button>
             <button id="aq-tab-readers"  onclick="aqSetTab('readers')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مقالات القراء</button>
             <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد ولم يُنشر</button>
             <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مرفوض</button>
@@ -1338,6 +1344,15 @@
     <footer><button class="btn-secondary" value="no" formnovalidate>إلغاء</button><button class="btn-primary" value="yes"></button></footer>
   </form>
 </dialog>
+<dialog id="assign-dialog" class="flow-dialog">
+  <form method="dialog">
+    <h3>إسناد المراجعة</h3>
+    <p class="flow-story"></p>
+    <label class="form-group"><span class="form-label">المراجع</span><select class="form-select" name="who"></select></label>
+    <p class="flow-by">بعد الإسناد لا يغيّر هذا الخبر إلا المراجع ومن دوره أعلى منه، حتى تنتهي المراجعة. يمكنك تغيير المراجع في أي وقت.</p>
+    <footer><button class="btn-secondary" value="no" formnovalidate>إلغاء</button><button class="btn-primary" value="yes">حفظ الإسناد</button></footer>
+  </form>
+</dialog>
 <dialog id="preview-dialog" class="flow-dialog is-wide" aria-labelledby="preview-title">
   <form method="dialog"><h3 id="preview-title" tabindex="-1" autofocus>معاينة الخبر</h3><button class="btn-secondary" value="no">إغلاق</button></form>
   <div class="flow-body"></div>
@@ -1466,7 +1481,7 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">الحالة</label>
+          <label class="form-label" id="n-status-label" for="n-status">الحالة</label>
           <select class="form-select" id="n-status">
           </select>
           <div id="n-status-next" role="status" style="font-size:12px;color:var(--text-dim);margin-top:4px"></div>
@@ -1558,6 +1573,7 @@
     <div class="modal-foot">
       <!-- Status is controlled by الحاله dropdown above — save always respects it -->
       <button class="btn-secondary" onclick="closeModal('news-modal')">إلغاء</button>
+      <button class="btn-secondary" id="n-later-btn" onclick="saveNews(true)" hidden>حفظ ومتابعة لاحقاً</button>
       <button class="btn-primary" id="n-save-btn" onclick="saveNews()">حفظ الخبر</button>
     </div>
   </div>

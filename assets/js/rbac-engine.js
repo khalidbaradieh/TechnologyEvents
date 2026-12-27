@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   { id: 'publish_articles',  label: 'نشر الأخبار',                group: 'محتوى',  icon: '📤' },
   { id: 'approve_articles',  label: 'اعتماد المقالات',            group: 'محتوى',  icon: '✅' },
   { id: 'review_articles',   label: 'مراجعة المقالات',            group: 'محتوى',  icon: '🔍' },
+  { id: 'assign_articles',   label: 'إسناد الأخبار للمراجعين',     group: 'محتوى',  icon: '👤' },
   { id: 'schedule_articles', label: 'جدولة النشر',                group: 'محتوى',  icon: '🗓' },
   { id: 'import_articles',   label: 'البحث عن أخبار واستيرادها',           group: 'محتوى',  icon: '📥' },
   // ── إدارة الموقع ──────────────────────────────────────────────
@@ -49,8 +50,8 @@ export const PERMISSIONS = [
 
 // Raised when a permission is added or removed. The members page then brings
 // saved roles up to date once (upgradeRoles), so none is left behind.
-export const CATALOG_VERSION = 2;
-const ADDED = { 2: ['manage_comments'] };
+export const CATALOG_VERSION = 3;
+const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'] };
 
 /** Saved roles without permissions that no longer exist, and with new ones where the built-in role has them. */
 export function upgradeRoles(roles, from = 1) {
@@ -80,7 +81,7 @@ export const DEFAULT_ROLES = [
     desc: 'صلاحيات واسعة على المحتوى والموقع وإدارة المستخدمين',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article', 'delete_articles',
-      'publish_articles', 'approve_articles', 'review_articles', 'schedule_articles',
+      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
       'import_articles',
       'manage_homepage', 'manage_cats', 'manage_breaking', 'manage_ticker',
       'manage_ads', 'manage_nav', 'manage_identity', 'manage_sections',
@@ -95,7 +96,7 @@ export const DEFAULT_ROLES = [
     desc: 'إنشاء المحتوى ونشره وإدارة الشريط والأقسام',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article',
-      'publish_articles', 'approve_articles', 'review_articles', 'schedule_articles',
+      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
       'import_articles',
       'manage_homepage', 'manage_breaking', 'manage_ticker', 'manage_sections', 'manage_comments',
       'view_analytics', 'view_audit_log',
@@ -135,6 +136,7 @@ export const PERM_PAGE_MAP = {
   publish_articles:  ['news', 'approval-queue'],
   approve_articles:  ['news', 'approval-queue'],
   review_articles:   ['news', 'approval-queue'],
+  assign_articles:   ['news', 'approval-queue'],
   schedule_articles: ['news'],
   import_articles:   ['news'],
   manage_homepage:   ['pagecontrols', 'general-settings'],

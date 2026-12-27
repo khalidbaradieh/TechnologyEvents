@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id);
 const WHEN = new Intl.DateTimeFormat('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
 let _host = null, _all = [], _stop = null;
 
-/** host: { can(perm), cats(), newsRef(id), review(story, save), toast, changed() } */
+/** host: { can(perm), cats(), newsRef(id), review(story, save), assign(story, save), toast, changed() } */
 export function initSubmissions(host) { _host = host; }
 
 const _mine = () => { const cats = _host.cats(); return _all.filter(s => !cats || cats.includes(s.cat)); };
@@ -42,6 +42,7 @@ export function submissionsHtml() {
       <details><summary>قراءة المقالة</summary><p>${escHtml(s.text)}</p></details>
       <footer><span></span><span class="comment-actions">
         ${waiting && open ? `<button class="btn-primary" onclick="reviewSubmission('${id}')">فتح للمراجعة</button>` : ''}
+        ${waiting && open && _host.can('assign_articles') ? `<button class="btn-secondary" onclick="reviewSubmission('${id}',true)">إسناد</button>` : ''}
         ${decide ? `<button class="btn-secondary is-danger" onclick="deleteSubmission('${id}')">${waiting ? 'رفض وحذف' : 'حذف الرسالة'}</button>` : ''}
       </span></footer>
     </article>`;
@@ -55,10 +56,11 @@ export function submissionsHtml() {
 const _html = text => text.split(/\n+/).map(p => p.trim()).filter(Boolean).map(p => `<p>${escHtml(p)}</p>`).join('');
 const _summary = text => { const t = text.replace(/\s+/g, ' ').trim(); return t.length > 180 ? t.slice(0, 180).replace(/\s\S*$/, '') + '…' : t; };
 
-window.reviewSubmission = id => {
+/** Open it in the story form, or give it to a reviewer: it then waits in «بانتظار المراجعة». */
+window.reviewSubmission = (id, assign = false) => {
   const s = _all.find(x => x.id === id);
   if (!s || s.status !== 'pending') return;
-  _host.review({
+  _host[assign ? 'assign' : 'review']({
     title: s.title, cat: s.cat, author: s.name, excerpt: _summary(s.text), content: _html(s.text), thumbnail: s.photo || '',
     lists: ['readers'], fromReader: true, createdAt: (s.at?.toDate?.() || new Date()).toISOString(),
   }, async story => {

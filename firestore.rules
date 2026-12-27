@@ -65,7 +65,19 @@ service cloud.firestore {
       return s == 'منشور' ? has('publish_articles')
         : s == 'مجدول' ? (has('schedule_articles') || has('publish_articles'))
         : s == 'معتمد' ? has('approve_articles')
+        : s == 'تمت المراجعة' ? reviews()
         : true;
+    }
+    function reviews() { return has('review_articles') || has('approve_articles'); }
+    // news.reviewer = { uid, name, by, at, done }: who a story is assigned to.
+    // Until the review is done, only that member and higher roles can change the story.
+    function assignee(d) { return d.get('reviewer', null) is map ? d.reviewer.get('uid', '') : ''; }
+    function holder(d) { return assignee(d) != '' && d.reviewer.get('done', false) != true ? assignee(d) : ''; }
+    function heldByOther(d) {
+      let uid = holder(d);
+      return uid != '' && uid != request.auth.uid && !isManager()
+        && exists(memberPath(uid)) && get(memberPath(uid)).data.get('active', false) == true
+        && level(me().roleId) <= level(get(memberPath(uid)).data.roleId);
     }
     function ownsArticle(d) {
       return d.get('createdBy', '') in [me().name, me().get('user', me().name)]
@@ -76,14 +88,23 @@ service cloud.firestore {
     match /news/{id} {
       allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول'] || isActive();
       allow create: if (has('add_articles') || has('import_articles'))
-                    && statusAllowed(request.resource.data.get('status', ''));
-      allow update: if (has('edit_any_article')
-                        || (has('edit_articles') && ownsArticle(resource.data)
-                            && ownsArticle(request.resource.data)
-                            && !(resource.data.get('status', '') in ['قيد المراجعة', 'معتمد', 'مجدول', 'منشور'])))
-                    && (request.resource.data.get('status', '') == resource.data.get('status', '')
-                        || statusAllowed(request.resource.data.get('status', '')));
-      allow delete: if has('delete_articles');
+                    && statusAllowed(request.resource.data.get('status', ''))
+                    && (assignee(request.resource.data) == '' || has('assign_articles'));
+      function writerEdits() {
+        return has('edit_articles') && ownsArticle(resource.data) && ownsArticle(request.resource.data)
+          && !(resource.data.get('status', '') in ['قيد المراجعة', 'تمت المراجعة', 'معتمد', 'مجدول', 'منشور'])
+          && request.resource.data.get('reviewer', null) == resource.data.get('reviewer', null)
+          && (resource.data.get('status', '') == 'يحتاج تعديل' || !heldByOther(resource.data));
+      }
+      allow update: if (has('assign_articles')
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviewer', 'audit']))
+                    || ((assignee(request.resource.data) == assignee(resource.data) || has('assign_articles'))
+                        && ((has('edit_any_article') && !heldByOther(resource.data))
+                            || (holder(resource.data) == request.auth.uid && reviews())
+                            || writerEdits())
+                        && (request.resource.data.get('status', '') == resource.data.get('status', '')
+                            || statusAllowed(request.resource.data.get('status', ''))));
+      allow delete: if has('delete_articles') && !heldByOther(resource.data);
     }
 
     // ── Settings ───────────────────────────────────────────────
