@@ -105,14 +105,17 @@ export function storyCard(n, variant = 'g', { date = false } = {}) {
     </div></a></article>`;
 }
 
-/** One line of the "more news" list: photo, title and full date. */
+/** One line of the "more news" list: photo, title, full date and section. */
 export function storyRow(n) {
   _reg(n);
   const when = n.showDate === false ? '' : fullDate(storyDay(n));
+  const clock = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>';
+  const meta = [when && `${clock}<span>${escHtml(when)}</span>`, n.cat && `<span>${escHtml(n.cat)}</span>`]
+    .filter(Boolean).join('<span aria-hidden="true">·</span>');
   return `<article class="story story-row"><a ${storyLink(n)}>
     ${photoImg(n)}
     <div class="story-text">
       <h3>${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.title)}</h3>
-      ${when ? `<p class="story-date"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>${escHtml(when)}</p>` : ''}
+      ${meta ? `<p class="story-date">${meta}</p>` : ''}
     </div></a></article>`;
 }

@@ -203,7 +203,8 @@ export function _fitNav() {
   const more = document.getElementById('nav-more');
   if (!bar || !menu || !more) return;
   bar.append(...menu.children);
-  const compact = innerWidth <= 900;
+  // Not innerWidth: phones report the width of the whole overflowing page there while it loads.
+  const compact = matchMedia('(max-width: 900px)').matches;
   document.body.classList.toggle('nav-compact', compact);
   more.hidden = true;
   if (compact) menu.append(...bar.children);
