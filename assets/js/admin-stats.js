@@ -88,9 +88,11 @@ function _totals(run) {
   clearTimeout(_totalsTimer);
   _totalsTimer = setTimeout(async () => {
     try {
-      const t = (await getAggregateFromServer(collection(db, 'stats'), { visits: sum('visits'), views: sum('views') })).data();
+      // One field per request: adding up two at once needs an index in the live database.
+      const total = async f => (await getAggregateFromServer(collection(db, 'stats'), { n: sum(f) })).data().n;
+      const [visits, views] = await Promise.all([total('visits'), total('views')]);
       if (run !== _run) return;
-      text('vs-visits-total', num(t.visits)); text('vs-views-total', num(t.views));
+      text('vs-visits-total', num(visits)); text('vs-views-total', num(views));
     } catch (e) { console.warn('[Stats] totals:', e); }
   }, 400);
 }
