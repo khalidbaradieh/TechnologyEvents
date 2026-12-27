@@ -55,7 +55,7 @@ export function autoTime(n) {
   const last = (n.audit || []).find(e => _to(e) === 'منشور');
   return _iso(n.scheduledPublished) || (last?.who === 'النظام' ? _iso(last.ts) : '');
 }
-export const statusLabel = n => autoTime(n) ? `${AUTO} (${whenText(autoTime(n))})` : STATUS[n.status]?.label || n.status;
+export const statusLabel = n => autoTime(n) ? AUTO : STATUS[n.status]?.label || n.status;
 /** Does the story belong under this choice of the status filter? */
 export const hasStatus = (n, s) => s === AUTO ? !!autoTime(n) : s === 'منشور' ? n.status === s || _due(n) : n.status === s && !_due(n);
 
@@ -90,17 +90,39 @@ const ACTIONS = { 'مقدم': 'submit', 'قيد المراجعة': 'review', 'ت
 const LEADS_TO = Object.fromEntries(Object.entries(ACTIONS).map(([to, action]) => [action, to]));
 
 let _host = null;
-/** host: { can(perm), me(), myName(), outranks(uid), reviewers(story), hasWriter(story), update(id, fields), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
+/** host: { can(perm), me(), myName(), outranks(uid), isHigher({ uid, name, role }), reviewers(story), hasWriter(story), update(id, fields), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
 export function initWorkflow(host) { _host = host; }
 
 // ── THE REVIEWER ──────────────────────────────────────────────────
 /** The member a story is with now, if its review is not done. */
 const _holder = n => n?.reviewer?.uid && !n.reviewer.done ? n.reviewer.uid : '';
 export const isMyReview  = n => !!_holder(n) && _holder(n) === _host.me();
+/** This member reviewed it or decided on it, whatever happened to it since. */
+const REVIEW_STEPS = ['review', 'save', 'reviewed', 'return', 'approve', 'reject'];
+export const reviewedByMe = n => (!!n.reviewer?.uid && n.reviewer.uid === _host.me())
+  || (n.audit || []).some(e => e.who === _host.myName() && REVIEW_STEPS.includes(e.action));
 /** Another member has it, and this one's role is not higher. */
 export const heldByOther = n => { const uid = _holder(n); return !!uid && uid !== _host.me() && !_host.outranks(uid); };
 export const canReview   = () => _host.can('review_articles') || _host.can('approve_articles');
-export const reviewerLine = n => n.reviewer?.uid ? `المراجع: ${escHtml(n.reviewer.name)}، ${n.reviewer.by ? `أسنده ${escHtml(n.reviewer.by)}` : 'تولّى المراجعة بنفسه'}${n.reviewer.done ? '، انتهت مراجعته' : ''}` : '';
+/**
+ * A story's writer is not told which member of a higher role reviewed or decided on it.
+ * Everyone else, and the writer for members of the same or a lower role, sees the names.
+ */
+const _secret = (n, who) => _own(n) && !!who.name && who.name !== _host.myName() && who.name !== 'النظام' && who.role !== 'قارئ' && _host.isHigher(who);
+const NOT_REVIEW = ['publish', 'schedule', 'archive', 'assign', 'edit', 'status', 'create'];
+/** The name to show for a member, or a general word when it is not for this reader. */
+export const shownName = (n, who, action = 'review') => !_secret(n, who) ? who.name : NOT_REVIEW.includes(action) ? 'إدارة التحرير' : 'المراجع';
+/** Who reviews it, and who gave it to them: { name, by }, as this reader may know them. */
+export function reviewerShown(n) {
+  const r = n.reviewer;
+  if (_secret(n, { uid: r.uid, name: r.name })) return { name: 'عُيّن له مراجع', by: '', secret: true };
+  return { name: r.name, by: !r.by ? 'تولّى المراجعة بنفسه' : _secret(n, { name: r.by }) ? '' : `أسنده ${r.by}` };
+}
+export const reviewerLine = n => {
+  if (!n.reviewer?.uid) return '';
+  const { name, by, secret } = reviewerShown(n);
+  return escHtml([secret ? name : `المراجع: ${name}`, by, n.reviewer.done && 'انتهت مراجعته'].filter(Boolean).join('، '));
+};
 export const canAssign    = n => _host.can('assign_articles') && PENDING.includes(n.status);
 export const assignButton = n => canAssign(n) ? `<button class="flow-btn" onclick="assignStory(${toNum(n.id)})">${n.reviewer?.uid ? 'تغيير المراجع' : 'إسناد'}</button>` : '';
 
@@ -181,10 +203,10 @@ export function canDeleteStory(n) {
 export const waitsForMe = n => mayReview(n) || (n.status === 'يحتاج تعديل' && canEditStory(n));
 /** Who has the story now, in words. */
 export function turnText(n) {
-  const held = _holder(n) ? n.reviewer.name : '';
+  const held = !_holder(n) ? '' : reviewerShown(n).secret ? 'المراجع' : n.reviewer.name;
   switch (n.status) {
     case 'مسودة': case 'يحتاج تعديل': return `عند الكاتب ${n.author || ''}`.trim();
-    case 'مقدم': case 'قيد المراجعة': return held ? `عند المراجع ${held}` : 'ينتظر من يراجعه';
+    case 'مقدم': case 'قيد المراجعة': return held === 'المراجع' ? 'عند المراجع' : held ? `عند المراجع ${held}` : 'ينتظر من يراجعه';
     case 'تمت المراجعة': return held ? `عند ${held} ليعتمده` : 'ينتظر من يعتمده';
     case 'معتمد':  return 'ينتظر من ينشره';
     case 'مرفوض': case 'مؤرشف': return 'مغلق';
@@ -316,7 +338,7 @@ const time = iso => `<bdi dir="ltr">${escHtml(whenText(iso))}</bdi>`;
 export function statusBadge(n) {
   const s = STATUS[n.status] || STATUS['مسودة'], auto = autoTime(n);
   return s.live || auto
-    ? `<a class="flow-badge is-live${auto ? ' is-auto' : ''}" href="/article/${toNum(n.id)}" target="_blank" rel="noopener" title="فتح الخبر على الموقع">${auto ? `${AUTO} <bdi dir="ltr">(${escHtml(whenText(auto))})</bdi>` : s.label} ↗</a>`
+    ? `<a class="flow-badge is-live" href="/article/${toNum(n.id)}" target="_blank" rel="noopener" title="فتح الخبر على الموقع">${auto ? AUTO : s.label} ↗</a>`
     : `<span class="flow-badge" style="color:${s.color};background:${tint(s.color)}">${escHtml(s.label)}</span>`;
 }
 
@@ -327,8 +349,8 @@ export function statusLine(n) {
   const who = ev?.who || { 'منشور': n.publishedBy, 'معتمد': n.approvedBy, 'مرفوض': n.rejectedBy, 'مقدم': n.submittedBy }[n.status] || n.createdBy;
   const parts = [];
   if (n.status === 'مجدول' && !_due(n)) parts.push(`الموعد: ${time(n.scheduledAt)}`);
-  if (who) parts.push(`${n.status === 'منشور' && n.approvedBy === who ? 'الاعتماد والنشر' : STATUS[n.status]?.by || 'الحالة'}: ${escHtml(who)}`);
-  if (['منشور', 'مجدول'].includes(n.status) && n.approvedBy && n.approvedBy !== who) parts.push(`الاعتماد: ${escHtml(n.approvedBy)}`);
+  if (who) parts.push(`${n.status === 'منشور' && n.approvedBy === who ? 'الاعتماد والنشر' : STATUS[n.status]?.by || 'الحالة'}: ${escHtml(shownName(n, { name: who, role: ev?.role }, n.status === 'منشور' ? 'publish' : ev?.action))}`);
+  if (['منشور', 'مجدول'].includes(n.status) && n.approvedBy && n.approvedBy !== who) parts.push(`الاعتماد: ${escHtml(shownName(n, { name: n.approvedBy }))}`);
   if (ev?.ts && n.status !== 'مجدول') parts.push(time(ev.ts));
   return parts.join('، ');
 }
@@ -343,8 +365,10 @@ export function moveButtons(n) {
       return `<button class="flow-btn ${look}" onclick="moveStory(${toNum(n.id)},'${to}')">${name}</button>`;
     }).join('');
 }
-export const canSeeHistory = n => _host.can('view_audit_log') || _host.can('approve_articles') || _host.isOwn(n);
-export const historyButton = n => canSeeHistory(n) ? `<button class="flow-btn" onclick="showArticleHistory(${toNum(n.id)})">السجل</button>` : '';
+export const canSeeHistory = n => _host.can('view_audit_log') || _host.can('approve_articles') || _host.isOwn(n) || reviewedByMe(n);
+// A clock turning back: the usual sign for history
+const HISTORY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>';
+export const historyButton = n => canSeeHistory(n) ? `<button class="flow-btn is-icon" title="سجل المقال" aria-label="السجل" onclick="showArticleHistory(${toNum(n.id)})">${HISTORY_ICON}</button>` : '';
 
 // ── PREVIEW ───────────────────────────────────────────────────────
 /** Reading a story that is not on the site yet. The writer has it even while the story is locked for review. */
@@ -380,16 +404,20 @@ export function eventHtml(ev, n) {
   const auto = ev.who === 'النظام' && to === 'منشور';
   const path = auto ? `الحالة: «${AUTO}»` : alone && n.status !== 'مسودة' ? `بحالة «${STATUS[n.status]?.label || n.status}»`
     : from && to ? `من «${STATUS[from]?.label || from}» إلى «${STATUS[to]?.label || to}»` : to ? `الحالة: «${STATUS[to]?.label || to}»` : '';
+  const actor = { name: ev.who || 'غير معروف', role: ev.role }, secret = _secret(n, actor);
+  const who = name => _secret(n, { name }) ? 'مراجع آخر' : name;
+  const assigned = ev.action !== 'assign' ? '' : !ev.reviewer ? `كان المراجع: ${who(ev.before)}`
+    : _secret(n, { name: ev.reviewer }) ? 'عُيّن له مراجع' : ev.before && ev.before !== ev.reviewer ? `من ${who(ev.before)} إلى ${ev.reviewer}` : `المراجع: ${ev.reviewer}`;
   const facts = [
     path && escHtml(path),
-    ev.action === 'assign' && escHtml(!ev.reviewer ? `كان المراجع: ${ev.before}` : ev.before && ev.before !== ev.reviewer ? `من ${ev.before} إلى ${ev.reviewer}` : `المراجع: ${ev.reviewer}`),
+    escHtml(assigned),
     ev.when && `موعد النشر: ${time(ev.when)}`,
     ev.changed?.length && `ما تغيّر: ${escHtml(ev.changed.join('، '))}`,
     ev.note && `<q>${escHtml(ev.note)}</q>`,
     !ev.from && ev.detail && escHtml(ev.detail),
   ].filter(Boolean);
   return `<strong style="color:${STATUS[to]?.color || 'var(--text)'}">${escHtml(name)}</strong>
-    <span class="flow-who">${escHtml(ev.who || 'غير معروف')}${ev.role ? ` (${escHtml(ev.role)})` : ''}، ${time(ev.ts)}</span>
+    <span class="flow-who">${escHtml(shownName(n, actor, ev.action))}${ev.role && !secret ? ` (${escHtml(ev.role)})` : ''}، ${time(ev.ts)}</span>
     ${facts.map(f => `<div>${f}</div>`).join('')}`;
 }
 

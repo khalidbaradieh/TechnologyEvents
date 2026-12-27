@@ -875,7 +875,7 @@ async function rbacStandaloneLogin() {
   err.textContent = '';
   err.classList.remove('ok');
   if (!email || !p) { err.textContent = 'أدخل البريد الإلكتروني وكلمة المرور'; return; }
-  btn.textContent = '...'; btn.disabled = true;
+  btn.disabled = true; btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true');
   try {
     const member = await signInMember(email, p);
     if (!await _enterPanel(member, null, 'تسجيل دخول من صفحة الأعضاء')) {
@@ -885,7 +885,7 @@ async function rbacStandaloneLogin() {
     err.textContent = authMessage(e);
   } finally {
     document.getElementById('rl-pass').value = '';
-    btn.textContent = 'دخول'; btn.disabled = false;
+    btn.disabled = false; btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy');
   }
 }
 window.rbacStandaloneLogin = rbacStandaloneLogin;

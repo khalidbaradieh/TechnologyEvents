@@ -233,6 +233,15 @@ a{color:inherit;text-decoration:none}
 .login-card p{font-size:13px;color:var(--text-dim);margin-bottom:24px;line-height:1.6}
 .login-card .form-input{text-align:right;margin-bottom:12px}
 .login-card .btn-primary{width:100%;padding:11px;font-size:14px;margin-top:4px}
+/* Moving dots on the sign-in button until the page opens */
+.is-loading { position: relative; color: transparent !important; cursor: progress; }
+.is-loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--dark); color: var(--dark);
+  box-shadow: -16px 0, 16px 0; animation: login-dots 1.2s infinite linear; }
+@keyframes login-dots {
+  0%, 100% { background: var(--dark); box-shadow: -16px 0 color-mix(in srgb,var(--dark) 30%,transparent), 16px 0 var(--dark); }
+  33% { background: color-mix(in srgb,var(--dark) 30%,transparent); box-shadow: -16px 0 var(--dark), 16px 0 color-mix(in srgb,var(--dark) 30%,transparent); }
+  66% { background: var(--dark); box-shadow: -16px 0 color-mix(in srgb,var(--dark) 30%,transparent), 16px 0 color-mix(in srgb,var(--dark) 30%,transparent); }
+}
 #login-error-msg{font-size:12px;color:var(--red);margin-top:10px;min-height:18px}
 #login-error-msg.ok{color:var(--green)}
 .login-forgot{display:block;margin:10px auto 0;background:none;border:0;font:inherit;font-size:12px;color:var(--text-muted);text-decoration:underline;cursor:pointer}

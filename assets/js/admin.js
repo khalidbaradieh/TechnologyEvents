@@ -14,7 +14,7 @@ import {
 import {
   initSections, initAdminSections, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
-import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
+import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
@@ -341,6 +341,7 @@ async function doLogin() {
   if (!email || !pass) { _showLoginError('⚠️ أدخل البريد الإلكتروني وكلمة المرور'); return; }
   const btn = document.getElementById('login-button-text');
   _loginBusy = true; btn.disabled = true; _showLoginError('');
+  btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true');
   try {
     const member = await signInMember(email, pass);
     await _enterDashboard(member);
@@ -351,6 +352,7 @@ async function doLogin() {
   } finally {
     document.getElementById('login-pass').value = '';
     _loginBusy = false; btn.disabled = false;
+    btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy');
   }
 }
 
@@ -864,11 +866,11 @@ function renderNewsTable(data) {
   const tbody = document.getElementById('news-tbody');
   const emptyState = document.getElementById('news-empty-state');
 
-  // Members who edit or follow everything see every story; the others see their own.
+  // Members who edit or follow everything see every story; the others see their own and the ones they reviewed.
   // Archived stories are shown only when the status filter asks for them.
   const canSeeAll = _hasPerm('edit_any_article') || _hasPerm('view_analytics');
   const archive   = document.getElementById('news-filter-status').value === 'مؤرشف';
-  data = data.filter(n => (canSeeAll || _isOwn(n) || isMyReview(n)) && (n.status === 'مؤرشف') === archive);
+  data = data.filter(n => (canSeeAll || _isOwn(n) || reviewedByMe(n)) && (n.status === 'مؤرشف') === archive);
 
   // ── Category restriction ────────────────────────────────────
   const allowedCats = _currentAllowedCats();
@@ -969,7 +971,7 @@ function renderNewsTable(data) {
         </td>
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}${n.fromReader ? '<div style="color:var(--text-dim)">قارئ</div>' : ''}</td>
-        <td style="font-size:12px;min-width:104px">${n.reviewer?.uid ? `${escHtml(n.reviewer.name)}<div style="color:var(--text-dim)">${n.reviewer.by ? `أسنده ${escHtml(n.reviewer.by)}` : 'تولّاها بنفسه'}</div>` : '—'}</td>
+        <td style="font-size:12px;min-width:104px">${n.reviewer?.uid ? `${escHtml(reviewerShown(n).name)}<div style="color:var(--text-dim)">${escHtml(reviewerShown(n).by)}</div>` : '—'}</td>
         <td dir="ltr" style="color:var(--text-dim);font-size:12px;text-align:right;white-space:nowrap">${listDate(n)}</td>
         <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
@@ -1281,7 +1283,7 @@ async function saveNews(later = false) {
       const old = await _freshStory(existing.id), was = existing.reviewer;
       if (!old) { showToast('لم يعد هذا الخبر موجوداً. أعد تحميل الصفحة'); return; }
       if (old.status !== from || (old.reviewer?.uid || '') !== (was?.uid || '')) {
-        showToast(old.status !== from ? `لم يُحفظ. غيّر عضو آخر حالة الخبر إلى «${STATUS[old.status]?.label || old.status}»` : `لم يُحفظ. ${old.reviewer?.uid ? `أُسند الخبر إلى ${old.reviewer.name}` : 'أُلغي إسناد الخبر'}`);
+        showToast(old.status !== from ? `لم يُحفظ. غيّر عضو آخر حالة الخبر إلى «${STATUS[old.status]?.label || old.status}»` : `لم يُحفظ. ${old.reviewer?.uid ? `الخبر الآن ${turnText(old)}` : 'أُلغي إسناد الخبر'}`);
         newsData[newsData.findIndex(n => n.id == eid)] = old;
         filterNews(); renderApprovalQueue();
         return;
@@ -1436,7 +1438,7 @@ function _openEditor(n, review = null) {
   // The reviewer's comment, in full, above everything else while the writer works on it
   const said = document.getElementById('n-review-said'), by = (n.audit || []).find(e => e.note);
   said.hidden = !n.reviewNote;
-  said.querySelector('strong').textContent = `${n.status === 'مرفوض' ? 'سبب الرفض' : n.status === 'تمت المراجعة' ? 'ملاحظات المراجع' : 'المطلوب تعديله'}${by ? `، كتبه ${by.who}` : ''}`;
+  said.querySelector('strong').textContent = `${n.status === 'مرفوض' ? 'سبب الرفض' : n.status === 'تمت المراجعة' ? 'ملاحظات المراجع' : 'المطلوب تعديله'}${by ? `، كتبه ${shownName(n, { name: by.who, role: by.role })}` : ''}`;
   said.querySelector('p').textContent = n.reviewNote || '';
   _toggleReviewNoteField(n.status);
 
@@ -1462,7 +1464,7 @@ function _openEditor(n, review = null) {
 
   // ── Show audit trail in modal title tooltip ────────────────
   const auditInfo = n.audit && n.audit.length
-    ? ` — آخر تعديل: ${n.audit[0].who}`
+    ? ` — آخر تعديل: ${shownName(n, { name: n.audit[0].who, role: n.audit[0].role }, n.audit[0].action)}`
     : '';
   document.getElementById('news-modal-title').textContent = review ? `مراجعة مقالة من القارئ ${n.author}` : (_inReview ? 'مراجعة الخبر' : 'تعديل الخبر') + auditInfo;
 
@@ -2243,6 +2245,14 @@ initWorkflow({
   update: _updateStory,
   me: () => _loadRbacSession()?.uid || '',
   myName: () => _curUser?.name || _loadRbacSession()?.name || '',
+  // A higher role than this member's. Somebody who is no longer in the team counts by the role noted then.
+  isHigher: ({ uid, name, role }) => {
+    const mine = _loadRbacSession()?.roleId;
+    if (mine === 'manager') return false;
+    const e = editorsData.find(x => uid ? x.uid === uid : [x.name, x.user].includes(name));
+    const theirs = e?.roleId || _loadRoles().find(r => r.name === role)?.id;
+    return !theirs || theirs === 'manager' || _level(theirs) > _level(mine);
+  },
   // Somebody to send it back to
   hasWriter: n => !editorsData.length || editorsData.some(e => e.active !== false && _writtenBy(e, n)),
   // Same order as firestore.rules: a manager, a higher role, or a reviewer who left the team
