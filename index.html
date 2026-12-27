@@ -47,38 +47,45 @@
 
 <!-- ─── HEADER ─── -->
 <header class="site-head">
-  <nav class="head-row wrap" aria-label="القائمة الرئيسية">
-    <button class="nav-hamburger icon-btn" id="nav-hamburger" onclick="toggleMobileNav()" aria-label="القائمة" aria-expanded="false" aria-controls="nav-links"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <ul class="nav-links" id="nav-links">
-    <li><a href="#" class="active" id="nav-all" onclick="_closeMobileNav();navFilter('الكل',this);return false;">الرئيسية</a></li>
-    <li><a href="#" id="nav-allnews" onclick="_closeMobileNav();openAllNewsPage();return false;">كل الأخبار</a></li>
-    <li><a href="#" onclick="_closeMobileNav();navFilter('الذكاء الاصطناعي',this);return false;">الذكاء الاصطناعي</a></li>
-    <li><a href="#" onclick="_closeMobileNav();navFilter('الهواتف والأجهزة',this);return false;">الهواتف والأجهزة</a></li>
-    <li><a href="#" onclick="_closeMobileNav();navFilter('الفضاء والعلوم',this);return false;">الفضاء والعلوم</a></li>
-    <li><a href="#" onclick="_closeMobileNav();navFilter('الأمن الرقمي',this);return false;">الأمن الرقمي</a></li>
-    <li><a href="#" onclick="_closeMobileNav();navFilter('الشركات والأعمال',this);return false;">الشركات والأعمال</a></li>
-    <li class="nav-mobile-contact"><a href="#" onclick="_closeMobileNav();openContactModal();return false;">تواصل معنا</a></li>
-  </ul>
+  <div class="head-row wrap">
+    <a class="nav-logo" href="/" onclick="clearCatFilter();window.scrollTo(0,0);return false">
+      <span class="nav-logo-icon" aria-hidden="true">ت</span>
+      <span class="nav-logo-text">الأحداث التقنية</span>
+    </a>
+    <!-- Sections come from the control panel (renderNav). Those that do not fit move into the menu. -->
+    <nav class="nav-bar" aria-label="أقسام الموقع">
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#" data-cat="الكل" class="active">الرئيسية</a></li>
+        <li><a href="#" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
+        <li><a href="#" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
+        <li><a href="#" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
+        <li><a href="#" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
+        <li><a href="#" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
+        <li><a href="#" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
+        <li><a href="#" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
+        <li><a href="#" data-cat="الروبوتات">الروبوتات</a></li>
+        <li><a href="#" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
+      </ul>
+      <button class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav-menu" hidden>
+        <span>المزيد</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="on-bar" d="m6 9 6 6 6-6"/><path class="on-phone" d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <ul class="nav-menu" id="nav-menu" hidden></ul>
+    </nav>
     <div class="nav-right">
-      <div class="search-box" id="search-box" onclick="_toggleMobileSearch(event)">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <input type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار" oninput="liveSearch(this.value)">
-      </div>
+      <button class="icon-btn" id="search-box" aria-label="ابحث في الأخبار" title="ابحث في الأخبار" aria-expanded="false" aria-controls="search-row"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
       <button class="icon-btn" id="theme-btn" onclick="toggleTheme()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Switch to English">EN</button>
-      <button class="text-btn" id="contact-nav-btn" onclick="openContactModal()">تواصل معنا</button>
       <button class="btn-subscribe" id="subscribe-btn" onclick="document.getElementById('site-newsletter').scrollIntoView();document.getElementById('nl-email-input').focus({preventScroll:true})">اشترك مجاناً</button>
     </div>
-  </nav>
-  <a class="masthead wrap nav-logo" href="/" onclick="clearCatFilter();window.scrollTo(0,0);return false">
-    <span class="nav-logo-icon"></span>
-    <span class="nav-logo-text k" role="img" aria-label="الأحداث التقنية"><span>الأحـ</span><i>ــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــ</i><span>ـداث</span><span class="k-rest">التقنية</span></span>
-  </a>
+  </div>
+  <div class="search-row wrap" id="search-row" hidden>
+    <input type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار" oninput="liveSearch(this.value)">
+  </div>
 </header>
 
 <!-- ─── MOVING NEWS STRIP (texts from the control panel) ─── -->
-<section id="site-ticker" aria-label="آخر الأخبار" hidden>
-  <span class="ticker-label">آخر الأخبار</span>
+<section id="site-ticker" aria-label="أبرز العناوين" hidden>
+  <span class="ticker-label">أبرز العناوين</span>
   <div class="ticker-track"><div class="ticker-run"></div></div>
   <button class="icon-btn" id="ticker-pause" aria-label="إيقاف الشريط"><svg class="on-pause" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><svg class="on-play" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5 7 12l9 7Z"/></svg></button>
 </section>
@@ -151,8 +158,13 @@
 <div class="wrap" id="home">
   <div class="ad-banner" id="ad-top"><div class="ad-banner-inner" id="ad-top-inner"></div></div>
 
-  <!-- ─── MAIN STORY (renderSite) ─── -->
-  <section id="site-hero" aria-label="الخبر الرئيسي"><div class="lead skeleton"></div></section>
+  <!-- ─── LATEST NEWS: the newest story large, the next ones below (renderSite) ─── -->
+  <div class="results-head latest-head">
+    <h2 class="day-title">آخر الأخبار</h2>
+    <button class="text-btn" onclick="openAllNewsPage()">كل الأخبار</button>
+  </div>
+  <section id="site-hero" aria-label="أحدث خبر"><div class="lead skeleton"></div></section>
+  <section class="latest-list" id="site-latest" aria-label="آخر الأخبار"></section>
 
   <div class="ad-banner" id="ad-bottom"><div class="ad-banner-inner" id="ad-bottom-inner"></div></div>
 
@@ -193,20 +205,6 @@
     <p class="empty" id="all-news-empty" hidden>لا توجد أخبار تطابق بحثك.</p>
   </div>
 </div>
-
-<!-- ─── NEWSLETTER ─── -->
-<section class="newsletter" id="site-newsletter">
-  <div class="wrap newsletter-inner">
-    <div>
-      <h2 id="newsletter-title-el">أهم أخبار التقنية في رسالة واحدة كل أسبوع</h2>
-      <p id="newsletter-sub-el"></p>
-    </div>
-    <div class="newsletter-form">
-      <input type="email" id="nl-email-input" dir="auto" aria-label="بريدك الإلكتروني" placeholder="بريدك الإلكتروني" onkeydown="if(event.key==='Enter')subscribeNewsletter()">
-      <button class="btn-subscribe" onclick="subscribeNewsletter()" id="nl-submit-btn">اشترك الآن</button>
-    </div>
-  </div>
-</section>
 
 <!-- ─── CONTACT US (floating button + modal) ─── -->
 <button id="contact-us-btn" onclick="openContactModal()" title="تواصل معنا" >
@@ -259,56 +257,69 @@
 
 <!-- ─── FOOTER ─── -->
 <footer id="site-footer">
-  <div class="footer-inner wrap">
+  <div class="wrap">
+    <section class="newsletter" id="site-newsletter">
+      <div>
+        <h2 id="newsletter-title-el">أهم أخبار التقنية في رسالة واحدة كل أسبوع</h2>
+        <p id="newsletter-sub-el"></p>
+      </div>
+      <div class="newsletter-form">
+        <input type="email" id="nl-email-input" dir="auto" aria-label="بريدك الإلكتروني" placeholder="بريدك الإلكتروني" onkeydown="if(event.key==='Enter')subscribeNewsletter()">
+        <button class="btn-subscribe" onclick="subscribeNewsletter()" id="nl-submit-btn">اشترك الآن</button>
+      </div>
+    </section>
     <div class="footer-top">
       <div class="footer-brand">
-        <a class="nav-logo" href="#" onclick="clearCatFilter();window.scrollTo(0,0);return false">
+        <a class="nav-logo" href="/" onclick="clearCatFilter();window.scrollTo(0,0);return false">
+          <span class="nav-logo-icon" aria-hidden="true">ت</span>
           <span class="nav-logo-text">الأحداث التقنية</span>
         </a>
         <p id="footer-desc">منصة إخبارية عربية متخصصة في أحدث أخبار التكنولوجيا والذكاء الاصطناعي والابتكار الرقمي. نُقدم المحتوى التقني بأسلوب مبسط وموثوق.</p>
+        <div class="footer-socials" id="footer-socials-dynamic" hidden></div>
       </div>
-      <div>
-        <div class="footer-col-title">الأقسام</div>
-        <ul class="footer-links" id="footer-col-sections">
-          <li><a href="#" onclick="navFilter('الذكاء الاصطناعي',null);window.scrollTo(0,0);return false">الذكاء الاصطناعي</a></li>
-          <li><a href="#" onclick="navFilter('الهواتف والأجهزة',null);window.scrollTo(0,0);return false">الهواتف والأجهزة</a></li>
-          <li><a href="#" onclick="navFilter('الفضاء والعلوم',null);window.scrollTo(0,0);return false">الفضاء والعلوم</a></li>
-          <li><a href="#" onclick="navFilter('الأمن الرقمي',null);window.scrollTo(0,0);return false">الأمن الرقمي</a></li>
-          <li><a href="#" onclick="navFilter('ألعاب الفيديو',null);window.scrollTo(0,0);return false">ألعاب الفيديو</a></li>
+      <nav aria-labelledby="footer-sections-title">
+        <h2 class="footer-label" id="footer-sections-title">الأقسام</h2>
+        <ul class="footer-links footer-sections" id="footer-col-sections">
+          <li><a href="#" data-cat="الذكاء الاصطناعي">الذكاء الاصطناعي</a></li>
+          <li><a href="#" data-cat="الهواتف والأجهزة">الهواتف والأجهزة</a></li>
+          <li><a href="#" data-cat="الفضاء والعلوم">الفضاء والعلوم</a></li>
+          <li><a href="#" data-cat="الأمن الرقمي">الأمن الرقمي</a></li>
+          <li><a href="#" data-cat="الشركات والأعمال">الشركات والأعمال</a></li>
+          <li><a href="#" data-cat="ألعاب الفيديو">ألعاب الفيديو</a></li>
+          <li><a href="#" data-cat="السيارات الكهربائية">السيارات الكهربائية</a></li>
+          <li><a href="#" data-cat="الروبوتات">الروبوتات</a></li>
+          <li><a href="#" data-cat="التقنية الحيوية">التقنية الحيوية</a></li>
         </ul>
-      </div>
+      </nav>
       <div>
-        <div class="footer-col-title" id="footer-company-title">الشركة</div>
+        <h2 class="footer-label">الموقع</h2>
         <ul class="footer-links" id="footer-col-company">
           <li><a href="#" id="flink-about"   onclick="openFooterNewWin('flink-about');return false">من نحن</a></li>
           <li><a href="#" id="flink-team"    onclick="openFooterNewWin('flink-team');return false">فريق التحرير</a></li>
           <li><a href="#" id="flink-ads"     onclick="openFooterNewWin('flink-ads');return false">اعلن معنا</a></li>
-          <li><a href="#" id="flink-privacy" onclick="openFooterNewWin('flink-privacy');return false">سياسة الخصوصية</a></li>
-          <li><a href="#" id="flink-contact" onclick="openFooterNewWin('flink-contact');return false">تواصل معنا</a></li>
+          <li><a href="#" id="flink-contact" onclick="openContactModal();return false">تواصل معنا</a></li>
         </ul>
       </div>
       <div>
-        <div class="footer-col-title" id="footer-more-title">المزيد</div>
+        <h2 class="footer-label">المزيد</h2>
         <ul class="footer-links" id="footer-col-more">
           <li><a href="#" id="flink-newsletter" onclick="openFooterNewWin('flink-newsletter');return false">النشرة البريدية</a></li>
           <li><a href="/rss.xml" id="flink-rss" target="_blank" rel="noopener">خلاصة RSS</a></li>
           <li><a href="/sitemap.xml" id="flink-sitemap" target="_blank" rel="noopener">خريطة الموقع</a></li>
-          <li><a href="#" id="flink-terms" onclick="openFooterNewWin('flink-terms');return false">شروط الاستخدام</a></li>
-          <li><a href="#" id="flink-cookie" onclick="openFooterNewWin('flink-cookie');return false">سياسة الكوكيز</a></li>
-          <li><a href="#" id="flink-accessibility" onclick="openFooterNewWin('flink-accessibility');return false">إمكانية الوصول</a></li>
         </ul>
       </div>
     </div>
-    <div class="footer-bottom">
-      <span class="footer-copy" id="footer-copy">© ٢٠٢٥ الأحداث التقنية · جميع الحقوق محفوظة</span>
-      <div class="footer-socials" id="footer-socials-dynamic">
-        <a class="social-btn" id="footer-social-twitter"   href="#" title="تويتر/X">𝕏</a>
-        <a class="social-btn" id="footer-social-linkedin"  href="#" title="لينكدإن">in</a>
-        <a class="social-btn" id="footer-social-youtube"   href="#" title="يوتيوب">▶</a>
-        <a class="social-btn" id="footer-social-instagram" href="#" title="إنستغرام">IG</a>
-        <a class="social-btn" id="footer-social-facebook"  href="#" title="فيسبوك">f</a>
-        <a class="social-btn" id="footer-social-tiktok"    href="#" title="تيك توك">♪</a>
-      </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="wrap">
+      <span id="footer-copy">© ٢٠٢٦ الأحداث التقنية · جميع الحقوق محفوظة</span>
+      <!-- Policies and terms from both lists -->
+      <ul id="footer-legal">
+          <li><a href="#" id="flink-privacy" onclick="openFooterNewWin('flink-privacy');return false">سياسة الخصوصية</a></li>
+          <li><a href="#" id="flink-terms" onclick="openFooterNewWin('flink-terms');return false">شروط الاستخدام</a></li>
+          <li><a href="#" id="flink-cookie" onclick="openFooterNewWin('flink-cookie');return false">سياسة الكوكيز</a></li>
+          <li><a href="#" id="flink-accessibility" onclick="openFooterNewWin('flink-accessibility');return false">إمكانية الوصول</a></li>
+      </ul>
     </div>
   </div>
 </footer>

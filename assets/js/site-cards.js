@@ -36,13 +36,32 @@ export function dayLabel(day) {
   return day.y === now.getFullYear() ? base : `${base} ${toArabicDigits(day.y)}`;
 }
 
+/** One, two, few and many forms of a number of minutes or hours. */
+const _count = (n, one, two, few, many) =>
+  n === 1 ? one : n === 2 ? two : `${toArabicDigits(n)} ${n <= 10 ? few : many}`;
+
+/** "قبل ٥ دقائق" during the first day, then the day itself. */
+export function agoLabel(n) {
+  if (n.showDate === false) return '';
+  const day = storyDay(n), id = Number(n.id), min = Math.floor((Date.now() - id) / 60000);
+  // An article given another date by hand keeps that date.
+  if (!(id > 1e12) || min < 0 || min >= 1440 || day?.key !== _fromDate(new Date(id)).key) return dayLabel(day);
+  if (min < 1)  return 'الآن';
+  if (min < 60) return 'قبل ' + _count(min, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
+  return 'قبل ' + _count(Math.floor(min / 60), 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+}
+
+/** Section name and time, for the latest news. */
+export const latestMeta = n => `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}` +
+  `<span class="cat">${escHtml(n.cat || '')}</span><span class="ago">${escHtml(agoLabel(n))}</span></p>`;
+
 /** Attributes that make a link open a story (handled once, in site-ui.js). */
 export const storyLink = n => `href="#article-${escHtml(n.id)}" data-open="${escHtml(n.id)}"`;
 
 /**
  * One story. Without a photo it is set in type, never with a stand-in picture.
  * @param {Object} n
- * @param {string} variant — CSS modifier: a (large), b (row), c (half), t (type only), g (grid)
+ * @param {string} variant — CSS modifier: a (large), b (row), c (half), t (type only), g (grid), r (latest news, with the time)
  */
 export function storyCard(n, variant = 'g', { photo = true, date = false } = {}) {
   _reg(n);
@@ -52,7 +71,7 @@ export function storyCard(n, variant = 'g', { photo = true, date = false } = {})
   return `<article class="story story-${variant}${img ? '' : ' no-photo'}"><a ${storyLink(n)}>
     ${img ? `<img src="${escHtml(n.thumbnail)}" alt="" loading="lazy" decoding="async">` : ''}
     <div class="story-text">
-      <p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>
+      ${variant === 'r' ? latestMeta(n) : `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>`}
       <h3>${escHtml(n.title)}</h3>
       ${excerpt ? `<p class="story-excerpt">${escHtml(excerpt)}</p>` : ''}
       ${when ? `<p class="story-date">${escHtml(when)}</p>` : ''}

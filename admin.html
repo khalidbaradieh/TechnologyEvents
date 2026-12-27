@@ -81,7 +81,7 @@
         </a>
         <!-- Fix: Custom Sections moved to الموقع section, below الهوية والتخطيط -->
         <a class="nav-item" onclick="showPage('latest', this)" data-page="latest">
-          شريط آخر الأخبار
+          شريط أبرز العناوين
         </a>
         <a class="nav-item" onclick="showPage('breaking', this)" data-page="breaking">
           شريط الأخبار العاجلة
@@ -830,7 +830,7 @@
         <!-- ══ PAGE: NAV LINKS MANAGER ══ -->
         <div id="page-nav-links-manager" class="page">
           <div style="font-size:13px;color:var(--text-muted);margin-bottom:20px">
-            إدارة روابط القائمة العلوية للموقع. يمكنك إضافة وحذف وإعادة ترتيب الروابط.
+            الأقسام تظهر في القائمة العلوية من صفحة <a href="#" onclick="showPage('categories',document.querySelector('[data-page=categories]'));return false" style="color:var(--brand);text-decoration:underline">الأقسام والتصنيفات</a>. أضف هنا الروابط الأخرى، وتظهر بعد الأقسام.
           </div>
 
           <div class="card" style="margin-bottom:20px">
@@ -849,7 +849,6 @@
             <div class="card-head"><div class="card-head-title">أنواع الروابط</div></div>
             <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:var(--text-muted)">
               <div><strong style="color:var(--text)">الرئيسية</strong> — يعود للصفحة الرئيسية</div>
-              <div><strong style="color:var(--text)">قسم</strong> — يفلتر أخبار القسم المحدد</div>
               <div><strong style="color:var(--text)">كل الأخبار</strong> — يفتح صفحة جميع الأخبار</div>
               <div><strong style="color:var(--text)">رابط خارجي</strong> — يفتح URL في نافذة جديدة</div>
             </div>
@@ -858,10 +857,11 @@
 
         <!-- ══ PAGE: CATEGORIES ══ -->
         <div id="page-categories" class="page">
-          <div style="display:flex;justify-content:flex-end;margin-bottom:20px">
-            <button class="btn-primary" data-perm="manage_cats" onclick="openModal('cat-modal')">＋ إضافة قسم جديد</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+            <p style="font-size:14px;color:var(--text-muted);margin:0">الترتيب هنا هو ترتيب الأقسام في القائمة العلوية والفوتر. إذا غيّرت اسم قسم انتقلت أخباره معه.</p>
+            <button class="btn-primary" data-perm="manage_cats" onclick="resetCatModal();openModal('cat-modal')">＋ إضافة قسم جديد</button>
           </div>
-          <div class="cats-grid" id="cats-grid"></div>
+          <div class="card cats-list" id="cats-grid"></div>
         </div>
 
         <!-- ══ PAGE: LATEST NEWS TICKER ══ -->
@@ -873,7 +873,7 @@
 
           <div class="card" style="margin-bottom:20px">
             <div class="card-head">
-              <div class="card-head-title">نصوص شريط آخر الأخبار</div>
+              <div class="card-head-title">نصوص شريط أبرز العناوين</div>
               <span style="font-size:12px;color:var(--text-dim)" id="latest-count"></span>
             </div>
             <div id="latest-list" style="padding:0 4px 4px"></div>
@@ -1214,8 +1214,8 @@
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
                 <div style="flex:1">
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">الخبر الرئيسي</div>
-                  <div style="font-size:12px;color:var(--text-dim)">قسم الهيرو الكبير</div>
+                  <div style="font-size:13px;font-weight:600;color:var(--text)">الخبر الكبير</div>
+                  <div style="font-size:12px;color:var(--text-dim)">أحدث خبر، أعلى آخر الأخبار</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-hero" checked onchange="savePageControl('hero',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1840,7 +1840,7 @@
 <div class="modal-overlay" id="latest-modal">
   <div class="modal" style="max-width:480px">
     <div class="modal-head">
-      <div class="modal-title">إضافة نص لشريط آخر الأخبار</div>
+      <div class="modal-title">إضافة نص لشريط أبرز العناوين</div>
       <button class="modal-close" onclick="closeModal('latest-modal')">✕</button>
     </div>
     <div class="modal-body">
@@ -2008,6 +2008,10 @@
       <div style="font-size:48px;margin-bottom:12px">🗑️</div>
       <div style="font-size:15px;color:var(--text);font-weight:600;margin-bottom:8px">هل أنت متأكد من الحذف؟</div>
       <p style="font-size:13px;color:var(--text-muted)" id="del-msg">سيتم حذف هذا العنصر نهائياً ولا يمكن التراجع.</p>
+      <div id="del-move" hidden style="margin-top:16px;text-align:start">
+        <label class="form-label" for="del-move-to">انقل الأخبار إلى</label>
+        <select class="form-select" id="del-move-to" style="width:100%"></select>
+      </div>
     </div>
     <div class="modal-foot" style="justify-content:center;gap:12px">
       <button class="btn-secondary" onclick="closeModal('del-modal')">إلغاء</button>

@@ -8,10 +8,10 @@
 import { _fb }                         from '/assets/js/site-state.js';
 import { _applyAdBanner,
          _applyCustomBanners }          from '/assets/js/site-ads.js';
-import { setBrand }                     from '/assets/js/site-kashida.js';
 import { _applyInteractionToggles }     from '/assets/js/site-article.js';
 import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
+import { lsGet, jsonParse }             from '/modules/helpers.js';
 import { collection, addDoc,
          serverTimestamp }              from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -103,11 +103,16 @@ function _faviconMimeFromDataUrl(dataUrl) {
   return m ? m[1] : 'image/png';
 }
 
+/** Write the site name everywhere it appears. */
+export function setBrand(name) {
+  if (name) document.querySelectorAll('.nav-logo-text').forEach(el => { el.textContent = name; });
+}
+
 export function _applyIdentitySettings(identity) {
   if (!identity) return;
   document.querySelectorAll('.nav-logo-icon').forEach(el => {
     if (identity.logoImage) {
-      el.innerHTML = `<img src="${escHtml(identity.logoImage)}" alt="logo" >`;
+      el.innerHTML = `<img src="${escHtml(identity.logoImage)}" alt="">`;
     } else if (identity.logoIcon) {
       el.innerHTML    = '';
       el.textContent  = identity.logoIcon;
@@ -135,7 +140,6 @@ export function _applyIdentitySettings(identity) {
 // ─── MAINTENANCE MODE ─────────────────────────────────────────────
 export function _applyMaintenance(m) {
   const overlay      = document.getElementById('maintenance-overlay');
-  const contactNav   = document.getElementById('contact-nav-btn');
   const contactFloat = document.getElementById('contact-us-btn');
   if (!overlay) return;
   const active = !!(m && m.active);
@@ -155,59 +159,121 @@ export function _applyMaintenance(m) {
       contactFloat.style.gap        = '6px';
       contactFloat.style.zIndex     = '9100';
     }
-    if (contactNav) contactNav.style.display = 'none';
   } else {
     overlay.style.display = 'none';
     document.body.style.overflow = '';
     if (contactFloat) { contactFloat.style.display = ''; contactFloat.style.zIndex = ''; }
-    if (contactNav)   { contactNav.style.display = ''; }
   }
 }
 
-// ─── DYNAMIC NAV MENU ─────────────────────────────────────────────
-export function _closeMobileNav() {
-  const links = document.getElementById('nav-links');
-  if (links) links.classList.remove('mobile-open');
-  document.getElementById('nav-hamburger')?.setAttribute('aria-expanded', 'false');
+// ─── SECTIONS IN THE HEADER BAR AND THE FOOTER ───────────────────
+// Sections, their order and their names come from the panel's categories
+// page. The menu page adds other links (all news, outside links).
+export function renderNav() {
+  const cats  = (_fb.cats || jsonParse(lsGet('atq_cache_cats'), []) || []).filter(c => c?.name);
+  const links = _fb.site?.nav_menu || [];
+  if (!cats.length) return;
+  const cat   = c => `<li><a href="#" data-cat="${escHtml(c.name)}">${escHtml(c.name)}</a></li>`;
+  const home  = links.find(l => l.type === 'home')?.label?.trim() || 'الرئيسية';
+  const other = links.map(l => {
+    const label = escHtml(l.label || '');
+    if (l.type === 'allnews') return `<li><a href="#" data-allnews>${label}</a></li>`;
+    const url = l.type === 'url' && safeUrl(l.cat);
+    return url ? `<li><a href="${escHtml(url)}" target="_blank" rel="noopener">${label}</a></li>` : '';
+  }).join('');
+  const bar = document.getElementById('nav-links');
+  if (bar) bar.innerHTML = `<li><a href="#" data-cat="الكل">${escHtml(home)}</a></li>` +
+    cats.filter(c => c.inMenu !== false).map(cat).join('') + other;
+  const foot = document.getElementById('footer-col-sections');
+  if (foot) foot.innerHTML = cats.map(cat).join('');
+  document.getElementById('nav-menu')?.replaceChildren(); // the bar has the full list again
+  _fitNav();
 }
 
-export function _applyNavMenu(items) {
-  const ul = document.getElementById('nav-links');
-  if (!ul || !items || !items.length) return;
-  ul.innerHTML = items.map((item, i) => {
-    let onclick = '';
-    if      (item.type === 'home' || item.cat === 'الكل') onclick = "navFilter('الكل',this);return false;";
-    else if (item.type === 'allnews')                      onclick = "openAllNewsPage();return false;";
-    else if (item.type === 'url')                          onclick = "window.open('" + escJs(safeUrl(item.cat) || '#') + "','_blank','noopener');return false;";
-    else                                                   onclick = "navFilter('" + escJs(item.cat || item.label) + "',this);return false;";
-    const isHome  = item.type === 'home' || i === 0;
-    const idAttr  = isHome ? ' class="active" id="nav-all"'
-                           : (item.type === 'allnews' ? ' id="nav-allnews"' : '');
-    return '<li><a href="#"' + idAttr + ' onclick="_closeMobileNav();' + onclick + '">' + escHtml(item.label) + '</a></li>';
-  }).join('');
-  const contactLi = document.createElement('li');
-  contactLi.className = 'nav-mobile-contact';
-  contactLi.innerHTML = '<a href="#" onclick="_closeMobileNav();openContactModal();return false;" >تواصل معنا</a>';
-  ul.appendChild(contactLi);
-  if (typeof window._autoCollapseNav === 'function') setTimeout(window._autoCollapseNav, 50);
+/** Keep the sections that fit on one line; the rest go into the menu. */
+export function _fitNav() {
+  const bar = document.getElementById('nav-links'), menu = document.getElementById('nav-menu');
+  const more = document.getElementById('nav-more');
+  if (!bar || !menu || !more) return;
+  bar.append(...menu.children);
+  const compact = innerWidth <= 900;
+  document.body.classList.toggle('nav-compact', compact);
+  more.hidden = true;
+  if (compact) menu.append(...bar.children);
+  else if (bar.scrollWidth > bar.clientWidth) {
+    more.hidden = false;
+    while (bar.children.length > 1 && bar.scrollWidth > bar.clientWidth) menu.prepend(bar.lastElementChild);
+  }
+  more.hidden = !menu.children.length;
+  more.setAttribute('aria-label', compact ? 'القائمة' : 'المزيد من الأقسام');
+  if (more.hidden) _toggleMenu(false);
+  more.classList.toggle('active', !!menu.querySelector('.active'));
 }
+
+function _toggleMenu(open) {
+  document.getElementById('nav-menu').hidden = !open;
+  document.getElementById('nav-more').setAttribute('aria-expanded', String(open));
+}
+
+export function _toggleSearch(open) {
+  const row = document.getElementById('search-row'), btn = document.getElementById('search-box');
+  if (!row || !btn) return;
+  row.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) row.querySelector('input').focus();
+}
+
+document.getElementById('nav-more')?.addEventListener('click', () => _toggleMenu(document.getElementById('nav-menu').hidden));
+document.getElementById('search-box')?.addEventListener('click', () => {
+  const opening = document.getElementById('search-row').hidden;
+  _toggleMenu(false);
+  if (opening) _toggleSearch(true); else window.clearCatFilter?.();
+});
+document.addEventListener('click', e => { if (!e.target.closest('#nav-more')) _toggleMenu(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.getElementById('nav-menu').hidden) return;
+  _toggleMenu(false);
+  document.getElementById('nav-more').focus();
+});
+window.addEventListener('resize', _fitNav);
+document.fonts?.ready.then(_fitNav);
+_fitNav();
+
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[data-cat], a[data-allnews]');
+  if (!link) return;
+  e.preventDefault();
+  if ('allnews' in link.dataset) window.openAllNewsPage?.();
+  else window.navFilter?.(link.dataset.cat);
+});
 
 // ─── SOCIAL MEDIA ─────────────────────────────────────────────────
+const _SOCIAL_ICONS = [
+  [/تويتر|twitter|𝕏|x\.com/i,   '<path d="M5 4l14 16M19 4 5 20"/>'],
+  [/لينكد|linkedin/i,           '<path d="M6 10v8M6 6v.01M10.5 18v-8M10.5 13.5c0-2 1.2-3.5 3.3-3.5s3.7 1.4 3.7 4v4"/>'],
+  [/يوتيوب|youtube/i,           '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5Z" fill="currentColor"/>'],
+  [/إنست|انست|instagram/i,      '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.6 7.4v.01"/>'],
+  [/فيس|facebook/i,             '<path d="M14 21v-8h3l.5-3.5H14V7.6c0-1.2.5-2 2-2h1.6V3.2C17 3.1 16.2 3 15.3 3 12.7 3 11 4.5 11 7.2v2.3H8V13h3v8"/>'],
+  [/تيك|tiktok/i,               '<path d="M13 4v11.5a3.5 3.5 0 1 1-3.5-3.5M13 4c.3 2.8 2.2 4.7 5 5"/>'],
+];
+
+/** Only accounts that have a link are shown. */
 export function _applySocialMedia(socials) {
-  const container = document.getElementById('footer-socials-dynamic');
-  if (!container || !socials || !socials.length) return;
-  const html = socials.map(s => {
-    if (!s.name && !s.icon) return '';
-    const href   = s.url && s.url.startsWith('http') ? s.url : '#';
-    const target = s.url && s.url.startsWith('http') ? ' target="_blank" rel="noopener"' : '';
-    const fs     = s.icon && s.icon.length > 2 ? '11px' : '14px';
-    return `<a class="social-btn" href="${escHtml(href)}"${target} title="${escHtml(s.name || '')}" style="font-size:${escHtml(fs)}">${escHtml(s.icon === '📸' || s.icon === '📷' ? 'IG' : s.icon || s.name)}</a>`;
+  const box = document.getElementById('footer-socials-dynamic');
+  if (!box) return;
+  box.innerHTML = (socials || []).filter(s => /^https?:/i.test(s.url || '')).map(s => {
+    const icon = _SOCIAL_ICONS.find(([re]) => re.test(`${s.name} ${s.url}`));
+    const inner = icon
+      ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[1]}</svg>`
+      : escHtml(s.icon || s.name);
+    return `<a class="social-btn" href="${escHtml(s.url)}" target="_blank" rel="noopener" title="${escHtml(s.name || '')}" aria-label="${escHtml(s.name || s.url)}">${inner}</a>`;
   }).join('');
-  if (html) container.innerHTML = html;
+  box.hidden = !box.innerHTML;
 }
 
 // ─── FOOTER COLUMN RENDERER ──────────────────────────────────────
 const _footerLinks = {};
+const _legalLinks  = {};
 window._footerItems = window._footerItems || {};
 // Expose to main.js for settings onSnapshot
 window._footerLinks = _footerLinks;
@@ -216,7 +282,8 @@ export function _applyFooterCol(colId, items) {
   const ul = document.getElementById(colId);
   if (!ul || !items) return;
   const colTag = colId.replace(/^footer-col-/, '') || 'col';
-  ul.innerHTML = items.filter(i => i.active !== false).map(item => {
+  const isLegal = item => /سياسة|شروط|إمكانية الوصول/.test(item.label || '');
+  const link = item => {
     const customKey = 'footer-custom-' + colTag + '-' + (item.id || 0);
     window._footerItems[customKey] = item;
     let onclick;
@@ -224,12 +291,20 @@ export function _applyFooterCol(colId, items) {
       window._footerLinks[customKey] = item.url;
       onclick = `window.open('${escJs(item.url)}','_blank','noopener');return false`;
     } else if (item.url && item.url.startsWith('#filter:')) {
-      onclick = `navFilter('${escJs(item.url.replace('#filter:', ''))}',null);window.scrollTo({top:0,behavior:'smooth'});return false`;
+      onclick = `navFilter('${escJs(item.url.replace('#filter:', ''))}');return false`;
+    } else if (!item.url && !item.content && (item.label || '').trim() === 'تواصل معنا') {
+      onclick = 'openContactModal();return false';
     } else {
       onclick = `openFooterNewWin('${escJs(customKey)}');return false`;
     }
     return `<li><a href="#" onclick="${onclick}">${escHtml(item.label || '')}</a></li>`;
-  }).join('');
+  };
+  const shown = items.filter(i => i.active !== false);
+  ul.innerHTML = shown.filter(i => !isLegal(i)).map(link).join('');
+  // Policies and terms from both lists share the last line of the page.
+  _legalLinks[colTag] = shown.filter(isLegal).map(link).join('');
+  const legal = document.getElementById('footer-legal');
+  if (legal) legal.innerHTML = Object.values(_legalLinks).join('');
 }
 
 export function openFooterNewWin(id) {
@@ -260,57 +335,6 @@ export function openFooterNewWin(id) {
 
 export function openFooterLink(id) { openFooterNewWin(id); }
 
-// ─── MOBILE NAV ───────────────────────────────────────────────────
-export function toggleMobileNav() {
-  const links = document.getElementById('nav-links');
-  const btn   = document.getElementById('nav-hamburger');
-  if (!links) return;
-  const open = links.classList.toggle('mobile-open');
-  if (btn) btn.setAttribute('aria-expanded', String(open));
-  if (open) {
-    setTimeout(() => {
-      document.addEventListener('click', function handler(e) {
-        if (!links.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
-          links.classList.remove('mobile-open');
-          document.removeEventListener('click', handler);
-        }
-      });
-    }, 10);
-  }
-}
-
-export function _toggleMobileSearch(ev) {
-  if (window.innerWidth > 768) return;
-  const box = document.getElementById('search-box');
-  if (!box) return;
-  if (box.classList.contains('mobile-expanded')) return;
-  box.classList.add('mobile-expanded');
-  const inp = box.querySelector('input');
-  if (inp) setTimeout(() => inp.focus(), 50);
-  setTimeout(() => {
-    document.addEventListener('click', function handler(e) {
-      if (!box.contains(e.target)) {
-        box.classList.remove('mobile-expanded');
-        if (inp) inp.value = '';
-        document.removeEventListener('click', handler);
-      }
-    });
-  }, 10);
-  if (ev) ev.stopPropagation();
-}
-
-export function _autoCollapseNav() {
-  const row   = document.querySelector('.head-row');
-  const links = document.getElementById('nav-links');
-  const right = document.querySelector('.nav-right');
-  if (!row || !links || !right) return;
-  // Measure the full menu, then collapse it if it does not fit on one line.
-  document.body.classList.remove('nav-collapsed');
-  const needed = [...links.children].reduce((w, li) => w + li.offsetWidth, 0)
-               + 24 * links.children.length + right.offsetWidth + 24;
-  document.body.classList.toggle('nav-collapsed', window.innerWidth <= 768 || needed > row.clientWidth);
-}
-
 // ─── SCROLL TO TOP ────────────────────────────────────────────────
 const _scrollBtn = document.getElementById('scroll-top');
 
@@ -336,19 +360,6 @@ export function scrollToTop() {
   if (an  && an.style.display  === 'block') { an.scrollTo({ top: 0, behavior: _motion });  return; }
   window.scrollTo({ top: 0, behavior: _motion });
 }
-
-// ─── AUTO-COLLAPSE NAV on load + resize ──────────────────────────
-(function () {
-  let t;
-  const schedule = () => { clearTimeout(t); t = setTimeout(_autoCollapseNav, 80); };
-  if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    setTimeout(_autoCollapseNav, 50);
-  } else {
-    window.addEventListener('DOMContentLoaded', () => setTimeout(_autoCollapseNav, 50));
-  }
-  window.addEventListener('load',   () => setTimeout(_autoCollapseNav, 100));
-  window.addEventListener('resize', schedule);
-})();
 
 // ─── NEWSLETTER SUBSCRIPTION ─────────────────────────────────────
 export async function subscribeNewsletter() {
@@ -462,14 +473,3 @@ document.addEventListener('error', e => {
   if (story) { e.target.remove(); story.classList.add('no-photo'); }
   else if (e.target.closest('#article-hero-img')) e.target.parentElement.hidden = true;
 }, true);
-
-// ─── MOBILE MENU — close on nav link click ───────────────────────
-document.addEventListener('click', function (e) {
-  const link = e.target.closest('#nav-links a');
-  if (link) {
-    const links = document.getElementById('nav-links');
-    if (links && links.classList.contains('mobile-open')) {
-      links.classList.remove('mobile-open');
-    }
-  }
-});

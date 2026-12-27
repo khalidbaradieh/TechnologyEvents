@@ -11,8 +11,8 @@ import { escHtml }     from '/modules/sanitize.js';
 
 // ── Location anchor map (mirrors admin-sections.js locations) ────
 const _SECTION_ANCHORS = {
-  'after-hero':     () => document.getElementById('site-hero'),
-  'after-trending': () => document.getElementById('site-hero'), // the trending strip is now part of each day
+  'after-hero':     () => document.getElementById('site-latest'),
+  'after-trending': () => document.getElementById('site-latest'), // the trending strip is now part of each day
   'after-grid':     () => document.querySelector('.grid-section'),
   'before-footer':  () => document.querySelector('footer'),
   'sidebar':        () => document.querySelector('.grid-section'),

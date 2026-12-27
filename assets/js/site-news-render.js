@@ -4,11 +4,12 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
-import { storyCard, groupByDay, dayHtml, storyDay, todayKey, storyLink } from '/assets/js/site-cards.js';
+import { storyCard, groupByDay, dayHtml, storyDay, todayKey, storyLink, latestMeta } from '/assets/js/site-cards.js';
 import { stripTags, lsGet, lsSet, jsonParse } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
+const LATEST_CARDS = 6;  // stories shown under the large one
 const STORIES_STEP = 10;
 let _storiesWanted = STORIES_STEP; // whole days are shown until at least this many stories
 
@@ -24,24 +25,15 @@ function _setHtml(el, html) {
   el.innerHTML = html;
 }
 
-// ── MAIN STORY ────────────────────────────────────────────────────
-/** Urgent first, then what the editor pinned or marked, then the newest. */
-export function pickLead(pub) {
-  const pinned = _fb.site?.wide_pinned;
-  return pub.find(n => n.priority === 'عاجل' || n.alsoHero)
-      || (pinned && pub.find(n => String(n.id) === String(pinned)))
-      || pub.find(n => n.priority === 'ابرز المقالات')
-      || pub.find(n => n.priority === 'مميز' || n.alsoFeatured)
-      || pub[0];
-}
-
+// ── LATEST NEWS ───────────────────────────────────────────────────
+// The newest story is always the large one.
 function _leadHtml(n) {
   _reg(n);
   const excerpt = stripTags(n.excerpt || '');
   return `<a class="lead${n.thumbnail ? '' : ' no-photo'}" ${storyLink(n)}>
     ${n.thumbnail ? `<img src="${escHtml(n.thumbnail)}" alt="">` : ''}
     <div class="lead-text">
-      <p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>
+      ${latestMeta(n)}
       <h1>${escHtml(n.title)}</h1>
       ${excerpt ? `<p class="lead-excerpt">${escHtml(excerpt)}</p>` : ''}
     </div></a>`;
@@ -88,9 +80,9 @@ $('topic-list')?.addEventListener('click', e => {
 
 // ── DAYS ──────────────────────────────────────────────────────────
 function _renderDays() {
-  const pub   = published();
-  const lead  = pickLead(pub);
-  const list  = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.filter(n => n !== lead);
+  const pub   = published().sort(byNewest);
+  // Without a topic choice, the days carry on from where the latest news stops.
+  const list  = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.slice(1 + LATEST_CARDS);
   const days  = groupByDay(list);
   let shown = 0;
   for (let n = 0; shown < days.length && n < _storiesWanted; shown++) n += days[shown].items.length;
@@ -111,16 +103,17 @@ export function showMoreNews() {
 // ── MAIN RENDER (called by Firebase onSnapshot) ───────────────────
 export function renderSite() {
   checkBreaking();
-  const pub  = published();
+  const pub  = published().sort(byNewest);
   const hero = $('site-hero');
   if (!_fb.news && !pub.length) {
     if (window._newsSettled) _setHtml(hero, '<p class="empty">تعذّر تحميل الأخبار. تحقق من اتصالك ثم أعد تحميل الصفحة.</p>');
     return;
   }
   document.body.classList.remove('is-loading');
-  if (!pub.length) { _setHtml(hero, '<p class="empty">لا توجد أخبار منشورة حالياً.</p>'); return; }
+  if (!pub.length) { _setHtml($('site-latest'), ''); _setHtml(hero, '<p class="empty">لا توجد أخبار منشورة حالياً.</p>'); return; }
   pub.forEach(_reg);
-  _setHtml(hero, _leadHtml(pickLead(pub)));
+  _setHtml(hero, _leadHtml(pub[0]));
+  _setHtml($('site-latest'), pub.slice(1, 1 + LATEST_CARDS).map(n => storyCard(n, 'r')).join(''));
   _renderDays();
 }
 
@@ -139,9 +132,23 @@ function _results(title, items, emptyText) {
   empty.textContent = emptyText;
 }
 
-function _setActiveNav(el) {
-  document.querySelectorAll('#nav-links a').forEach(a => a.classList.remove('active'));
-  if (el) el.classList.add('active');
+// What the header bar marks as current: a section name, HOME, ALL_NEWS or null.
+const HOME = 'الكل', ALL_NEWS = '@all';
+let _current = HOME;
+
+function _setActiveNav(current) {
+  _current = current;
+  syncActiveNav();
+}
+
+export function syncActiveNav() {
+  document.querySelectorAll('.nav-bar a').forEach(a => {
+    const on = _current !== null && (_current === ALL_NEWS ? 'allnews' in a.dataset : a.dataset.cat === _current);
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  // A section inside the closed menu is marked on the menu button.
+  $('nav-more')?.classList.toggle('active', !!document.querySelector('#nav-menu .active'));
 }
 
 function _closeOverlays() {
@@ -158,9 +165,9 @@ export function filterByCat(cat) {
     isToday ? 'لم تُنشر أخبار اليوم بعد.' : 'لا توجد أخبار في هذا القسم حالياً.');
 }
 
-export function navFilter(cat, el) {
+export function navFilter(cat) {
   _closeOverlays();
-  _setActiveNav(el);
+  _setActiveNav(cat);
   filterByCat(cat);
   window.scrollTo({ top: 0 });
   return false;
@@ -168,9 +175,10 @@ export function navFilter(cat, el) {
 
 export function clearCatFilter() {
   _closeOverlays();
-  const input = document.querySelector('.search-box input');
+  const input = document.querySelector('#search-row input');
   if (input) input.value = '';
-  _setActiveNav($('nav-all'));
+  window._toggleSearch?.(false);
+  _setActiveNav(HOME);
   _showResults(false);
 }
 
@@ -179,7 +187,7 @@ const _matches = (n, q) => [n.title, stripTags(n.excerpt || ''), n.cat, n.author
 
 export function liveSearch(value) {
   const q = value.trim().toLowerCase();
-  if (!q) { _setActiveNav($('nav-all')); _showResults(false); return; }
+  if (!q) { _setActiveNav(HOME); _showResults(false); return; }
   _setActiveNav(null);
   _results(`نتائج البحث عن «${value.trim()}»`, published().filter(n => _matches(n, q)).sort(byNewest),
     'لا توجد نتائج. جرّب كلمة أخرى.');
@@ -197,7 +205,7 @@ export function openAllNewsPage() {
   page.style.display = 'block';
   page.scrollTop = 0;
   document.body.style.overflow = 'hidden';
-  _setActiveNav($('nav-allnews'));
+  _setActiveNav(ALL_NEWS);
   page.focus({ preventScroll: true });
   const ad = _fb.site?.ad_allnews || window._adAllnewsData;
   if (ad) window._applyAdBanner?.('allnews', ad);
@@ -208,7 +216,7 @@ export function closeAllNewsPage() {
   if (!page) return;
   page.style.display = 'none';
   document.body.style.overflow = '';
-  _setActiveNav($('nav-all'));
+  _setActiveNav(HOME);
 }
 
 export function renderAllNewsPage() {

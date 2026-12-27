@@ -644,34 +644,11 @@
   }
 
   /* ── CATEGORIES PAGE ── */
-  .cats-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-bottom: 24px;
-  }
-
-  .cat-card {
-    background: var(--dark-2);
-    border: 1px solid var(--border-dim);
-    border-radius:var(--radius);
-    padding: 20px;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .cat-card:hover { border-color: var(--border); }
-
-  .cat-card::before {
-    content: '';
-    position: absolute;
-    top: 0; right: 0;
-    width: 4px; height: 100%;
-    border-radius: 0 14px 14px 0;
-  }
-
-  .cat-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .cat-row { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--border-dim); }
+  .cat-row:first-child { border-top: 0; }
+  .cat-main { flex: 1; min-width: 0; }
+  .cat-menu { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+  .cat-actions button:disabled { opacity: .35; cursor: default; }
 
   .cat-icon {
     width: 40px; height: 40px;
@@ -681,9 +658,7 @@
   }
 
   .cat-name { font-size: 15px; font-weight: 700; color: var(--text); }
-  .cat-slug { font-size: 12px; color: var(--text-dim); }
 
-  .cat-stats { display: flex; gap: 16px; margin-bottom: 14px; }
   .cat-stat { font-size: 12px; color: var(--text-muted); }
   .cat-stat strong { color: var(--text); font-weight: 700; }
 
@@ -920,7 +895,6 @@
   #login-screen { background: var(--petrol); }
   .login-box { border: 0; border-radius: 0; animation: none; }
   .stat-ico { display: none; }
-  .cat-card::before { width: 0; }
   #admin-theme-btn { white-space: nowrap; }
   tr:hover td { background: var(--dark-3); }
   .rte-btn, .modal-close { border-radius: var(--radius); }

@@ -23,7 +23,7 @@ import {
   signInMember, currentMember, listMembers, buildSession, watchMembership,
   signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
 } from '/modules/auth.js';
-import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer }
+import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer, writeBatch, where }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 
@@ -101,7 +101,7 @@ let _siteSettingsCache = {};
   } catch(_) { /* silent — login screen just uses defaults */ }
 })();
 
-// Save the site settings doc (wide_pinned, site_buttons, ticker, etc.)
+// Save the site settings doc (site_buttons, ticker, etc.)
 // Writes only the changed settings, so a second open panel cannot undo them
 async function _fbUpdateSite(updates) {
   Object.assign(_siteSettingsCache, updates);
@@ -168,7 +168,7 @@ function saveAll() {
   // Only the parts this member may change; the rules refuse the rest.
   if (_hasPerm('manage_ticker'))   _fbSetSetting(DB.S.LATEST,   { items: latestData });
   if (_hasPerm('manage_breaking')) _fbSetSetting(DB.S.BREAKING, { items: breakingData });
-  if (_hasPerm('manage_cats'))     _fbSetSetting(DB.S.CATS,     { items: catsData });
+  // Categories are saved by their own page (_saveCats), so another open panel cannot undo them.
   // Note: individual news docs saved via _fbSetNews() in saveNews() etc.
 }
 
@@ -245,7 +245,6 @@ async function _loadAllFromFirestore() {
     if (fbSite) {
       _siteSettingsCache = fbSite;
       // Re-apply site settings to admin UI
-      if (fbSite.wide_pinned) localStorage.setItem('atq_wide_pinned', String(fbSite.wide_pinned));
       if (fbSite.site_buttons) localStorage.setItem('atq_site_buttons', JSON.stringify(fbSite.site_buttons));
       if (fbSite.ticker_speed) localStorage.setItem('atq_ticker_speed', String(fbSite.ticker_speed));
       if (fbSite.ticker_visible !== undefined) localStorage.setItem('atq_ticker_visible', fbSite.ticker_visible ? '1' : '0');
@@ -293,7 +292,6 @@ async function _loadAllFromFirestore() {
 
 function _syncSiteSettingsToFirestore() {
   const s = {};
-  const wb = localStorage.getItem('atq_wide_pinned');  if (wb) s.wide_pinned = wb;
   const sb = localStorage.getItem('atq_site_buttons'); if (sb) try { s.site_buttons = JSON.parse(sb); } catch(_) {}
   const ts = localStorage.getItem('atq_ticker_speed'); if (ts) s.ticker_speed = Number(ts);
   const tv = localStorage.getItem('atq_ticker_visible'); s.ticker_visible = tv !== '0';
@@ -778,8 +776,8 @@ const PAGE_TITLES = {
   overview:            ['نظرة عامة',              'مرحباً بك في لوحة تحكم الأحداث التقنية'],
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
-  categories:          ['الأقسام والتصنيفات',      'إدارة أقسام الموقع'],
-  latest:              ['شريط آخر الأخبار',        'النصوص التي تظهر في الشريط المتحرك'],
+  categories:          ['الأقسام والتصنيفات',      'أسماء الأقسام وترتيبها وظهورها في الموقع'],
+  latest:              ['شريط أبرز العناوين',        'النصوص التي تظهر في الشريط المتحرك'],
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
   'general-settings':  ['التعليقات والتفاعل',      'التعليقات وأزرار التفاعل مع المقالات'],
@@ -929,7 +927,6 @@ function renderNewsTable(data) {
   if (emptyState) emptyState.style.display = 'none';
   const latestTitles   = new Set(latestData.map(l=>l.text));
   const breakingTitles = new Set(breakingData.map(b=>b.text));
-  const pinnedId = localStorage.getItem('atq_wide_pinned');
 
   // Group news by week
   function getWeekLabel(dateStr) {
@@ -957,7 +954,6 @@ function renderNewsTable(data) {
   const _canDel      = _hasPerm('delete_articles');
   const _canTicker   = _hasPerm('manage_ticker');
   const _canBreak    = _hasPerm('manage_breaking');
-  const _canPin      = _hasPerm('manage_homepage') || _hasPerm('manage_identity');
   // Writers (add/edit only) cannot toggle comments — requires publish or approve permission
   const _canComments = _hasPerm('publish_articles') || _hasPerm('approve_articles') || _hasPerm('manage_homepage');
 
@@ -994,7 +990,6 @@ function renderNewsTable(data) {
 
       const inLatest   = latestTitles.has(n.title);
       const inBreaking = breakingTitles.has(n.title);
-      const isPinned   = String(n.id) === pinnedId;
 
       // Ownership-aware edit button — respects status lock
       const canEditThis = _canEdit && _canEditArticle(n);
@@ -1010,12 +1005,8 @@ function renderNewsTable(data) {
         : `<button class="btn-view" onclick="addNewsToBreaking(${toNum(n.id)})" style="background:color-mix(in srgb,var(--red) 7%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 20%,transparent);font-size:12px">⚡</button>`;
 
       const latestBtn = !_canTicker ? '' : inLatest
-        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 15%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,transparent);font-size:12px" title="موجود في شريط آخر الأخبار. اضغط لإزالته">📰 ✓</button>`
-        : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 7%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent);font-size:12px" title="إضافة إلى شريط آخر الأخبار">📰</button>`;
-
-      const pinBtn = !_canPin ? '' : isPinned
-        ? `<button class="btn-view" onclick="unpinWide()" style="background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);font-size:12px" title="مثبت — اضغط لإلغاء">📌 ✓</button>`
-        : `<button class="btn-view" onclick="pinToWide(${toNum(n.id)})" style="background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 20%,transparent);font-size:12px">📌</button>`;
+        ? `<button class="btn-view" onclick="removeFromLatestByTitle(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 15%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,transparent);font-size:12px" title="موجود في شريط أبرز العناوين. اضغط لإزالته">📰 ✓</button>`
+        : `<button class="btn-view" onclick="addNewsToLatest(${toNum(n.id)})" style="background:color-mix(in srgb,var(--brand) 7%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent);font-size:12px" title="إضافة إلى شريط أبرز العناوين">📰</button>`;
 
       // Change 1: writer role cannot toggle comments (no publish/approve permission)
       const commentBtn = !_canComments ? '' : n.commentsEnabled === false
@@ -1056,7 +1047,7 @@ function renderNewsTable(data) {
         </td>
         <td>
           <div class="actions" style="flex-wrap:wrap;gap:3px">
-            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${latestBtn}${breakBtn}${pinBtn}${commentBtn}${delBtn}
+            ${editBtn}${quickApproveBtn}${quickPublishBtn}${quickRejectBtn}${latestBtn}${breakBtn}${commentBtn}${delBtn}
           </div>
         </td>
       </tr>`;
@@ -1845,39 +1836,137 @@ function refreshNewsCatDropdown() {
   }
 }
 
+const _catCount = name => newsData.filter(n => n.cat === name).length;
+
 function renderCats() {
   refreshNewsCatDropdown(); // sync news modal dropdown with current categories
-  const _canEdit = _hasPerm('manage_cats');
-  document.getElementById('cats-grid').innerHTML = catsData.map(c => `
-    <div class="cat-card">
-      <div style="position:absolute;top:0;right:0;width:4px;height:100%;background:${escHtml(c.color)};border-radius:0 14px 14px 0"></div>
-      <div class="cat-card-header">
-        <div class="cat-icon" style="background:${escHtml(c.color)}22">${escHtml(c.icon)}</div>
-        <div><div class="cat-name">${escHtml(c.name)}</div><div class="cat-slug">/${escHtml(c.slug)}</div></div>
+  const canEdit = _hasPerm('manage_cats');
+  const last = catsData.length - 1;
+  document.getElementById('cats-grid').innerHTML = catsData.map((c, i) => `
+    <div class="cat-row">
+      <span class="cat-icon" style="background:${escHtml(c.color)}22">${escHtml(c.icon)}</span>
+      <div class="cat-main">
+        <div class="cat-name">${escHtml(c.name)}</div>
+        <div class="cat-stat"><strong>${escHtml(_catCount(c.name))}</strong> خبر</div>
       </div>
-      <div class="cat-stats"><div class="cat-stat"><strong>${escHtml(c.articles)}</strong> مقال</div></div>
+      ${canEdit ? `
+      <label class="cat-menu"><span>في القائمة العلوية</span>
+        <span class="toggle-switch"><input type="checkbox" ${c.inMenu !== false ? 'checked' : ''} onchange="setCatInMenu(${toNum(c.id)},this.checked)"><span class="toggle-slider"></span></span>
+      </label>
       <div class="cat-actions">
-        ${_canEdit ? `<button class="btn-edit" onclick="editCat(${toNum(c.id)})">تعديل</button>
-        <button class="btn-del"  onclick="askDelete('cat',${toNum(c.id)},'${escJs(c.name)}')">حذف</button>` : ''}
-      </div>
+        <button class="btn-view" onclick="moveCat(${toNum(c.id)},-1)" ${i === 0 ? 'disabled' : ''} aria-label="تقديم ${escHtml(c.name)}" title="تقديم">↑</button>
+        <button class="btn-view" onclick="moveCat(${toNum(c.id)},1)" ${i === last ? 'disabled' : ''} aria-label="تأخير ${escHtml(c.name)}" title="تأخير">↓</button>
+        <button class="btn-edit" onclick="editCat(${toNum(c.id)})">تعديل</button>
+        <button class="btn-del" onclick="askDeleteCat(${toNum(c.id)})">حذف</button>
+      </div>` : ''}
     </div>`).join('');
 }
 
-function saveCat() {
+// Asked from the database, since other members add articles while this panel is open.
+const _catArticles = async name =>
+  (await getDocs(query(collection(_db, DB.NEWS), where('cat', '==', name)))).docs.map(d => d.ref);
+
+/**
+ * Save the categories. With `from` and `to`, the articles of one category move
+ * to the other in the same write, so none is left without a section.
+ */
+async function _saveCats(items, from = null, to = null) {
+  try {
+    const moved = from === null ? [] : await _catArticles(from);
+    // Firestore takes 500 writes at a time; the list itself goes last.
+    for (let i = 0; i <= moved.length; i += 400) {
+      const batch = writeBatch(_db), part = moved.slice(i, i + 400);
+      part.forEach(ref => batch.update(ref, { cat: to }));
+      if (i + 400 > moved.length) batch.set(doc(_db, DB.SETTINGS, DB.S.CATS), { items });
+      await batch.commit();
+    }
+  } catch (e) {
+    _fbWriteFailed('saveCats', e);
+    if (e?.code !== 'permission-denied') showToast('تعذّر حفظ الأقسام. تحقق من اتصالك وحاول مرة أخرى');
+    return false;
+  }
+  if (from !== null) newsData.forEach(n => { if (n.cat === from) n.cat = to; });
+  catsData = items;
+  try {
+    localStorage.setItem(STORE.CATS, JSON.stringify(catsData));
+    localStorage.setItem(STORE.NEWS, JSON.stringify(newsData));
+  } catch (_) { /* silent */ }
+  renderCats(); refreshCatDropdowns();
+  if (from !== null) renderNewsTable(newsData);
+  return true;
+}
+
+// Members limited to a category keep their access when it is renamed.
+async function _renameCatForMembers(from, to) {
+  const limited = editorsData.filter(e => e.uid && Array.isArray(e.allowedCats) && e.allowedCats.includes(from));
+  for (const e of limited) {
+    const allowedCats = e.allowedCats.map(c => c === from ? to : c);
+    try { await updateDoc(doc(_db, 'members', e.uid), { allowedCats }); e.allowedCats = allowedCats; }
+    catch (err) { console.warn('[FB] member categories:', err); showToast(`عدّل أقسام العضو «${e.name}» من صفحة المستخدمين`); }
+  }
+}
+
+/** The category typed in the form, or null (with a message) when it is not usable. */
+function _catFromForm(id) {
   const name = document.getElementById('c-name').value.trim();
-  if (!name) { showToast('أدخل اسم القسم'); return; }
-  catsData.push({
-    id:Date.now(), name, articles:0,
-    slug:document.getElementById('c-slug').value||name,
-    icon:document.getElementById('c-icon').value||'📁',
-    color:_selColor,
-    desc:document.getElementById('c-desc').value,
-  });
-  renderCats(); saveAll();
-  refreshCatDropdowns(); // update news form dropdowns
-  closeModal('cat-modal');
-  showToast('تم إضافة القسم — سيظهر على الموقع فوراً');
-  resetCatModal();
+  if (!name) { showToast('أدخل اسم القسم'); return null; }
+  if (['الكل', 'اليوم'].includes(name) || catsData.some(c => c.id !== id && c.name === name)) {
+    showToast('هذا الاسم مستخدم. اختر اسماً آخر'); return null;
+  }
+  return {
+    name,
+    slug:  document.getElementById('c-slug').value || name,
+    icon:  document.getElementById('c-icon').value || '📁',
+    color: _selColor,
+    desc:  document.getElementById('c-desc').value,
+  };
+}
+
+async function saveCat() {
+  const c = _catFromForm(null);
+  if (!c || !await _saveCats([...catsData, { id: Date.now(), ...c, inMenu: true }])) return;
+  closeModal('cat-modal'); resetCatModal();
+  showToast('تم إضافة القسم إلى القائمة العلوية والفوتر');
+}
+
+async function moveCat(id, step) {
+  const i = catsData.findIndex(c => c.id === id), j = i + step;
+  if (i < 0 || j < 0 || j >= catsData.length) return;
+  const items = [...catsData];
+  [items[i], items[j]] = [items[j], items[i]];
+  if (await _saveCats(items)) showToast('تم حفظ الترتيب');
+}
+
+async function setCatInMenu(id, inMenu) {
+  const saved = await _saveCats(catsData.map(c => c.id === id ? { ...c, inMenu } : c));
+  if (!saved) { renderCats(); return; }
+  showToast(inMenu ? 'القسم ظاهر في القائمة العلوية' : 'القسم مخفي من القائمة العلوية');
+}
+
+async function askDeleteCat(id) {
+  const c = catsData.find(x => x.id === id);
+  if (!c) return;
+  if (catsData.length < 2) { showToast('يجب أن يبقى قسم واحد على الأقل'); return; }
+  let count;
+  try { count = (await _catArticles(c.name)).length; }
+  catch (_) { showToast('تعذّر الاتصال. حاول مرة أخرى'); return; }
+  if (count && !_hasPerm('edit_any_article')) { showToast('في هذا القسم أخبار، ونقلها يحتاج صلاحية تعديل كل الأخبار'); return; }
+  askDelete('cat', id, c.name);
+  if (!count) return;
+  document.getElementById('del-msg').textContent = `في قسم «${c.name}» أخبار عددها ${count}. اختر القسم الذي تنتقل إليه، ثم يُحذف القسم.`;
+  document.getElementById('del-move').hidden = false;
+  document.getElementById('del-move-to').innerHTML = catsData.filter(x => x.id !== id)
+    .map(x => `<option value="${escHtml(x.name)}">${escHtml(x.name)}</option>`).join('');
+}
+
+async function _deleteCat(id) {
+  const c = catsData.find(x => x.id === id);
+  if (!c) return;
+  const moving = !document.getElementById('del-move').hidden;
+  const to = document.getElementById('del-move-to').value;
+  const items = catsData.filter(x => x.id !== id);
+  if (!(moving ? await _saveCats(items, c.name, to) : await _saveCats(items))) return;
+  showToast(moving ? `تم حذف القسم ونقل أخباره إلى «${to}»` : 'تم حذف القسم');
 }
 
 function refreshCatDropdowns() {
@@ -1915,21 +2004,18 @@ function editCat(id) {
   btn.onclick = () => doEditCat(id);
   openModal('cat-modal');
 }
-function doEditCat(id) {
-  const name = document.getElementById('c-name').value.trim();
-  if (!name) { showToast('أدخل اسم القسم'); return; }
-  const idx = catsData.findIndex(c=>c.id===id);
-  catsData[idx] = {...catsData[idx], name,
-    slug:document.getElementById('c-slug').value||name,
-    icon:document.getElementById('c-icon').value||'📁',
-    color:_selColor,
-    desc:document.getElementById('c-desc').value,
-  };
-  renderCats(); saveAll();
-  refreshCatDropdowns();
-  closeModal('cat-modal');
-  showToast('تم تحديث القسم — سيظهر على الموقع فوراً');
-  resetCatModal();
+async function doEditCat(id) {
+  const old = catsData.find(c => c.id === id), c = _catFromForm(id);
+  if (!old || !c) return;
+  const renamed = c.name !== old.name;
+  if (renamed && _catCount(old.name) && !_hasPerm('edit_any_article')) {
+    showToast('تغيير الاسم يعدّل أخبار القسم، ويحتاج صلاحية تعديل كل الأخبار'); return;
+  }
+  const items = catsData.map(x => x.id === id ? { ...x, ...c } : x);
+  if (!(renamed ? await _saveCats(items, old.name, c.name) : await _saveCats(items))) return;
+  if (renamed) await _renameCatForMembers(old.name, c.name);
+  closeModal('cat-modal'); resetCatModal();
+  showToast(renamed ? 'تم تغيير اسم القسم في الموقع وفي كل أخباره' : 'تم تحديث القسم');
 }
 function resetCatModal() {
   ['c-name','c-slug','c-icon','c-desc'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
@@ -2002,13 +2088,13 @@ function saveLatest() {
   closeModal('latest-modal');
   document.getElementById('l-text').value='';
   document.getElementById('l-edit-id').value='';
-  document.querySelector('#latest-modal .modal-title').textContent='📰 إضافة نص لشريط آخر الأخبار';
+  document.querySelector('#latest-modal .modal-title').textContent='📰 إضافة نص لشريط أبرز العناوين';
 }
 function removeFromLatestByTitle(newsId) {
   const n = newsData.find(x=>x.id===newsId); if(!n) return;
   latestData = latestData.filter(l => l.text !== n.title);
   renderLatest(); renderNewsTable(newsData); saveAll();
-  showToast('تم إزالة الخبر من شريط آخر الأخبار');
+  showToast('تم إزالة الخبر من شريط أبرز العناوين');
 }
 
 function removeFromBreakingByTitle(newsId) {
@@ -2016,20 +2102,6 @@ function removeFromBreakingByTitle(newsId) {
   breakingData = breakingData.filter(b => b.text !== n.title);
   renderBreaking(); renderNewsTable(newsData); saveAll();
   showToast('تم إزالة الخبر من الشريط العاجل');
-}
-
-function pinToWide(id) {
-  localStorage.setItem('atq_wide_pinned', String(id));
-  _fbUpdateSite({ wide_pinned: String(id) });
-  renderNewsTable(newsData);
-  showToast('تم تثبيت الخبر في البانر الرئيسي');
-}
-
-function unpinWide() {
-  localStorage.removeItem('atq_wide_pinned');
-  _fbUpdateSite({ wide_pinned: null });
-  renderNewsTable(newsData);
-  showToast('تم إلغاء التثبيت — سيظهر الخبر المميز الافتراضي');
 }
 
 function addToBreakingById(id) {
@@ -2044,7 +2116,7 @@ function addToLatest(text) {
   if (latestData.find(l=>l.text===text)) { showToast('النص موجود بالفعل'); return; }
   latestData.push({id:Date.now(), text, status:'نشط'});
   renderLatest(); saveAll(); renderNewsTable(newsData);
-  showToast('تم الإضافة لشريط آخر الأخبار');
+  showToast('تم الإضافة لشريط أبرز العناوين');
 }
 
 // ─── BREAKING NEWS ────────────────────────────────────────────
@@ -2346,6 +2418,7 @@ function refreshAuthorSelect() {
 // ─── DELETE ───────────────────────────────────────────────────
 function askDelete(type, id, label) {
   _delTarget=id; _delType=type;
+  document.getElementById('del-move').hidden = true;
   document.getElementById('del-msg').textContent = `سيتم حذف "${label}" نهائياً ولا يمكن التراجع.`;
   openModal('del-modal');
 }
@@ -2378,7 +2451,7 @@ function confirmDelete() {
     if (article) _auditStamp(article, 'delete');
   }
   if (_delType==='news')    { newsData    =newsData.filter(n=>n.id!==_delTarget); renderNewsTable(newsData); _fbDelNews(_delTarget); }
-  if (_delType==='cat')     { catsData    =catsData.filter(c=>c.id!==_delTarget); renderCats(); }
+  if (_delType==='cat')     { closeModal('del-modal'); _deleteCat(_delTarget); return; }
   if (_delType==='editor')  { closeModal('del-modal'); _openMembersPage(); return; }
   if (_delType==='latest')  { latestData  =latestData.filter(l=>l.id!==_delTarget); renderLatest(); }
   if (_delType==='breaking'){ breakingData=breakingData.filter(b=>b.id!==_delTarget); renderBreaking(); }
@@ -2887,17 +2960,11 @@ function loadStatsBar() {
 }
 
 // ─── NAV MENU EDITOR ──────────────────────────────────────────────
-const _defaultNavItems = [
-  {label:'الرئيسية', cat:'الكل', type:'home'},
-  {label:'الذكاء الاصطناعي', cat:'الذكاء الاصطناعي', type:'cat'},
-  {label:'الهواتف والأجهزة', cat:'الهواتف والأجهزة', type:'cat'},
-  {label:'الفضاء والعلوم', cat:'الفضاء والعلوم', type:'cat'},
-  {label:'الأمن الرقمي', cat:'الأمن الرقمي', type:'cat'},
-  {label:'الشركات والأعمال', cat:'الشركات والأعمال', type:'cat'},
-];
+const _defaultNavItems = [{ label:'الرئيسية', cat:'الكل', type:'home' }];
 
+// Sections are managed on the categories page; older saved menus still list them.
 function _getNavItems() {
-  return _siteSettingsCache?.nav_menu || _defaultNavItems;
+  return (_siteSettingsCache?.nav_menu || _defaultNavItems).filter(l => l.type !== 'cat');
 }
 
 function renderNavMenuEditor() {
@@ -2910,12 +2977,11 @@ function renderNavMenuEditor() {
       <select onchange="updateNavItem(${toNum(i)},'type',this.value)"
         style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 6px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
         <option value="home" ${escHtml(item.type==='home'?'selected':'')}>الرئيسية</option>
-        <option value="cat"  ${escHtml(item.type==='cat'?'selected':'')}>قسم</option>
         <option value="url"  ${escHtml(item.type==='url'?'selected':'')}>رابط خارجي</option>
         <option value="allnews" ${escHtml(item.type==='allnews'?'selected':'')}>كل الأخبار</option>
       </select>
       <input type="text" value="${escHtml(item.cat||item.url||'')}" onchange="updateNavItem(${toNum(i)},'cat',this.value)"
-        style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none" placeholder="اسم القسم / رابط">
+        style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none" placeholder="https://" ${item.type==='url'?'':'hidden'}>
       <button onclick="deleteNavItem(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
     </div>`).join('') || '<div style="color:var(--text-dim);font-size:13px;padding:8px">لا توجد روابط — أضف بالزر أعلاه.</div>';
   // Render into both legacy and new identity-page containers
@@ -2929,7 +2995,7 @@ function renderIdentityNavMenu() { renderNavMenuEditor(); }
 
 function addNavMenuItem() {
   const items = _getNavItems();
-  items.push({label:'رابط جديد', cat:'', type:'cat'});
+  items.push({label:'رابط جديد', cat:'', type:'url'});
   if (!_siteSettingsCache) _siteSettingsCache = {};
   _siteSettingsCache.nav_menu = items;
   renderNavMenuEditor();
@@ -2946,6 +3012,7 @@ function updateNavItem(i, field, val) {
   if (items[i]) items[i][field] = val;
   if (!_siteSettingsCache) _siteSettingsCache = {};
   _siteSettingsCache.nav_menu = items;
+  if (field === 'type') renderNavMenuEditor(); // only outside links need an address
 }
 function saveNavMenu() {
   const items = _getNavItems();
@@ -2954,7 +3021,7 @@ function saveNavMenu() {
 }
 function resetNavMenu() {
   if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.nav_menu = _defaultNavItems;
+  _siteSettingsCache.nav_menu = _defaultNavItems.map(l => ({ ...l }));
   _fbUpdateSite({ nav_menu: _defaultNavItems });
   renderNavMenuEditor();
   showToast('تم إعادة ضبط القائمة');
@@ -4409,8 +4476,7 @@ function renderAINews() {
           '<button class="btn-reject" onclick="rejectAI(' + toNum(n.id) + ')">رفض</button>'
         : n.aiStatus==='approved' ?
           '<span style="font-size:12px;color:var(--green)">تم نشره في الأخبار</span>' +
-          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + toNum(n.id) + ')">↩ إلغاء النشر</button>' +
-          ('<button class="btn-view" style="font-size:12px;padding:5px 12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="' + (String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(String(n.id) === localStorage.getItem('atq_wide_pinned') ? 'مثبت في البانر' : 'تثبيت في البانر')) + '</button>')
+          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + toNum(n.id) + ')">↩ إلغاء النشر</button>'
         :
           '<span style="font-size:12px;color:var(--text-dim)">تم رفض هذا الخبر</span>' +
           '<button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-right:auto" onclick="restoreAI(' + toNum(n.id) + ')">↩ استعادة</button>'
@@ -4675,7 +4741,6 @@ function renderFetchedNews() {
   if (!list) return;
 
   list.innerHTML = fetchedNewsData.map(function(n) {
-    var isPinned = String(n.id) === localStorage.getItem('atq_wide_pinned');
     var foot = '';
     if (n.fetchStatus === 'pending') {
       foot = '<button class="btn-approve" onclick="approveFetched(' + toNum(n.id) + ')">نشر</button>' +
@@ -4683,8 +4748,7 @@ function renderFetchedNews() {
              '<button class="btn-reject" onclick="rejectFetched(' + toNum(n.id) + ')">رفض</button>';
     } else if (n.fetchStatus === 'approved') {
       foot = '<span style="font-size:12px;color:var(--green)">منشور</span>' +
-             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + toNum(n.id) + ')">↩ إلغاء</button>' +
-             '<button class="btn-view" style="font-size:12px;padding:5px 12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="' + (isPinned ? 'unpinWide()' : 'pinToWide(' + toNum(n.id) + ')') + '">' + (escHtml(isPinned ? 'مثبت' : 'بانر')) + '</button>';
+             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + toNum(n.id) + ')">↩ إلغاء</button>';
     } else {
       foot = '<span style="font-size:12px;color:var(--text-dim)">مرفوض</span>' +
              '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="restoreFetched(' + toNum(n.id) + ')">↩ استعادة</button>';
@@ -5001,6 +5065,9 @@ window.doLogout = doLogout;
 window.editAIandApprove = editAIandApprove;
 window.editBreaking = editBreaking;
 window.editCat = editCat;
+window.moveCat = moveCat;
+window.setCatInMenu = setCatInMenu;
+window.askDeleteCat = askDeleteCat;
 window.editEditor = editEditor;
 window.editFetchedAndApprove = editFetchedAndApprove;
 window.editLatest = editLatest;
@@ -5009,7 +5076,6 @@ window.filterNews = filterNews;
 window.generateAINews = generateAINews;
 window.loadFetchedNews = loadFetchedNews;
 window.openModal = openModal;
-window.pinToWide = pinToWide;
 window.previewNewsThumb = previewNewsThumb;
 window.previewNewsThumbUrl = previewNewsThumbUrl;
 window.rejectAI = rejectAI;
@@ -5050,7 +5116,6 @@ window.toggleFetchContent = toggleFetchContent;
 window.toggleLatest = toggleLatest;
 window.undoApproveAI = undoApproveAI;
 window.undoFetched = undoFetched;
-window.unpinWide = unpinWide;
 window.updateTickerSpeed = updateTickerSpeed;
 
 // ─── CRITICAL: Expose module-scoped functions called from inline HTML handlers ───

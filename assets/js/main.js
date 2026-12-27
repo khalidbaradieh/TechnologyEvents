@@ -18,7 +18,7 @@ import {
 
 // ── Config ───────────────────────────────────────────────────────
 import { DB } from '/config.js';
-import { safeUrl } from '/modules/sanitize.js';
+import { toArabicDigits } from '/modules/helpers.js';
 
 // ── Shared state (must import before feature modules) ────────────
 import { _fb } from '/assets/js/site-state.js';
@@ -26,30 +26,36 @@ import { _fb } from '/assets/js/site-state.js';
 // ── Feature modules ───────────────────────────────────────────────
 import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage,
          filterByCat, navFilter, clearCatFilter, liveSearch,
-         showMoreNews, _applyCatsStrip }        from '/assets/js/site-news-render.js';
+         showMoreNews, _applyCatsStrip, syncActiveNav }        from '/assets/js/site-news-render.js';
 import { openArticle, closeArticle, openById,
          shareArticle, toggleArticleLike,
          toggleBookmark, submitComment,
          renderSuggestedNews,
          loadLikeCountForArticle }              from '/assets/js/site-article.js';
-import { setBrand }                             from '/assets/js/site-kashida.js';
 import { checkBreaking, closeBreaking }         from '/assets/js/site-breaking.js';
 import { renderTicker }                         from '/assets/js/site-ticker.js';
 import { _applyAdBanner, _applyCustomBanners }  from '/assets/js/site-ads.js';
 import { renderCustomSections }                  from '/assets/js/site-sections.js';
 import {
   toggleTheme, syncThemeBtn, toggleLang, applySiteButtons,
-  scrollToTop, toggleMobileNav, _closeMobileNav,
-  _toggleMobileSearch, _autoCollapseNav,
+  scrollToTop, setBrand, renderNav, _fitNav, _toggleSearch,
   openContactModal, closeContactModal, submitContact,
   subscribeNewsletter, openFooterLink, openFooterNewWin,
-  _applyNavMenu, _applySocialMedia, _applyFooterCol,
+  _applySocialMedia, _applyFooterCol,
   _applyLayoutSettings, _applyIdentitySettings,
   _applyMaintenance,
 }                                               from '/assets/js/site-ui.js';
 import {
   _applyInteractionToggles,
 }                                               from '/assets/js/site-article.js';
+
+/** "© ٢٠٢٥ …" always shows the current year. */
+function _thisYear(text) {
+  const y = String(new Date().getFullYear());
+  return String(text).replace(/(©\s*)(20\d\d|٢٠[٠-٩]{2})(?!\s*[-–])/, (_, c, old) => c + (old[0] === '2' ? y : toArabicDigits(y)));
+}
+
+function _showNav() { renderNav(); syncActiveNav(); }
 
 // ── Render debounce ───────────────────────────────────────────────
 // Collapses rapid onSnapshot bursts (load-time) into one render call.
@@ -107,7 +113,8 @@ function startFirebaseListeners() {
     if (!items.length) return;
     _fb.cats = items;
     _applyCatsStrip(items);
-    try { localStorage.setItem('atq_cache_cats', JSON.stringify(items.map(c => ({ name: c.name })))); } catch (_) { /* silent */ }
+    _showNav();
+    try { localStorage.setItem('atq_cache_cats', JSON.stringify(items.map(c => ({ name: c.name, inMenu: c.inMenu })))); } catch (_) { /* silent */ }
   }, err => console.warn('[FB] cats:', err));
 
   // ── BREAKING NEWS ───────────────────────────────────────────────
@@ -146,17 +153,9 @@ function startFirebaseListeners() {
 
     // Footer
     if (s.footer_desc) { const el = document.getElementById('footer-desc'); if (el) el.textContent = s.footer_desc; }
-    if (s.footer_copy) { const el = document.getElementById('footer-copy'); if (el) el.textContent = s.footer_copy; }
+    if (s.footer_copy) { const el = document.getElementById('footer-copy'); if (el) el.textContent = _thisYear(s.footer_copy); }
 
-    // Legacy social link shortcuts
-    const socMap = {
-      footer_twitter: 'footer-social-twitter', footer_linkedin: 'footer-social-linkedin',
-      footer_youtube: 'footer-social-youtube',  footer_instagram: 'footer-social-instagram',
-    };
-    Object.entries(socMap).forEach(([k, id]) => {
-      if (s[k]) { const el = document.getElementById(id); if (el) el.href = safeUrl(s[k]) || '#'; }
-    });
-    if (s.social_media && s.social_media.length) _applySocialMedia(s.social_media);
+    _applySocialMedia(s.social_media);
 
     // Legacy footer link URL cache
     const flinks = window._footerLinks || {};
@@ -168,10 +167,11 @@ function startFirebaseListeners() {
     window._commentsEnabled = s.comments_enabled !== false;
 
     // Dynamic nav, layout, identity, maintenance
-    if (s.nav_menu && s.nav_menu.length) _applyNavMenu(s.nav_menu);
+    _showNav();
     _applyMaintenance(s.maintenance);
     if (s.layout)   _applyLayoutSettings(s.layout);
     if (s.identity) _applyIdentitySettings(s.identity);
+    _fitNav(); // the name, logo and buttons above change the room left for sections
 
     // Footer columns
     if (s.footer_company && s.footer_company.length) _applyFooterCol('footer-col-company', s.footer_company);
@@ -231,7 +231,7 @@ function startFirebaseListeners() {
       setBrand(s.site_title);
       if (s.identity) _applyIdentitySettings(s.identity);
       if (s.layout)   _applyLayoutSettings(s.layout);
-      if (s.nav_menu && s.nav_menu.length) _applyNavMenu(s.nav_menu);
+      _showNav();
       _applyMaintenance(s.maintenance);
     }
     if (_fb.breaking) checkBreaking();
@@ -298,11 +298,7 @@ window.toggleArticleLike    = toggleArticleLike;
 window.loadLikeCountForArticle = loadLikeCountForArticle;
 window.toggleBookmark       = toggleBookmark;
 window.toggleLang           = toggleLang;
-window.toggleMobileNav      = toggleMobileNav;
 window.toggleTheme          = toggleTheme;
 
-// CRITICAL: called from every nav link onclick="_closeMobileNav();navFilter(...)"
-window._closeMobileNav      = _closeMobileNav;
-window._toggleMobileSearch  = _toggleMobileSearch;
-window._autoCollapseNav     = _autoCollapseNav;
+window._toggleSearch        = _toggleSearch;
 window._applyAdBanner       = _applyAdBanner;
