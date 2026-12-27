@@ -498,6 +498,10 @@
               <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مسند إليّ</div>
               <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-mine">0</div>
             </div>
+            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('returned')">
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">عند الكاتب</div>
+              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-returned">0</div>
+            </div>
             <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('readers')">
               <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مقالات القراء</div>
               <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-readers">0</div>
@@ -524,6 +528,7 @@
           <div id="aq-tabs" style="display:flex;gap:4px;border-bottom:2px solid var(--border-dim);margin-bottom:20px;overflow-x:auto">
             <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--brand);color:var(--brand);cursor:pointer;white-space:nowrap;margin-bottom:-2px">بانتظار المراجعة</button>
             <button id="aq-tab-mine"  onclick="aqSetTab('mine')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مسند إليّ</button>
+            <button id="aq-tab-returned"  onclick="aqSetTab('returned')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">عند الكاتب</button>
             <button id="aq-tab-readers"  onclick="aqSetTab('readers')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مقالات القراء</button>
             <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد ولم يُنشر</button>
             <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مرفوض</button>

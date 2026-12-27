@@ -61,16 +61,8 @@ service cloud.firestore {
     }
 
     // ── Articles ───────────────────────────────────────────────
-    function statusAllowed(s) {
-      return s == 'منشور' ? has('publish_articles')
-        : s == 'مجدول' ? (has('schedule_articles') || has('publish_articles'))
-        : s == 'معتمد' ? has('approve_articles')
-        : s == 'تمت المراجعة' ? reviews()
-        : true;
-    }
-    function reviews() { return has('review_articles') || has('approve_articles'); }
     // news.reviewer = { uid, name, by, at, done }: who a story is assigned to.
-    // Until the review is done, only that member and higher roles can change the story.
+    // Until the review is done, only that member and higher reviewers can act on the story.
     function assignee(d) { return d.get('reviewer', null) is map ? d.reviewer.get('uid', '') : ''; }
     function holder(d) { return assignee(d) != '' && d.reviewer.get('done', false) != true ? assignee(d) : ''; }
     function heldByOther(d) {
@@ -80,31 +72,85 @@ service cloud.firestore {
         && level(me().roleId) <= level(get(memberPath(uid)).data.roleId);
     }
     function ownsArticle(d) {
-      return d.get('createdBy', '') in [me().name, me().get('user', me().name)]
-        || d.get('author', '') == me().name;
+      return d.get('fromReader', false) != true
+        && (d.get('createdBy', '') in [me().name, me().get('user', me().name)]
+            || d.get('author', '') == me().name);
     }
     // Visitors see published and scheduled articles; drafts are for members.
     // (Scheduled ones stay readable because the site publishes them on time.)
     match /news/{id} {
       allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول'] || isActive();
-      allow create: if (has('add_articles') || has('import_articles'))
-                    && statusAllowed(request.resource.data.get('status', ''))
-                    && (assignee(request.resource.data) == '' || has('assign_articles'));
-      function writerEdits() {
-        return has('edit_articles') && ownsArticle(resource.data) && ownsArticle(request.resource.data)
-          && !(resource.data.get('status', '') in ['قيد المراجعة', 'تمت المراجعة', 'معتمد', 'مجدول', 'منشور'])
-          && request.resource.data.get('reviewer', null) == resource.data.get('reviewer', null)
-          && (resource.data.get('status', '') == 'يحتاج تعديل' || !heldByOther(resource.data));
+      // p: what this member may do. The same table as admin-workflow.js: change both together.
+      function writes(p)  { return 'add_articles' in p || 'edit_articles' in p; }
+      function desk(p)    { return 'publish_articles' in p && 'edit_any_article' in p; }
+      function passes(p)  { return 'publish_articles' in p && 'approve_articles' in p; }
+      function reviews(p) { return 'review_articles' in p || 'approve_articles' in p; }
+
+      // The decision itself, by someone whose turn it is
+      function decision(p, to) {
+        return to in ['قيد المراجعة', 'تمت المراجعة', 'يحتاج تعديل'] ? true
+          : to in ['معتمد', 'مرفوض'] ? 'approve_articles' in p
+          : to == 'منشور' ? passes(p)
+          : to == 'مجدول' ? 'approve_articles' in p && ('publish_articles' in p || 'schedule_articles' in p)
+          : false;
       }
-      allow update: if (has('assign_articles')
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviewer', 'audit']))
-                    || ((assignee(request.resource.data) == assignee(resource.data) || has('assign_articles'))
-                        && ((has('edit_any_article') && !heldByOther(resource.data))
-                            || (holder(resource.data) == request.auth.uid && reviews())
-                            || writerEdits())
-                        && (request.resource.data.get('status', '') == resource.data.get('status', '')
-                            || statusAllowed(request.resource.data.get('status', ''))));
-      allow delete: if has('delete_articles') && !heldByOther(resource.data);
+      // Whose turn it is, and what they may do with the story then
+      function step(p, d, from, to, own) {
+        return from in ['مسودة', ''] ? ((own && writes(p)) || desk(p))
+              && (to in [from, 'مسودة', 'مقدم'] || (to in ['معتمد', 'مجدول', 'منشور'] && passes(p)) || (to == 'مؤرشف' && 'publish_articles' in p))
+          : from == 'يحتاج تعديل' ? (own && writes(p) && to in [from, 'مقدم']) || (to == 'قيد المراجعة' && 'assign_articles' in p)
+          : from in ['مقدم', 'قيد المراجعة', 'تمت المراجعة'] ?
+              (from == 'مقدم' && to == 'مسودة' && own && writes(p) && holder(d) == '')
+              || ((to == from || decision(p, to))
+                  && ('approve_articles' in p || ('review_articles' in p && from != 'تمت المراجعة'))
+                  && (!own || passes(p)) && !heldByOther(d))
+          : from == 'معتمد' ? (to == from ? desk(p) : to in ['منشور', 'مجدول', 'قيد المراجعة', 'مؤرشف'] && ('publish_articles' in p || (to == 'مجدول' && 'schedule_articles' in p)))
+          : from == 'مجدول' ? (to == from ? desk(p) : to in ['منشور', 'معتمد'] && ('publish_articles' in p || (to == 'معتمد' && 'schedule_articles' in p)))
+          : from in ['منشور', 'مجدول - تم النشر'] ? (to == from ? desk(p) : to in ['معتمد', 'مؤرشف', 'منشور'] && 'publish_articles' in p)
+          : from == 'مرفوض' ? (to == 'قيد المراجعة' && 'approve_articles' in p && (!own || 'publish_articles' in p)) || (to == 'مؤرشف' && 'publish_articles' in p)
+          : from == 'مؤرشف' ? to == 'معتمد' && 'publish_articles' in p
+          : false;
+      }
+      // The reviewer stays the same, unless this member assigns, or takes a review nobody has
+      function reviewerOk(p, before, after) {
+        return after == before || 'assign_articles' in p || (before == '' && after == request.auth.uid && reviews(p));
+      }
+      function same(field) { return request.resource.data.get(field, null) == resource.data.get(field, null); }
+      function mayUpdate() {
+        let p = myPerms();
+        let d = resource.data;
+        let n = request.resource.data;
+        let from = d.get('status', '');
+        let own = ownsArticle(d);
+        let keys = n.diff(d).affectedKeys();
+        return ('assign_articles' in p && keys.hasOnly(['reviewer', 'audit']) && from in ['مقدم', 'قيد المراجعة', 'تمت المراجعة', 'يحتاج تعديل'])
+          || ('manage_cats' in p && keys.hasOnly(['cat']))
+          || (('approve_articles' in p || 'publish_articles' in p) && keys.hasOnly(['commentsEnabled']))
+          || (step(p, d, from, n.get('status', ''), own)
+              && reviewerOk(p, assignee(d), assignee(n))
+              // a writer cannot take the reviewer off, nor anyone hide whose story it is
+              && (reviews(p) || same('reviewer')) && same('createdBy') && same('fromReader'));
+      }
+      function mayCreate() {
+        let p = myPerms();
+        let n = request.resource.data;
+        let to = n.get('status', '');
+        return (writes(p) || 'import_articles' in p)
+          && reviewerOk(p, '', assignee(n))
+          && (to in ['', 'مسودة', 'مقدم'] || (to in ['معتمد', 'مجدول', 'منشور'] && passes(p))
+              || (n.get('fromReader', false) == true && reviews(p) && decision(p, to)));
+      }
+      function mayDelete() {
+        let p = myPerms();
+        let d = resource.data;
+        let from = d.get('status', '');
+        return 'delete_articles' in p
+          && (from in ['مرفوض', 'مؤرشف'] || (from == 'يحتاج تعديل' && 'assign_articles' in p)
+              || (from in ['معتمد', 'مجدول', 'منشور', 'مجدول - تم النشر'] ? 'publish_articles' in p : step(p, d, from, from, ownsArticle(d))));
+      }
+      allow create: if isManager() || (isActive() && mayCreate());
+      allow update: if isManager() || (isActive() && mayUpdate());
+      allow delete: if isManager() || (isActive() && mayDelete());
     }
 
     // ── Settings ───────────────────────────────────────────────

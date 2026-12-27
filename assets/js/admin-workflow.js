@@ -8,10 +8,18 @@
 //             ↳ يحتاج تعديل → مقدم      ↳ مرفوض      منشور → مؤرشف
 //   A reviewer who cannot approve ends with «تمت المراجعة», and an approver decides.
 //
-// story.reviewer = { uid, name, by, at, done }: a story can be assigned to a member
-// («إسناد»). Until that review is done only they, and members of a higher role, change it.
+// At every status the story is with one side only, and the others just read it:
+//   مسودة, يحتاج تعديل        its writer
+//   مقدم, قيد المراجعة        its reviewer, or any reviewer while nobody has it
+//   تمت المراجعة              who approves
+//   معتمد, مجدول, منشور       who publishes
+//   مرفوض, مؤرشف              closed: reopened by who approves / who publishes
+// Nobody reviews their own story, unless their role approves and publishes anyway.
 //
-// Permissions are the ones firestore.rules checks (statusAllowed).
+// story.reviewer = { uid, name, by, at, done }: given by «إسناد», or taken by starting the
+// review (by is then empty). Until it is done only they, and higher reviewers, act on it.
+//
+// firestore.rules has the same table (step). Change both together.
 // Every event: { action, who, role, ts, from, to, note, when, changed, reviewer, before }
 // ================================================================
 
@@ -35,15 +43,30 @@ export const STATUS = {
 export const PENDING = ['تمت المراجعة', 'مقدم', 'قيد المراجعة', 'يحتاج تعديل'];
 export const REVIEWING = ['مقدم', 'قيد المراجعة', 'تمت المراجعة'];
 const APPROVED = ['معتمد', 'مجدول', 'منشور'];
+/** A story published by its schedule stays «منشور» for the site and the rules; the panel names it so. */
+export const AUTO = 'مجدول - تم نشره';
+const _iso = v => typeof v === 'string' && !isNaN(new Date(v)) ? v : '';
+/** Its time has come: the site shows it, even before a panel has saved the new status. */
+const _due = n => n.status === 'مجدول' && !!_iso(n.scheduledAt) && new Date(n.scheduledAt) <= new Date();
+/** The moment a story went live by its schedule, or ''. */
+export function autoTime(n) {
+  if (_due(n)) return n.scheduledAt;
+  if (n.status !== 'منشور') return '';
+  const last = (n.audit || []).find(e => _to(e) === 'منشور');
+  return _iso(n.scheduledPublished) || (last?.who === 'النظام' ? _iso(last.ts) : '');
+}
+export const statusLabel = n => autoTime(n) ? `${AUTO} (${whenText(autoTime(n))})` : STATUS[n.status]?.label || n.status;
+/** Does the story belong under this choice of the status filter? */
+export const hasStatus = (n, s) => s === AUTO ? !!autoTime(n) : s === 'منشور' ? n.status === s || _due(n) : n.status === s && !_due(n);
 
 // Where a story can go from each status. '' = a new story.
 const MOVES = {
   '':             ['مسودة', 'مقدم', 'معتمد', 'مجدول', 'منشور'],
   'مسودة':        ['مقدم', 'منشور', 'معتمد', 'مجدول', 'مؤرشف'],
-  'مقدم':         ['قيد المراجعة', 'تمت المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
+  'مقدم':         ['مسودة', 'قيد المراجعة', 'تمت المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
   'قيد المراجعة': ['تمت المراجعة', 'معتمد', 'منشور', 'مجدول', 'يحتاج تعديل', 'مرفوض'],
   'تمت المراجعة': ['معتمد', 'منشور', 'مجدول', 'قيد المراجعة', 'يحتاج تعديل', 'مرفوض'],
-  'يحتاج تعديل':  ['مقدم', 'مرفوض'],
+  'يحتاج تعديل':  ['مقدم', 'قيد المراجعة'],
   'معتمد':        ['منشور', 'مجدول', 'قيد المراجعة', 'مؤرشف'],
   'مجدول':        ['منشور', 'معتمد'],
   'منشور':        ['معتمد', 'مؤرشف'],
@@ -58,6 +81,7 @@ const NAMES = {
   'مجدول': 'جدولة', 'منشور': 'نشر', 'مرفوض': 'رفض', 'تمت المراجعة': 'رفع للاعتماد', 'مؤرشف': 'أرشفة',
   'منشور>معتمد': 'إلغاء النشر', 'مجدول>معتمد': 'إلغاء الجدولة', 'مجدول>منشور': 'نشر الآن', 'مؤرشف>معتمد': 'استعادة',
   'معتمد>قيد المراجعة': 'إعادة للمراجعة', 'تمت المراجعة>قيد المراجعة': 'إعادة للمراجعة', 'مرفوض>قيد المراجعة': 'إعادة للمراجعة', 'يحتاج تعديل>مقدم': 'تقديم من جديد',
+  'مقدم>مسودة': 'سحب التقديم', 'يحتاج تعديل>قيد المراجعة': 'سحب من الكاتب',
 };
 /** The same words on the button and in the history. */
 export const moveName = (from, to) => NAMES[`${from}>${to}`] || NAMES[to] || to;
@@ -66,7 +90,7 @@ const ACTIONS = { 'مقدم': 'submit', 'قيد المراجعة': 'review', 'ت
 const LEADS_TO = Object.fromEntries(Object.entries(ACTIONS).map(([to, action]) => [action, to]));
 
 let _host = null;
-/** host: { can(perm), me(), outranks(uid), reviewers(cat), update(id, fields), canEdit(story), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
+/** host: { can(perm), me(), myName(), outranks(uid), reviewers(story), hasWriter(story), update(id, fields), isOwn(story), stories(), stamp(story, action, details), read(id), write(story), changed(story, from), toast } */
 export function initWorkflow(host) { _host = host; }
 
 // ── THE REVIEWER ──────────────────────────────────────────────────
@@ -76,14 +100,14 @@ export const isMyReview  = n => !!_holder(n) && _holder(n) === _host.me();
 /** Another member has it, and this one's role is not higher. */
 export const heldByOther = n => { const uid = _holder(n); return !!uid && uid !== _host.me() && !_host.outranks(uid); };
 export const canReview   = () => _host.can('review_articles') || _host.can('approve_articles');
-export const reviewerLine = n => n.reviewer?.uid ? `المراجع: ${escHtml(n.reviewer.name)}، أسنده ${escHtml(n.reviewer.by)}${n.reviewer.done ? '، انتهت مراجعته' : ''}` : '';
+export const reviewerLine = n => n.reviewer?.uid ? `المراجع: ${escHtml(n.reviewer.name)}، ${n.reviewer.by ? `أسنده ${escHtml(n.reviewer.by)}` : 'تولّى المراجعة بنفسه'}${n.reviewer.done ? '، انتهت مراجعته' : ''}` : '';
 export const canAssign    = n => _host.can('assign_articles') && PENDING.includes(n.status);
 export const assignButton = n => canAssign(n) ? `<button class="flow-btn" onclick="assignStory(${toNum(n.id)})">${n.reviewer?.uid ? 'تغيير المراجع' : 'إسناد'}</button>` : '';
 
 /** Choose a reviewer. Gives { uid, name }, uid '' for nobody, or null when closed. */
 export function chooseReviewer(story) {
-  const people = _host.reviewers(story.cat), now = story.reviewer?.uid || '';
-  if (!people.length) { _host.toast('لا يوجد عضو يراجع هذا القسم. أضف صلاحية «مراجعة المقالات» لعضو من صفحة الأدوار'); return Promise.resolve(null); }
+  const people = _host.reviewers(story), now = story.reviewer?.uid || '';
+  if (!people.length) { _host.toast(story.status === 'تمت المراجعة' ? 'لا يوجد عضو آخر يعتمد أخبار هذا القسم' : 'لا يوجد عضو آخر يراجع هذا القسم. أضف صلاحية «مراجعة المقالات» لعضو من صفحة الأدوار'); return Promise.resolve(null); }
   const box = document.getElementById('assign-dialog'), sel = box.querySelector('select');
   const load = uid => _host.stories().filter(x => _holder(x) === uid && PENDING.includes(x.status)).length;
   box.querySelector('.flow-story').textContent = story.title;
@@ -127,52 +151,106 @@ window.assignStory = async id => {
   } finally { _busy = false; }
 };
 
-// ── WHO MAY DO WHAT ───────────────────────────────────────────────
-function _may(from, to) {
-  const can = _host.can;
-  if (from === 'منشور' && !can('publish_articles')) return false;
-  if (from === 'مجدول' && !can('publish_articles') && !can('schedule_articles')) return false;
-  if (from === 'تمت المراجعة' && !can('approve_articles')) return false;
-  // Whoever publishes a story nobody approved is approving it too.
-  const approved = can('approve_articles') || APPROVED.includes(from);
-  switch (to) {
-    case 'منشور': return approved && can('publish_articles');
-    case 'مجدول': return approved && (can('publish_articles') || can('schedule_articles'));
-    case 'معتمد': return can('approve_articles');
-    case 'مؤرشف': return can('publish_articles');
-    case 'مقدم': case 'مسودة': return true;
-    case 'تمت المراجعة': return can('review_articles') && !can('approve_articles'); // who can approve, approves
-    default:      return can('review_articles') || can('approve_articles');
+// ── WHOSE TURN IT IS ──────────────────────────────────────────────
+const _own    = n => !n.fromReader && _host.isOwn(n);
+const _writes = () => _host.can('add_articles') || _host.can('edit_articles');
+const _desk   = () => _host.can('publish_articles') && _host.can('edit_any_article');
+/** Approves and publishes: the only one who may pass their own story. */
+const _final  = () => _host.can('approve_articles') && _host.can('publish_articles');
+/** This member can work on the review, or on the approval after it, now. */
+export const mayReview = n => REVIEWING.includes(n.status)
+  && (_host.can('approve_articles') || (_host.can('review_articles') && n.status !== 'تمت المراجعة'))
+  && (!_own(n) || _final()) && !heldByOther(n);
+/** May this member open the story and change it now? */
+export function canEditStory(n) {
+  switch (n?.status) {
+    case 'مسودة':       return (_own(n) && _writes()) || _desk();
+    case 'يحتاج تعديل': return _own(n) && _writes();
+    case 'مقدم': case 'قيد المراجعة': case 'تمت المراجعة': return mayReview(n);
+    case 'معتمد': case 'مجدول': case 'منشور': return _desk();
+    default: return false; // closed: reopen it first
   }
 }
-/** The statuses this member can give the story now. A reader has no account, so their article is not sent back. */
+export function canDeleteStory(n) {
+  if (!_host.can('delete_articles')) return false;
+  if (['مرفوض', 'مؤرشف'].includes(n.status)) return true;
+  if (APPROVED.includes(n.status)) return _host.can('publish_articles');
+  return canEditStory(n) || (n.status === 'يحتاج تعديل' && _host.can('assign_articles'));
+}
+/** It waits for this member. */
+export const waitsForMe = n => mayReview(n) || (n.status === 'يحتاج تعديل' && canEditStory(n));
+/** Who has the story now, in words. */
+export function turnText(n) {
+  const held = _holder(n) ? n.reviewer.name : '';
+  switch (n.status) {
+    case 'مسودة': case 'يحتاج تعديل': return `عند الكاتب ${n.author || ''}`.trim();
+    case 'مقدم': case 'قيد المراجعة': return held ? `عند المراجع ${held}` : 'ينتظر من يراجعه';
+    case 'تمت المراجعة': return held ? `عند ${held} ليعتمده` : 'ينتظر من يعتمده';
+    case 'معتمد':  return 'ينتظر من ينشره';
+    case 'مرفوض': case 'مؤرشف': return 'مغلق';
+    default: return '';
+  }
+}
+
+function _may(n, from, to) {
+  const can = _host.can, publish = can('publish_articles');
+  switch (from) {
+    case '': case 'مسودة':
+      if (from && !canEditStory(n)) return false;
+      return to === 'مؤرشف' ? publish : ['معتمد', 'مجدول', 'منشور'].includes(to) ? _final() : true;
+    case 'يحتاج تعديل': return to === 'مقدم' ? canEditStory(n) : can('assign_articles') && !canEditStory(n);
+    case 'مقدم': case 'قيد المراجعة': case 'تمت المراجعة':
+      // Its writer can take it back until somebody has it
+      if (to === 'مسودة') return _own(n) && _writes() && !_holder(n) && !mayReview(n);
+      if (!mayReview(n)) return false;
+      switch (to) {
+        case 'يحتاج تعديل':  return !n.fromReader && !_own(n) && _host.hasWriter(n); // a reader has no account
+        case 'تمت المراجعة': return !can('approve_articles'); // who can approve, approves
+        case 'معتمد': case 'مرفوض': return can('approve_articles');
+        case 'منشور': return _final();
+        case 'مجدول': return can('approve_articles') && (publish || can('schedule_articles'));
+        default: return true;
+      }
+    case 'معتمد': return publish || (to === 'مجدول' && can('schedule_articles'));
+    case 'مجدول': return publish || (!_due(n) && to === 'معتمد' && can('schedule_articles'));
+    case 'مرفوض': return to === 'مؤرشف' ? publish : can('approve_articles') && (!_own(n) || publish);
+    default: return publish; // منشور, مؤرشف
+  }
+}
+/** The statuses this member can give the story now. */
 export function nextStatuses(story) {
-  // A reader's article under review is not saved yet, so there is nothing to have edit rights on.
-  if (story && _host.stories().some(x => x.id === story.id) && !_host.canEdit(story)) return [];
   const from = story?.status || '';
-  return (MOVES[from] || []).filter(to => _may(from, to) && !(to === 'يحتاج تعديل' && story?.fromReader));
+  return (MOVES[from] || []).filter(to => _may(story, from, to));
 }
 
 // ── CHANGING THE STATUS ───────────────────────────────────────────
+/** Whoever works on a review nobody has, has it from now on. */
+export function takeReview(story) {
+  if (!story.reviewer?.uid && canReview()) story.reviewer = { uid: _host.me(), name: _host.myName(), by: '', at: new Date().toISOString() };
+}
 /** Give the story its new status and write every step in its history. */
 export function applyMove(story, from, to, { note = '', when = '', who, role } = {}) {
   story.status = to;
-  delete story.scheduledPublished;
+  const auto = who && from === 'مجدول' && to === 'منشور' ? _iso(story.scheduledAt) : '';
+  if (auto) story.scheduledPublished = auto; else delete story.scheduledPublished;
   // What the reviewer had written while working goes with the decision
   const draft = story.reviewDraft || '';
   if (to !== 'قيد المراجعة') delete story.reviewDraft;
   if (to === 'تمت المراجعة') note = note || draft;
+  if (to === 'قيد المراجعة' || (REVIEWING.includes(from) && to !== 'مسودة')) takeReview(story);
   // The review is done with a decision. Sent back to the writer or to review, the story stays with its reviewer.
-  if (story.reviewer) story.reviewer = { ...story.reviewer, done: !['مقدم', 'قيد المراجعة', 'يحتاج تعديل'].includes(to) };
+  const done = !['مقدم', 'قيد المراجعة', 'يحتاج تعديل'].includes(to);
+  if (story.reviewer && !!story.reviewer.done !== done) story.reviewer = { ...story.reviewer, done };
   if (to === 'مجدول') story.scheduledAt = when; else if (from === 'مجدول') story.scheduledAt = '';
   if (['يحتاج تعديل', 'مرفوض', 'تمت المراجعة'].includes(to)) story.reviewNote = note; else if (APPROVED.includes(to)) story.reviewNote = '';
   // Publishing straight from the review is two steps: it was approved, then published.
   const steps = PENDING.includes(from) && ['منشور', 'مجدول'].includes(to) ? ['معتمد', to] : [to];
   for (const step of steps) {
     const approvedAgain = step === 'معتمد' && ['منشور', 'مجدول', 'مؤرشف'].includes(from);
-    _host.stamp(story, approvedAgain ? 'status' : ACTIONS[step] || 'status', { from, to: step, ...(note && { note }), ...(step === 'مجدول' && { when }), ...(who && { who, role }) });
+    _host.stamp(story, approvedAgain ? 'status' : ACTIONS[step] || 'status', { from, to: step, ...(note && { note }), ...(step === 'مجدول' && { when }), ...(who && { who, role }), ...(auto && { ts: auto }) });
     from = step;
   }
+  if (auto) story.publishedAt = auto; // the site showed it from its time, whenever this is saved
   return story;
 }
 
@@ -190,7 +268,7 @@ window.moveStory = async (id, to) => {
     if (!story) { _host.toast('لم يعد هذا الخبر موجوداً. أعد تحميل الصفحة'); return; }
     if (story.status === from && !nextStatuses(story).includes(to)) {
       _host.changed(story, from);
-      _host.toast(story.reviewer?.name ? `أُسند هذا الخبر إلى ${story.reviewer.name}` : 'لم تعد هذه الخطوة متاحة لك');
+      _host.toast(`لم تعد هذه الخطوة متاحة لك. الخبر الآن ${turnText(story)}`);
       return;
     }
     if (story.status !== from) {
@@ -236,9 +314,9 @@ const time = iso => `<bdi dir="ltr">${escHtml(whenText(iso))}</bdi>`;
 
 /** Only a published story has a filled badge, and it opens the story on the site. */
 export function statusBadge(n) {
-  const s = STATUS[n.status] || STATUS['مسودة'];
-  return s.live
-    ? `<a class="flow-badge is-live" href="/article/${toNum(n.id)}" target="_blank" rel="noopener" title="فتح الخبر على الموقع">${s.label} ↗</a>`
+  const s = STATUS[n.status] || STATUS['مسودة'], auto = autoTime(n);
+  return s.live || auto
+    ? `<a class="flow-badge is-live${auto ? ' is-auto' : ''}" href="/article/${toNum(n.id)}" target="_blank" rel="noopener" title="فتح الخبر على الموقع">${auto ? `${AUTO} <bdi dir="ltr">(${escHtml(whenText(auto))})</bdi>` : s.label} ↗</a>`
     : `<span class="flow-badge" style="color:${s.color};background:${tint(s.color)}">${escHtml(s.label)}</span>`;
 }
 
@@ -248,7 +326,7 @@ export function statusLine(n) {
   const ev = (n.audit || []).find(e => _to(e) === n.status);
   const who = ev?.who || { 'منشور': n.publishedBy, 'معتمد': n.approvedBy, 'مرفوض': n.rejectedBy, 'مقدم': n.submittedBy }[n.status] || n.createdBy;
   const parts = [];
-  if (n.status === 'مجدول') parts.push(`الموعد: ${time(n.scheduledAt)}`);
+  if (n.status === 'مجدول' && !_due(n)) parts.push(`الموعد: ${time(n.scheduledAt)}`);
   if (who) parts.push(`${n.status === 'منشور' && n.approvedBy === who ? 'الاعتماد والنشر' : STATUS[n.status]?.by || 'الحالة'}: ${escHtml(who)}`);
   if (['منشور', 'مجدول'].includes(n.status) && n.approvedBy && n.approvedBy !== who) parts.push(`الاعتماد: ${escHtml(n.approvedBy)}`);
   if (ev?.ts && n.status !== 'مجدول') parts.push(time(ev.ts));
@@ -299,7 +377,8 @@ export function eventHtml(ev, n) {
   const alone = ev.action === 'create' && !(n.audit || []).some(e => e !== ev && _to(e)); // old stories noted only their creation
   const name = ev.action === 'create' ? 'إنشاء الخبر' : ev.action === 'edit' ? 'تعديل المحتوى' : ev.action === 'save' ? 'حفظ المراجعة للمتابعة لاحقاً'
     : ev.action === 'assign' ? (!ev.reviewer ? 'إلغاء الإسناد' : ev.before ? 'تغيير المراجع' : 'إسناد المراجعة') : ev.role === 'قارئ' ? 'وصول مقالة من قارئ' : ev.who === 'النظام' ? 'نشر في الموعد' : moveName(from, to);
-  const path = alone && n.status !== 'مسودة' ? `بحالة «${STATUS[n.status]?.label || n.status}»`
+  const auto = ev.who === 'النظام' && to === 'منشور';
+  const path = auto ? `الحالة: «${AUTO}»` : alone && n.status !== 'مسودة' ? `بحالة «${STATUS[n.status]?.label || n.status}»`
     : from && to ? `من «${STATUS[from]?.label || from}» إلى «${STATUS[to]?.label || to}»` : to ? `الحالة: «${STATUS[to]?.label || to}»` : '';
   const facts = [
     path && escHtml(path),
@@ -323,7 +402,7 @@ window.showArticleHistory = id => {
       <h4>${escHtml(n.title)}</h4>
       <p>${escHtml(n.cat)}، بقلم ${escHtml(n.author || 'غير معروف')}${n.fromReader ? ' (قارئ)' : ''}</p>
       <p>الحالة الآن: ${statusBadge(n)}</p>
-      <p>${escHtml(STATUS[n.status]?.next || '')}${n.status === 'مجدول' ? ` الموعد: ${time(n.scheduledAt)}` : ''}</p>
+      <p>${escHtml((_due(n) ? STATUS['منشور'] : STATUS[n.status])?.next || '')}${n.status === 'مجدول' && !_due(n) ? ` الموعد: ${time(n.scheduledAt)}` : ''}</p>
       ${n.reviewer?.uid ? `<p>${reviewerLine(n)}، ${time(n.reviewer.at)}</p>` : ''}
       ${n.reviewNote ? `<p>ملاحظة المراجع: <q>${escHtml(n.reviewNote)}</q></p>` : ''}
     </div>
