@@ -9,6 +9,7 @@
 // ================================================================
 
 import { db }                          from '/modules/firebase.js';
+import { siteChanged } from '/modules/rev.js';
 import { doc, setDoc, getDoc, onSnapshot }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { DB }                          from '/config.js';
@@ -49,6 +50,7 @@ async function _readSections() {
 async function _writeSections(list) {
   try {
     await setDoc(doc(db, DB.SETTINGS, SECTIONS_DOC), { items: list });
+    siteChanged();
     _sectionsCache = list;
   } catch (e) { console.warn('[Sections] write:', e); window.showToast?.('خطأ في حفظ الأقسام'); }
 }

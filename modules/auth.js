@@ -12,7 +12,7 @@
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   getAuth, initializeAuth, inMemoryPersistence,
-  signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword,
+  onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword,
   sendPasswordResetEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { doc, getDoc, getDocs, collection, onSnapshot }
@@ -91,18 +91,19 @@ export async function currentMember() {
 }
 
 /** Calls back once if this member is removed or suspended while signed in. */
-export function watchMembership(onRevoked) {
+export function watchMembership(onRevoked, onChange = () => {}) {
   const uid = auth.currentUser?.uid;
   if (!uid) return () => {};
   let done = false;
   const stop = onSnapshot(doc(db, MEMBERS, uid), snap => {
-    if (done || (snap.exists() && snap.data().active === true)) return;
+    if (done) return;
+    if (snap.exists() && snap.data().active === true) { onChange(memberFromSnap(snap)); return; }
     done = true; stop?.(); onRevoked();
   }, () => {});
   return stop;
 }
 
-export const signOutMember = () => signOut(auth);
+export const signOutMember = async () => { await signOut(auth); _exit.postMessage('signed-out'); };
 
 /**
  * Create a sign-in account without replacing the current user's session.
@@ -129,8 +130,8 @@ export const sendReset = email => sendPasswordResetEmail(auth, email);
  * reveals whether the email has an account.
  */
 export async function requestReset(email) {
-  const sent = { ok: true, message: '✅ إن كان لهذا البريد حساب، فسيصلك رابط لاختيار كلمة مرور جديدة. تحقق أيضاً من البريد غير المرغوب فيه' };
-  if (!email) return { ok: false, message: '⚠️ اكتب بريدك الإلكتروني في الحقل أعلاه أولاً' };
+  const sent = { ok: true, message: 'إن كان لهذا البريد حساب، فسيصلك رابط لاختيار كلمة مرور جديدة. تحقق أيضاً من البريد غير المرغوب فيه' };
+  if (!email) return { ok: false, message: 'اكتب بريدك الإلكتروني في الحقل أعلاه أولاً' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: authMessage({ code: 'auth/invalid-email' }) };
   try { await sendReset(email); return sent; }
   catch (e) { return e?.code === 'auth/user-not-found' ? sent : { ok: false, message: authMessage(e) }; }
@@ -144,21 +145,36 @@ export async function changeOwnPassword(current, next) {
 }
 
 const _MESSAGES = {
-  'auth/invalid-credential':     '❌ البريد الإلكتروني أو كلمة المرور غير صحيحة',
-  'auth/wrong-password':         '❌ البريد الإلكتروني أو كلمة المرور غير صحيحة',
-  'auth/user-not-found':         '❌ البريد الإلكتروني أو كلمة المرور غير صحيحة',
-  'auth/invalid-email':          '⚠️ أدخل بريداً إلكترونياً صحيحاً',
-  'auth/user-disabled':          '🚫 هذا الحساب موقوف',
+  'auth/invalid-credential':     'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+  'auth/wrong-password':         'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+  'auth/user-not-found':         'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+  'auth/invalid-email':          'أدخل بريداً إلكترونياً صحيحاً',
+  'auth/user-disabled':          'هذا الحساب موقوف',
   'auth/too-many-requests':      '⏳ محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً',
-  'auth/network-request-failed': '⚠️ تعذّر الاتصال. تحقق من الإنترنت',
-  'auth/operation-not-allowed':  '⚠️ تسجيل الدخول بالبريد غير مفعّل في Firebase',
-  'auth/configuration-not-found':'⚠️ خدمة Authentication غير مفعّلة في Firebase',
-  'auth/email-already-in-use':   '⚠️ يوجد حساب بهذا البريد. احذفه من Firebase Authentication أولاً إن أردت إعادة إنشائه',
-  'auth/weak-password':          '⚠️ كلمة المرور ضعيفة',
-  'auth/user-token-expired':     '⏰ انتهت الجلسة. سجّل الدخول مجدداً',
-  'atq/not-a-member':            '🚫 هذا الحساب ليس عضواً نشطاً في لوحة التحكم',
-  'permission-denied':           '🚫 ليس لديك صلاحية لهذا الإجراء',
+  'auth/network-request-failed': 'تعذّر الاتصال. تحقق من الإنترنت',
+  'auth/operation-not-allowed':  'تسجيل الدخول بالبريد غير مفعّل في Firebase',
+  'auth/configuration-not-found':'خدمة Authentication غير مفعّلة في Firebase',
+  'auth/email-already-in-use':   'يوجد حساب بهذا البريد. احذفه من Firebase Authentication أولاً إن أردت إعادة إنشائه',
+  'auth/weak-password':          'كلمة المرور ضعيفة',
+  'auth/user-token-expired':     'انتهت الجلسة. سجّل الدخول مجدداً',
+  'atq/not-a-member':            'هذا الحساب ليس عضواً نشطاً في لوحة التحكم',
+  'permission-denied':           'ليس لديك صلاحية لهذا الإجراء',
 };
 export const isBadCredentials = e =>
   ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(e?.code);
-export const authMessage = e => _MESSAGES[e?.code] || '❌ خطأ: ' + (e?.message || e);
+export const authMessage = e => _MESSAGES[e?.code] || 'خطأ: ' + (e?.message || e);
+
+// ── One sign-in for the panel and the members page ──────────────
+// Leaving either page, here or in another tab, leaves both.
+const _exit = new BroadcastChannel('atq-exit');
+export function watchSignOut(onSignedOut) {
+  let here = !!auth.currentUser, done = false;
+  const leave = () => {
+    if (done || !here) return;
+    done = true;
+    try { localStorage.removeItem('atq_rbac_user'); } catch (_) { /* private mode */ }
+    onSignedOut();
+  };
+  _exit.addEventListener('message', leave);
+  onAuthStateChanged(auth, user => { if (user) here = true; else if (here) leave(); });
+}

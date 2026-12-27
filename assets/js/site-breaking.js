@@ -8,10 +8,11 @@ import { _fb } from '/assets/js/site-state.js';
 import { escHtml } from '/modules/sanitize.js';
 
 let _breakTimer = null;
+const CLOSED = 'atq_breaking_closed'; // the start time of the news the reader closed
 
 /**
  * Check the breaking news settings and show/hide the bar accordingly.
- * Should be called whenever _fb.site or _fb.breaking changes (via renderSite or onSnapshot).
+ * Should be called whenever _fb.site or _fb.breaking changes (via renderSite).
  */
 export function checkBreaking() {
   const _bs  = _fb.site || {};
@@ -21,7 +22,9 @@ export function checkBreaking() {
   const bar   = document.getElementById('breaking-bar');
   if (!bar) return;
 
-  if (!isOn || !start) {
+  let closed = null;
+  try { closed = sessionStorage.getItem(CLOSED); } catch (_) { /* private mode */ }
+  if (!isOn || !start || closed === String(start)) {
     bar.classList.remove('visible');
     clearTimeout(_breakTimer);
     return;
@@ -35,7 +38,7 @@ export function checkBreaking() {
 
   // Combine explicit breaking items + news flagged as alsoBreaking/عاجل
   const active = (_fb.breaking || []).filter(b => b.active === true);
-  // Fix 1: priority='عاجل' is a homepage/card badge — it does NOT auto-inject into
+  // priority='عاجل' is a homepage/card badge — it does NOT auto-inject into
   // شريط الأخبار العاجلة. That strip is managed independently via the Breaking News panel.
   // Only alsoBreaking flag (set explicitly by editor) adds to the bar.
   const alsoBreakingItems = (_fb.news || [])
@@ -62,20 +65,16 @@ export function checkBreaking() {
   clearTimeout(_breakTimer);
   _breakTimer = setTimeout(() => {
     bar.classList.remove('visible');
-    try { localStorage.setItem('atq_breaking_active', '0'); } catch (_) { /* silent */ }
   }, (dur - elapsed) * 1000);
 }
 
 /**
  * Manually close the breaking bar (user clicks ✕).
- * Records the dismissal in localStorage so it doesn't reappear this session.
+ * It stays closed for this visit, until other breaking news starts.
  */
 export function closeBreaking() {
   const bar = document.getElementById('breaking-bar');
   if (bar) bar.classList.remove('visible');
   clearTimeout(_breakTimer);
-  try {
-    localStorage.setItem('atq_breaking_active', '0');
-    localStorage.removeItem('atq_breaking_start');
-  } catch (_) { /* silent */ }
+  try { sessionStorage.setItem(CLOSED, String(parseInt(_fb.site?.breaking_start || '0'))); } catch (_) { /* private mode */ }
 }

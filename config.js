@@ -34,7 +34,7 @@ export const DB = {
 };
 
 // ── رقم الإصدار (زِد هذا الرقم عند كل نشر لمسح الكاش) ──────
-export const VERSION = "2.2.0";
+export const VERSION = "3.0.0";
 
 // ── مفاتيح localStorage (مركزية لمنع الأخطاء المتناثرة) ─────
 export const STORE = {

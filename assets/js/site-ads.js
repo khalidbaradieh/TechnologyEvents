@@ -24,7 +24,7 @@ const _ANCHORS = {
 
 // Shown when a banner is on but has nothing to show, so the space is never
 // silently blank.
-const _emptyHtml = () => `<button type="button" class="ad-empty" onclick="openContactModal()">
+const _emptyHtml = () => `<button type="button" class="ad-empty" data-do="openContactModal">
   مساحة إعلانية متاحة. تواصل معنا للإعلان هنا</button>`;
 
 const _size = v => /%$/.test(String(v)) ? String(v) : (parseFloat(v) > 0 ? parseFloat(v) + 'px' : '');

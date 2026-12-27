@@ -5,7 +5,7 @@ const REST = process.env.FIRESTORE_REST || 'https://firestore.googleapis.com';
 const DOCS = `${REST}/v1/projects/${process.env.FIRESTORE_PROJECT || 'techevents-9c954'}/databases/(default)/documents`;
 // The statuses the database rules let visitors read.
 const STATUSES = ['منشور', 'مجدول - تم النشر', 'مجدول'];
-const FIELDS   = ['id', 'title', 'excerpt', 'cat', 'author', 'showAuthor', 'status', 'scheduledAt', 'thumbnail', 'updatedAt', 'tags'];
+const FIELDS   = ['id', 'title', 'excerpt', 'cat', 'author', 'showAuthor', 'status', 'scheduledAt', 'thumbnail', 'updatedAt', 'tags', 'pin', 'fromReader'];
 
 function decode(v) {
   if ('integerValue' in v) return Number(v.integerValue);
@@ -14,37 +14,64 @@ function decode(v) {
   return Object.values(v)[0];
 }
 
-const isPublic = n => n.title && (n.status !== 'مجدول' || new Date(n.scheduledAt || NaN).getTime() <= Date.now());
+exports.DOCS = DOCS;
+const due      = n => new Date(n.scheduledAt || NaN).getTime();
+const isPublic = n => n.title && (n.status !== 'مجدول' || due(n) <= Date.now());
 
-async function query(extra, fields) {
-  const statusFilter = { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN',
-    value: { arrayValue: { values: STATUSES.map(s => ({ stringValue: s })) } } } };
+const equal = (fieldPath, value) => ({ fieldFilter: { field: { fieldPath }, op: 'EQUAL', value } });
+
+async function run(structuredQuery) {
   const res = await fetch(`${DOCS}:runQuery`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({ structuredQuery: {
-      from: [{ collectionId: 'news' }],
-      where: extra ? { compositeFilter: { op: 'AND', filters: [extra, statusFilter] } } : statusFilter,
-      ...(fields && { select: { fields: fields.map(fieldPath => ({ fieldPath })) } }),
-    } }),
+    body: JSON.stringify({ structuredQuery }),
   });
   if (!res.ok) throw new Error(`Firestore ${res.status}`);
   return (await res.json()).filter(r => r.document).map(({ document: d }) => {
     const n = Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, decode(v)]));
     n.id = n.id || d.name.split('/').pop();
     return n;
-  }).filter(isPublic);
+  });
 }
 
+/** Stories visitors may read, scheduled ones included. */
+function query(extra, fields) {
+  const statusFilter = { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN',
+    value: { arrayValue: { values: STATUSES.map(s => ({ stringValue: s })) } } } };
+  return run({
+    from: [{ collectionId: 'news' }],
+    where: extra ? { compositeFilter: { op: 'AND', filters: [extra, statusFilter] } } : statusFilter,
+    ...(fields && { select: { fields: fields.map(fieldPath => ({ fieldPath })) } }),
+  });
+}
+const byNewest = (a, b) => Number(b.id) - Number(a.id);
+
 /** Every public article, newest first, without the full text. */
-exports.listNews = async () => (await query(null, FIELDS)).sort((a, b) => Number(b.id) - Number(a.id));
+exports.listNews = async () => (await query(null, FIELDS)).filter(isPublic).sort(byNewest);
+
+/** The same with every field, and when the next scheduled story is due. */
+exports.listAll = async () => {
+  const all = await query(null), times = all.filter(n => !isPublic(n)).map(due).filter(t => t > Date.now());
+  return { shown: all.filter(isPublic).sort(byNewest), next: times.length ? Math.min(...times) : 0 };
+};
 
 /** One public article, or null. */
 exports.getArticle = async id => {
   if (!/^\d{1,16}$/.test(String(id))) return null;
-  return (await query({ fieldFilter: { field: { fieldPath: 'id' }, op: 'EQUAL', value: { integerValue: String(id) } } }))[0] || null;
+  return (await query(equal('id', { integerValue: String(id) }))).filter(isPublic)[0] || null;
 };
 
-/** A settings document the site itself reads: 'cats' or 'site'. */
+/** Approved comments of a story, oldest first. */
+exports.getComments = async id => (await run({
+  from: [{ collectionId: 'comments' }], limit: 200,
+  where: { compositeFilter: { op: 'AND', filters: [equal('article', { stringValue: String(id) }), equal('status', { stringValue: 'approved' })] } },
+})).map(c => ({ name: c.name, text: c.text, at: Date.parse(c.at) || 0 })).sort((a, b) => a.at - b.at);
+
+/** Read counts of the most read stories: { story: count }. */
+exports.topViews = async limit => Object.fromEntries((await run({
+  from: [{ collectionId: 'views' }], limit, orderBy: [{ field: { fieldPath: 'count' }, direction: 'DESCENDING' }],
+})).map(v => [v.id, v.count]));
+
+/** A settings document the site itself reads: 'cats', 'site'… */
 exports.getSettings = async key => {
   const res = await fetch(`${DOCS}/settings/${key}`, { signal: AbortSignal.timeout(8000) });
   if (res.status === 404) return {};
@@ -82,6 +109,18 @@ exports.photoUrl = (n, site, cats) => {
   if (/^data:image\//.test(cat?.photo || '')) return `${site}/section-image/${encodeURIComponent(cat.id)}`;
   const key = DRAWN[cat?.slug] ? cat.slug : Object.keys(DRAWN).find(k => DRAWN[k] === n.cat) || 'general';
   return `${site}/assets/img/sections/${key}-${((Number(n.id) || 0) % 3) + 1}.jpg`;
+};
+
+// Photos are sent in the size they are shown. Same as modules/photos.js; the
+// hosts and widths must also be in vercel.json (tools/check.mjs compares them).
+const PHOTO_HOSTS = ['images-assets.nasa.gov', 'www.nasa.gov', 'assets.science.nasa.gov', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'pd.w.org', 'live.staticflickr.com', 'images.rawpixel.com', 'images.unsplash.com', 'images.pexels.com'];
+const WIDTHS = [256, 480, 828, 1280];
+/** <link> that starts loading the main photo before the scripts run. */
+exports.preloadPhoto = (src, sizes) => {
+  let host = ''; try { host = new URL(src).host; } catch (_) { /* our own picture */ }
+  return PHOTO_HOSTS.includes(host)
+    ? `<link rel="preload" as="image" fetchpriority="high" imagesizes="${sizes}" imagesrcset="${exports.esc(WIDTHS.map(w => `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=70 ${w}w`).join(', '))}">`
+    : `<link rel="preload" as="image" fetchpriority="high" href="${exports.esc(src)}">`;
 };
 
 /** When the article was added: its id is that moment. */

@@ -19,13 +19,18 @@ import {
 } from '/assets/js/admin-sections.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
+import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
+import { initComments, watchComments, renderComments } from '/assets/js/admin-comments.js';
+import { initImport, renderImport } from '/assets/js/admin-import.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import { defaultPhoto } from '/modules/photos.js';
 import {
-  signInMember, currentMember, listMembers, buildSession, watchMembership,
+  signInMember, currentMember, listMembers, buildSession, watchMembership, watchSignOut,
   signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
 } from '/modules/auth.js';
+import { siteChanged } from '/modules/rev.js';
+import { storyDate } from '/modules/helpers.js';
 import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer, writeBatch, where }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -56,24 +61,40 @@ function _fbWriteFailed(label, e) {
   if (e?.code === 'permission-denied') showToast('لم يُحفظ التغيير: ليس لديك صلاحية');
 }
 
+// Stories are saved as news/{id}. A few old ones have another record name; it is
+// kept here, so that editing or deleting them reaches the right record.
+const _newsDocs = new Map();
+const _newsDoc  = id => doc(_db, DB.NEWS, _newsDocs.get(Number(id)) || String(id));
+
+/** A story as the panel needs it: always with a number and the basic fields. */
+function _readStory(d) {
+  const n = { cat: '', author: '', date: '', status: 'مسودة', ...d.data() };
+  if (!Number(n.id)) n.id = Number(d.id) || Date.parse(n.date) || Date.now();
+  while (_newsDocs.has(Number(n.id)) && _newsDocs.get(Number(n.id)) !== d.id) n.id = Number(n.id) + 1;
+  n.id = Number(n.id);
+  _newsDocs.set(n.id, d.id);
+  return n;
+}
+
 // Save one news article doc: news/{id}
 async function _fbSetNews(item) {
   try {
     const d = JSON.parse(JSON.stringify(item)); // strip undefined values
     if (!d.id) return;
-    await setDoc(doc(_db, DB.NEWS, String(d.id)), d);
+    await setDoc(_newsDoc(d.id), d);
+    siteChanged();
   } catch(e) { _fbWriteFailed('setNews', e); }
 }
 
 // Delete one news article doc: news/{id}
 async function _fbDelNews(id) {
-  try { await deleteDoc(doc(_db, DB.NEWS, String(id))); }
+  try { await deleteDoc(_newsDoc(id)); siteChanged(); }
   catch(e) { _fbWriteFailed('delNews', e); }
 }
 
 // Save a settings document: settings/{key}
 async function _fbSetSetting(key, data) {
-  try { await setDoc(doc(_db, DB.SETTINGS, key), data); }
+  try { await setDoc(doc(_db, DB.SETTINGS, key), data); siteChanged(); }
   catch(e) { _fbWriteFailed('setSetting ' + key, e); }
 }
 
@@ -108,7 +129,7 @@ let _siteSettingsCache = {};
 // Writes only the changed settings, so a second open panel cannot undo them
 async function _fbUpdateSite(updates) {
   Object.assign(_siteSettingsCache, updates);
-  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); }
+  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); siteChanged(); }
   catch(e) { _fbWriteFailed('setSetting site', e); }
 }
 
@@ -117,17 +138,8 @@ async function _fbUpdateSite(updates) {
 // DATA & LOCALSTORAGE
 // ═══════════════════════════════════════════════════════════════
 const DEF_NEWS = []; // nothing is shown until the real stories load
-const DEF_LATEST = [
-  {id:1, text:'جوجل تطلق Gemini 2.0 بقدرات متطورة',              status:'نشط'},
-  {id:2, text:'آبل تؤكد موعد مؤتمر WWDC 2025 في يونيو المقبل',   status:'نشط'},
-  {id:3, text:'سام ألتمان يكشف خطط GPT-5',                        status:'نشط'},
-  {id:4, text:'تسلا تختبر روبوت Optimus في مصانعها',               status:'نشط'},
-  {id:5, text:'مايكروسوفت تستثمر 80 مليار دولار في الذكاء الاصطناعي', status:'نشط'},
-];
-const DEF_BREAKING = [
-  {id:1, text:'جوجل تطلق Gemini 2.0 بقدرات متطورة في التفكير متعدد الخطوات', active:false},
-  {id:2, text:'آبل تؤكد موعد مؤتمر WWDC 2025 في يونيو المقبل',              active:false},
-];
+const DEF_LATEST = [];
+const DEF_BREAKING = [];
 
 let newsData     = [];
 let latestData   = [];
@@ -212,7 +224,8 @@ async function _loadAllFromFirestore() {
     // Load news collection
     const newsSnap = await getDocs(collection(_db, DB.NEWS));
     const fbNews = [];
-    newsSnap.forEach(d => { const data = d.data(); if (data && data.title) fbNews.push(data); });
+    _newsDocs.clear();
+    newsSnap.forEach(d => { if (d.data()?.title) fbNews.push(_readStory(d)); });
     fbNews.sort((a,b) => Number(b.id||0) - Number(a.id||0));
     if (fbNews.length) {
       newsData = fbNews;
@@ -365,10 +378,8 @@ async function _enterDashboard(member, previousSession) {
   initDashboard();
   applyRolePermissions();
   _startActivityTracker();
-  watchMembership(() => {
-    showToast('تم إيقاف وصولك إلى لوحة التحكم');
-    setTimeout(doLogout, 1500);
-  });
+  _watchAccess(member);
+  watchSignOut(() => location.reload());
   // Re-apply after async Firestore data loads
   const _refreshScope = () => {
     applyRolePermissions();
@@ -381,6 +392,44 @@ async function _enterDashboard(member, previousSession) {
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+/** Changes made in the members page apply here at once, on any device. */
+function _watchAccess(member) {
+  let shown = JSON.stringify([_loadRoles(), member]);
+  const refresh = () => {
+    const role = _loadRoles().find(r => r.id === _curUser.roleId), badge = document.getElementById('sidebar-role');
+    if (badge && role) badge.textContent = role.name;
+    applyRolePermissions();
+    refreshNewsCatDropdown();
+    renderNewsTable(newsData);
+    watchComments(); watchSubmissions();
+    if (document.getElementById('page-account').classList.contains('active')) showAccount();
+  };
+  const changed = () => {
+    const now = JSON.stringify([_loadRoles(), member]);
+    if (now === shown) return;
+    shown = now;
+    refresh();
+  };
+  watchMembership(() => {
+    showToast('تم إيقاف وصولك إلى لوحة التحكم');
+    setTimeout(doLogout, 1500);
+  }, now => {
+    member = now;
+    const session = buildSession(now, _loadRbacSession());
+    localStorage.setItem('atq_rbac_user', JSON.stringify(session));
+    Object.assign(_curUser, { name: session.name, avatar: session.name[0].toUpperCase(), role: _LEGACY_ROLE[now.roleId] || 'محرر', roleId: now.roleId });
+    document.getElementById('sidebar-name').textContent   = _curUser.name;
+    document.getElementById('sidebar-avatar').textContent = _curUser.avatar;
+    changed();
+  });
+  onSnapshot(doc(_db, DB.SETTINGS, 'rbac'), snap => {
+    const roles = snap.data()?.roles;
+    if (!roles?.length) return;
+    localStorage.setItem('atq_rbac_roles', JSON.stringify(roles));
+    changed();
+  }, e => console.warn('[Roles]', e));
+}
 
 async function doLogout() {
   try { localStorage.removeItem('atq_rbac_user'); } catch(_) {}
@@ -540,13 +589,13 @@ function _hasPerm(perm) {
 // Compute allowed page IDs (null = all access)
 function _getRbacAllowedPages() {
   const session = _loadRbacSession();
-  if (!session || !session.roleId) return ['analytics'];
+  if (!session || !session.roleId) return [];
   if (session.roleId === 'manager') return null;
   const roles = _loadRoles();
   const perms = _getEffectivePerms(session, roles);
-  if (!perms || !perms.length) return ['analytics'];
+  if (!perms || !perms.length) return [];
   if (perms.includes('*')) return null;
-  const pages = new Set(['analytics']);
+  const pages = new Set();
   perms.forEach(p => { (RBAC_PAGE_MAP[p] || []).forEach(pg => pages.add(pg)); });
   return [...pages];
 }
@@ -590,6 +639,9 @@ function applyRolePermissions() {
     });
   }
 
+  // «نظرة عامة» repeats the statistics page, so it is only for members who cannot open that
+  document.querySelector('.nav-item[data-page="overview"]').classList.toggle('rbac-hidden', !allowed || allowed.includes('analytics'));
+
   // ── 2. data-perm buttons/elements ─────────────────────────
   document.querySelectorAll('[data-perm]').forEach(el => {
     const perm = el.getAttribute('data-perm');
@@ -601,8 +653,11 @@ function applyRolePermissions() {
     }
   });
 
+  // Shortcuts to pages the member cannot open
+  document.querySelectorAll('[data-goto]').forEach(el => el.classList.toggle('rbac-hidden', allowed !== null && !allowed.includes(el.dataset.goto)));
+
   // ── 3. News sub-tabs ───────────────────────────────────────
-  ['ai-news', 'fetch-news'].forEach(tab => {
+  ['fetch-news'].forEach(tab => {
     const btn = document.getElementById('ntab-' + tab);
     if (!btn) return;
     if (!_canAccessNewsSubTab(tab)) btn.classList.add('rbac-hidden');
@@ -610,7 +665,7 @@ function applyRolePermissions() {
   });
 
   // ── 4. Redirect if on forbidden page ──────────────────────
-  if (allowed !== null) {
+  if (allowed !== null && _curUser) {
     const activePage = document.querySelector('.page.active');
     if (activePage) {
       const activeId = activePage.id.replace(/^page-/, '');
@@ -687,7 +742,6 @@ function _updateNewsRoleBanner() {
   const canPublish = _hasPerm('publish_articles');
   const canApprove = _hasPerm('approve_articles');
   const canReview  = _hasPerm('review_articles');
-  const canAI      = _hasPerm('ai_generate');
   const canImport  = _hasPerm('import_articles');
 
   const caps = [];
@@ -697,7 +751,6 @@ function _updateNewsRoleBanner() {
   if (canReview)  caps.push('مراجعة');
   if (canApprove) caps.push('اعتماد');
   if (canPublish) caps.push('نشر');
-  if (canAI)      caps.push('ذكاء اصطناعي');
   if (canImport)  caps.push('استيراد');
 
   const iconEl  = document.getElementById('news-role-icon');
@@ -742,7 +795,6 @@ function initDashboard() {
   loadAll();
   refreshNewsCatDropdown();
   renderCats();
-  renderEditors();
   renderLatest();
   renderBreaking();
   renderNewsTable(newsData);
@@ -750,9 +802,9 @@ function initDashboard() {
   refreshAuthorSelect();
   loadPageControls();
   loadAdBanners();
-  loadStatsBar();
   renderNavMenuEditor();
   _startInboxListener();
+  watchComments(); watchSubmissions();
   // Update approval queue badge on load
   setTimeout(_updateApprovalBadge, 500);
   // Fix 5: populate overview with real data after Firebase loads
@@ -761,8 +813,8 @@ function initDashboard() {
   // Fix 2: init custom sections so Add News form checkboxes are always ready
   setTimeout(initAdminSections, 500);
   // Show analytics as first page after login
-  const analyticsNav = document.querySelector('.nav-item[data-page="analytics"]');
-  if (analyticsNav && typeof showPage === 'function') showPage('analytics', analyticsNav);
+  const pages = _isFullAccess() ? null : _getRbacAllowedPages();
+  window.openPage(!pages || pages.includes('analytics') ? 'analytics' : 'overview');
   // Change 7: default to light theme unless user has explicitly chosen dark
   if (localStorage.getItem('atq_admin_theme') !== 'dark') {
     document.body.classList.add('light');
@@ -782,10 +834,11 @@ const PAGE_TITLES = {
   latest:              ['شريط أبرز العناوين',        'النصوص التي تظهر في الشريط المتحرك'],
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
-  'general-settings':  ['التعليقات والتفاعل',      'التعليقات وأزرار التفاعل مع المقالات'],
+  'general-settings':  ['التفاعل مع الأخبار',      'أزرار صفحة الخبر والأخبار ذات الصلة'],
   identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، الألوان، وأبعاد الخبر الرئيسي'],
-  editors:             ['إدارة المستخدمين',        'إضافة وإدارة المستخدمين والصلاحيات'],
-  settings:            ['إعدادات النظام',           'الإعدادات العامة وكلمة المرور'],
+  settings:            ['إعدادات النظام',           'وضع الصيانة وشاشة تسجيل الدخول'],
+  account:             ['حسابي',                    'بياناتك وكلمة المرور'],
+  comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
   'footer-control':    ['إدارة الفوتر',            'تحكم كامل في عناصر الفوتر'],
   'ads-manager':       ['إدارة الإعلانات',         'تفعيل وتخصيص جميع البانرات الإعلانية'],
   'nav-links-manager': ['روابط القائمة الرئيسية',  'إدارة روابط شريط التنقل العلوي'],
@@ -800,7 +853,8 @@ function showPage(id, el) {
   const isAdmin = _isFullAccess();
   if (!isAdmin) {
     const allowed = _getRbacAllowedPages();
-    if (allowed !== null && !allowed.includes(id)) {
+    // Every member has these two: the general view and their own account
+    if (allowed !== null && !allowed.includes(id) && !['overview', 'account'].includes(id)) {
       if (typeof showToast === 'function') showToast('ليس لديك صلاحية الوصول إلى هذه الصفحة');
       return;
     }
@@ -819,22 +873,30 @@ function showPage(id, el) {
   if (id === 'subscribers') loadSubscribers();
   if (id === 'analytics' || id === 'overview') { loadAnalytics(); buildChart(); } // Fix 5: both trigger analytics
   if (id === 'footer-control') { renderFooterColEditor('company'); renderFooterColEditor('more'); renderSocialMedia(); loadPageControls(); }
-  if (id === 'ads-manager') { renderAdsManager(); loadLayoutSettings(); }
+  if (id === 'ads-manager') { renderAdsManager(); renderCustomBanners(); }
   if (id === 'nav-links-manager') renderNavMenuEditor();
   if (id === 'custom-sections') { if (typeof renderBuiltInSections === 'function') renderBuiltInSections(); renderSideLists(); if (typeof initAdminSections === 'function') initAdminSections(); }
-  if (id === 'general-settings') { loadInteractionToggles(); loadCommentsControl(); }
-  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); loadMaintenance(); }
+  if (id === 'general-settings') loadInteractionToggles();
+  if (id === 'comments') { loadCommentsControl(); renderComments(); }
+  if (id === 'settings') { loadMaintenance(); loadLoginScreenControls(); }
+  if (id === 'account') showAccount()
+  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); }
   if (id !== 'analytics') stopVisitStats();
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
 
+/** Open a page from a button inside another page. */
+window.openPage = id => showPage(id, document.querySelector(`.nav-item[data-page="${id}"]`));
+
+function showAccount() {
+  const me = _loadRbacSession() || {}, email = editorsData.find(e => e.uid === me.uid)?.email || '';
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${escHtml(v)}</dd>` : '';
+  document.getElementById('account-facts').innerHTML = row('الاسم', me.name) + row('البريد', email) + row('الدور', _loadRoles().find(r => r.id === me.roleId)?.name);
+}
+
 function showNewsSubTab(tab) {
   // RBAC check for restricted sub-tabs
-  if (tab === 'ai-news' && !_hasPerm('ai_generate') && !_hasPerm('approve_articles')) {
-    showToast('ليس لديك صلاحية الوصول إلى هذه الأداة');
-    return;
-  }
-  if (tab === 'fetch-news' && !_hasPerm('import_articles') && !_hasPerm('approve_articles')) {
+  if (tab === 'fetch-news' && !_hasPerm('import_articles')) {
     showToast('ليس لديك صلاحية الوصول إلى هذه الأداة');
     return;
   }
@@ -845,7 +907,7 @@ function showNewsSubTab(tab) {
     showPage('news', document.querySelector('.nav-item[data-page="news"]'));
   }
   // Hide all sub-sections
-  ['main','ai-news','fetch-news'].forEach(t => {
+  ['main','fetch-news'].forEach(t => {
     const el = document.getElementById('news-sub-' + t);
     if (el) el.style.display = 'none';
     const btn = document.getElementById('ntab-' + t);
@@ -857,8 +919,7 @@ function showNewsSubTab(tab) {
   const btn = document.getElementById('ntab-' + tab);
   if (btn) { btn.className = 'btn-primary'; btn.style.fontSize='13px'; btn.style.padding='7px 16px'; }
   // Load content if needed
-  if (tab === 'ai-news') { renderAINews(); }
-  if (tab === 'fetch-news') { loadFetchedNews(); renderFetchedNews(); }
+  if (tab === 'fetch-news') { _updateApiStatus(); renderImport(); }
 }
 
 // ─── NEWS TABLE ───────────────────────────────────────────────
@@ -871,11 +932,8 @@ function renderNewsTable(data) {
   //           only visible in إدارة الأخبار if published, scheduled, or draft-own
   const session      = _loadRbacSession();
   const canSeeAll    = !session || _hasPerm('edit_any_article') || _hasPerm('view_analytics');
-  const canSeeQueue  = _hasPerm('review_articles') || _hasPerm('approve_articles');
   // Statuses that belong ONLY in قائمة الاعتماد, not إدارة الأخبار
   const QUEUE_ONLY   = new Set(['مقدم','قيد المراجعة','يحتاج تعديل','معتمد','مرفوض','مؤرشف']);
-  // Statuses visible in إدارة الأخبار to everyone with access
-  const TABLE_VISIBLE = new Set(['منشور','مجدول','مسودة','مجدول - تم النشر']);
 
   const myName = _curUser ? _curUser.name : (session ? session.name : '');
   const myUser = _curUser ? _curUser.username : (session ? session.username : '');
@@ -918,6 +976,7 @@ function renderNewsTable(data) {
   if (countEl) countEl.textContent = `(${data.length} أخبار)`;
   if (!data.length) {
     if (tbody) tbody.innerHTML = '';
+    updateNewsSelection();
     if (emptyState) {
       emptyState.style.display = 'block';
       const hint = document.getElementById('news-empty-hint');
@@ -932,23 +991,22 @@ function renderNewsTable(data) {
   const breakingTitles = new Set(breakingData.map(b=>b.text));
 
   // Group news by week
-  function getWeekLabel(dateStr) {
-    if (!dateStr) return 'بدون تاريخ';
-    const normalized = dateStr.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-    const d = new Date(normalized.replace(/\//g,'-'));
-    if (isNaN(d)) return dateStr.substring(0, 10) || 'هذا الأسبوع';
+  function getWeekLabel(n) {
+    const day = storyDate(n);
+    if (!day) return 'بدون تاريخ';
+    const d = new Date(day[0], day[1] - 1, day[2]);
     const now = new Date();
     const diffDays = Math.floor((now - d) / 86400000);
-    if (diffDays < 7)  return 'هذا الأسبوع 📅';
-    if (diffDays < 14) return 'الأسبوع الماضي 📅';
-    if (diffDays < 21) return 'منذ أسبوعين 📅';
-    if (diffDays < 30) return 'منذ 3 أسابيع 📅';
+    if (diffDays < 7)  return 'هذا الأسبوع';
+    if (diffDays < 14) return 'الأسبوع الماضي';
+    if (diffDays < 21) return 'منذ أسبوعين';
+    if (diffDays < 30) return 'منذ 3 أسابيع';
     const mo = d.toLocaleDateString('ar-EG', {month:'long', year:'numeric'});
-    return mo + ' 📅';
+    return mo + '';
   }
   const grouped = {};
   data.forEach(n => {
-    const wk = getWeekLabel(n.date);
+    const wk = getWeekLabel(n);
     if (!grouped[wk]) grouped[wk] = [];
     grouped[wk].push(n);
   });
@@ -958,11 +1016,11 @@ function renderNewsTable(data) {
   const _canTicker   = _hasPerm('manage_ticker');
   const _canBreak    = _hasPerm('manage_breaking');
   // Writers (add/edit only) cannot toggle comments — requires publish or approve permission
-  const _canComments = _hasPerm('publish_articles') || _hasPerm('approve_articles') || _hasPerm('manage_homepage');
+  const _canComments = _hasPerm('publish_articles') || _hasPerm('approve_articles');
 
   let html = '';
   Object.entries(grouped).forEach(([week, items]) => {
-    html += `<tr><td colspan="7" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
+    html += `<tr><td colspan="8" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
 
     html += items.map(n => {
       const badge = n.priority==='عاجل'
@@ -1037,13 +1095,14 @@ function renderNewsTable(data) {
         : '';
 
       return `<tr>
+        <td class="tick-cell"><input type="checkbox" value="${toNum(n.id)}" aria-label="تحديد: ${escHtml(n.title)}" ${_picked.has(toNum(n.id)) ? 'checked' : ''} onchange="pickNews(this)"></td>
         <td>
           <div class="td-title">${badge}${place}${escHtml(n.title)}</div>
           ${auditInfo}
         </td>
         <td>${escHtml(n.cat)}</td>
         <td style="font-size:12px">${escHtml(n.author)}</td>
-        <td style="color:var(--text-dim);font-size:12px">${escHtml(n.date)}</td>
+        <td dir="ltr" style="color:var(--text-dim);font-size:12px;text-align:right;white-space:nowrap">${listDate(n)}</td>
         <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
           ${statusBadge}
@@ -1058,9 +1117,53 @@ function renderNewsTable(data) {
     }).join('');
   });
   tbody.innerHTML = html;
+  updateNewsSelection();
   // Update approval queue badge after rendering
   _updateApprovalBadge();
 }
+
+/** 27/12/2026, for the list of stories. */
+const listDate = n => {
+  const day = storyDate(n);
+  return day ? [day[2], day[1], day[0]].map(x => String(x).padStart(2, '0')).join('/') : '—';
+};
+
+// ── Several stories at once ───────────────────────────────────────
+const _picked = new Set();
+const _shownBoxes = () => [...document.querySelectorAll('#news-tbody input[type=checkbox]')];
+/** Stories no longer in the list are never acted on: only what is visible stays ticked. */
+function updateNewsSelection() {
+  const boxes = _shownBoxes(), shown = new Set(boxes.map(b => Number(b.value)));
+  for (const id of _picked) if (!shown.has(id)) _picked.delete(id);
+  document.getElementById('news-bulk-actions').hidden = !_picked.size;
+  document.getElementById('news-selected-count').textContent = `المحدد: ${_picked.size}`;
+  const all = document.getElementById('news-pick-all');
+  all.checked = boxes.length > 0 && _picked.size === boxes.length;
+  all.indeterminate = _picked.size > 0 && !all.checked;
+}
+window.pickNews = box => { _picked[box.checked ? 'add' : 'delete'](Number(box.value)); updateNewsSelection(); };
+window.pickAllNews = on => { _shownBoxes().forEach(b => { b.checked = on; _picked[on ? 'add' : 'delete'](Number(b.value)); }); updateNewsSelection(); };
+window.clearNewsSelection = () => window.pickAllNews(false);
+window.bulkComments = open => {
+  const list = newsData.filter(n => _picked.has(n.id) && (n.commentsEnabled !== false) !== open);
+  if (!_hasPerm('publish_articles')) return;
+  list.forEach(n => { n.commentsEnabled = open; _fbSetNews(n); });
+  _picked.clear(); saveAll(); filterNews(); showToast(open ? 'فُتحت التعليقات على الأخبار المحددة' : 'أُغلقت التعليقات على الأخبار المحددة');
+};
+window.bulkArchiveNews = () => {
+  const list = newsData.filter(n => _picked.has(n.id));
+  if (!_hasPerm('publish_articles') || !list.length || !confirm(`نقل ${list.length} أخبار إلى الأرشيف؟ تختفي من الموقع، ويمكنك إعادتها من «قائمة الاعتماد» ← «مؤرشف».`)) return;
+  list.forEach(n => { n.status = 'مؤرشف'; _auditStamp(n, 'archive'); _fbSetNews(n); });
+  _picked.clear(); saveAll(); filterNews(); showToast(`نُقل إلى الأرشيف: ${list.length}`);
+};
+window.bulkDeleteNews = () => {
+  const ids = [..._picked];
+  if (!_hasPerm('delete_articles') || !ids.length || !confirm(`حذف ${ids.length} أخبار نهائياً؟ لا يمكن التراجع. إن كنت قد تحتاجها لاحقاً فاختر الأرشفة.`)) return;
+  newsData.filter(n => _picked.has(n.id)).forEach(n => _auditStamp(n, 'delete'));
+  newsData = newsData.filter(n => !_picked.has(n.id));
+  ids.forEach(_fbDelNews);
+  _picked.clear(); saveAll(); filterNews(); showToast(`حُذفت: ${ids.length}`);
+};
 
 function filterNews(q) {
   // Read search input
@@ -1107,7 +1210,7 @@ function quickSetStatus(id, targetStatus) {
   renderApprovalQueue();
   _updateApprovalBadge();
   const wf = NEWS_WORKFLOW[targetStatus] || {};
-  showToast(`${wf.icon || '✅'} تم تغيير الحالة إلى: ${wf.label || targetStatus}`);
+  showToast(`تم تغيير الحالة إلى: ${wf.label || targetStatus}`);
 }
 window.quickSetStatus = quickSetStatus;
 
@@ -1116,10 +1219,10 @@ function _updateApprovalBadge() {
   const pending = newsData.filter(n => PENDING_STATUSES.includes(n.status));
   const badge = document.getElementById('approval-queue-badge');
   const navBadge = document.getElementById('news-pending-badge');
-  const totalPending = pending.length;
+  const totalPending = pending.length, waiting = totalPending + waitingSubmissions();
   if (badge) {
-    badge.textContent = totalPending;
-    badge.style.display = totalPending > 0 ? 'inline' : 'none';
+    badge.textContent = waiting;
+    badge.style.display = waiting > 0 ? 'inline' : 'none';
   }
   if (navBadge) {
     navBadge.textContent = totalPending > 0 ? totalPending : '!';
@@ -1134,7 +1237,7 @@ let _aqActiveTab = 'pending';
 function aqSetTab(tab) {
   _aqActiveTab = tab;
   // Update tab button styles
-  ['pending','approved','rejected','archived','log'].forEach(t => {
+  ['pending','readers','approved','rejected','archived','log'].forEach(t => {
     const btn = document.getElementById('aq-tab-' + t);
     if (!btn) return;
     if (t === tab) {
@@ -1150,7 +1253,7 @@ function aqSetTab(tab) {
 window.aqSetTab = aqSetTab;
 
 function renderApprovalQueue() {
-  if (!_hasPerm('review_articles') && !_hasPerm('approve_articles')) return;
+  if (!['review_articles', 'approve_articles', 'publish_articles', 'view_audit_log'].some(_hasPerm)) return;
 
   const canApprove  = _hasPerm('approve_articles');
   const canReview   = _hasPerm('review_articles');
@@ -1188,6 +1291,14 @@ function renderApprovalQueue() {
   const empty = document.getElementById('approval-queue-empty');
   const emptyMsg = document.getElementById('aq-empty-msg');
   if (!list) return;
+
+  // ── TAB: articles sent by readers (admin-submissions.js) ────
+  setCount('aq-count-readers', waitingSubmissions());
+  if (_aqActiveTab === 'readers') {
+    list.innerHTML = submissionsHtml() || '<p class="stats-empty">لا توجد مقالات من القراء. تصل إلى هنا من زر «شارك مقالتك» في الصفحة الرئيسية.</p>';
+    if (empty) empty.style.display = 'none';
+    return;
+  }
 
   // ── TAB: Activity Log ───────────────────────────────────────
   if (_aqActiveTab === 'log') {
@@ -1638,8 +1749,7 @@ function _syncStrips(oldTitle, n) {
 }
 
 function toggleNewsComments(id) {
-  // Change 1: backend permission guard — writers cannot toggle comments
-  if (!_hasPerm('publish_articles') && !_hasPerm('approve_articles') && !_hasPerm('manage_homepage')) {
+  if (!_hasPerm('publish_articles') && !_hasPerm('approve_articles')) {
     showToast('ليس لديك صلاحية التحكم في التعليقات');
     return;
   }
@@ -1673,7 +1783,7 @@ function editNews(id) {
       const wf = NEWS_WORKFLOW[n.status] || {};
       const lockMessages = {
         'قيد المراجعة': 'المقال قيد المراجعة حالياً — لا يمكن تعديله حتى يُرجعه المراجع',
-        'معتمد':        '✅ المقال معتمد — لا يمكن تعديله بعد الاعتماد',
+        'معتمد':        'المقال معتمد — لا يمكن تعديله بعد الاعتماد',
         'مجدول':        '🗓 المقال مجدول للنشر — لا يمكن تعديله',
         'منشور':        '🌐 المقال منشور — لا يمكن تعديله بعد النشر',
       };
@@ -1942,6 +2052,7 @@ async function _saveCats(items, from = null, to = null) {
       if (i + 400 > moved.length) batch.set(doc(_db, DB.SETTINGS, DB.S.CATS), { items });
       await batch.commit();
     }
+    siteChanged();
   } catch (e) {
     _fbWriteFailed('saveCats', e);
     if (e?.code !== 'permission-denied') showToast('تعذّر حفظ الأقسام. تحقق من اتصالك وحاول مرة أخرى');
@@ -2129,7 +2240,7 @@ function toggleLatest(id) {
   const l = latestData.find(x=>x.id===id); if(!l) return;
   l.status = l.status==='نشط'?'متوقف':'نشط';
   renderLatest(); saveAll(); renderNewsTable(newsData);
-  showToast(l.status==='نشط'?'✅ تم التفعيل':'⏸ تم الإيقاف');
+  showToast(l.status==='نشط'?'تم التفعيل':'تم الإيقاف');
 }
 function editLatest(id) {
   const l = latestData.find(x=>x.id===id); if(!l) return;
@@ -2198,7 +2309,7 @@ function renderBreaking() {
         <div class="actions" style="justify-content:flex-start;flex-wrap:nowrap;gap:4px">
           <button class="${escHtml(b.active?'btn-del':'btn-view')}"
             style="font-size:12px;padding:4px 8px;${escHtml(b.active?'background:color-mix(in srgb,var(--red) 10%,transparent);color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)':'background:color-mix(in srgb,var(--green) 10%,transparent);color:var(--green);border-color:color-mix(in srgb,var(--green) 30%,transparent)')}"
-            onclick="toggleBreakingItem(${toNum(b.id)})">${escHtml(b.active?'⏸ إيقاف':'▶ تفعيل')}</button>
+            onclick="toggleBreakingItem(${toNum(b.id)})">${escHtml(b.active?'إيقاف':'▶ تفعيل')}</button>
           <button class="btn-edit" style="font-size:12px;padding:4px 8px" onclick="editBreaking(${toNum(b.id)})">تعديل</button>
           <button class="btn-view" style="font-size:12px;padding:4px 8px;background:color-mix(in srgb,var(--brand) 8%,transparent);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 20%,transparent)" onclick="addToLatestById(${toNum(b.id)})">آخر</button>
           <button class="btn-del" style="font-size:12px;padding:4px 8px" onclick="askDelete('breaking',${toNum(b.id)},'الخبر العاجل')">حذف</button>
@@ -2223,7 +2334,7 @@ function toggleBreakingItem(id) {
   const b = breakingData.find(x=>x.id===id); if(!b) return;
   b.active = !b.active;
   renderBreaking(); saveAll(); renderNewsTable(newsData);
-  showToast(b.active?'🔴 تم تفعيل الخبر العاجل':'⏸ تم إيقاف الخبر');
+  showToast(b.active?'🔴 تم تفعيل الخبر العاجل':'تم إيقاف الخبر');
 }
 function editBreaking(id) {
   const b = breakingData.find(x=>x.id===id); if(!b) return;
@@ -2269,7 +2380,7 @@ function toggleBreakingMaster() {
   const badge = document.getElementById('breaking-nav-badge');
   if (badge) badge.style.display = (isOn && activeB.length>0) ? 'inline' : 'none';
   saveAll();
-  showToast(isOn?'🔴 تم تفعيل الشريط العاجل على الموقع':'⏸ تم إيقاف الشريط العاجل');
+  showToast(isOn?'🔴 تم تفعيل الشريط العاجل على الموقع':'تم إيقاف الشريط العاجل');
 }
 function saveDuration() {
   const val  = parseInt(document.getElementById('breaking-duration-val').value) || 5;
@@ -2283,76 +2394,8 @@ function saveDuration() {
 }
 
 // ─── EDITORS ──────────────────────────────────────────────────
-function renderEditors() {
-  const roleClass = r => r==='مدير'?'badge-admin':r==='محرر'?'badge-editor':'badge-writer';
-  const grid = document.getElementById('editors-grid');
-  if (!grid) return; // members are managed in rbac.html
-  grid.innerHTML = editorsData.map(e => `
-    <div class="editor-card" style="position:relative;${escHtml(e.active===false?'opacity:.55':'')}">
-      <div style="position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center">
-        <label class="toggle-switch" title="${escHtml(e.active===false?'غير نشط':'نشط')}">
-          <input type="checkbox" ${escHtml(e.active!==false?'checked':'')} onchange="toggleEditorActive(${toNum(e.id)},this.checked)">
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-      <div class="editor-avatar" style="background:${escHtml(e.color)}22;color:var(--text)">${escHtml(e.name[0])}</div>
-      <div class="editor-name">${escHtml(e.name)}</div>
-      <div class="editor-email" style="font-family:monospace;font-size:12px;margin-bottom:2px">👤 ${escHtml(e.user||'—')}</div>
-      <div class="editor-email">${escHtml(e.email)}</div>
-      <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
-        <span class="badge ${escHtml(roleClass(e.role))}">${escHtml(e.role)}</span>
-        <span class="badge" style="background:${escHtml(e.canAddNews!==false?'color-mix(in srgb,var(--green) 15%,transparent)':'color-mix(in srgb,var(--red) 15%,transparent)')};color:${escHtml(e.canAddNews!==false?'var(--green)':'var(--red)')};border:1px solid ${escHtml(e.canAddNews!==false?'color-mix(in srgb,var(--green) 30%,transparent)':'color-mix(in srgb,var(--red) 30%,transparent)')}">
-          ${escHtml(e.canAddNews!==false?'✅ يضيف أخبار':'🚫 لا يضيف')}
-        </span>
-      </div>
-      <div class="editor-stats">
-        <div class="editor-stat"><strong>${newsData.filter(n => n.author === e.name || (n.createdBy && n.createdBy === e.user)).length}</strong> مقال</div>
-        <div class="editor-stat"><strong>${escHtml(e.dept||'—')}</strong></div>
-      </div>
-      <div class="actions" style="justify-content:center;margin-top:8px">
-        <button class="btn-edit" onclick="editEditor(${toNum(e.id)})" style="font-size:12px">تعديل</button>
-        <button class="btn-secondary" onclick="toggleEditorNewsAccess(${toNum(e.id)})" style="font-size:12px;padding:5px 10px">
-          ${escHtml(e.canAddNews!==false?'🚫 إيقاف':'✅ تفعيل')} الأخبار
-        </button>
-        <button class="btn-del" onclick="askDelete('editor',${toNum(e.id)},'${escJs(e.name)}')" style="font-size:12px">حذف</button>
-      </div>
-    </div>`).join('');
-}
-
-function resetEditorForm() {
-  ['e-name','e-user','e-email'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
-  const cn=document.getElementById('e-can-news'); if(cn) cn.checked=true;
-  const ac=document.getElementById('e-active'); if(ac) ac.checked=true;
-  document.getElementById('e-edit-id').value='';
-  document.getElementById('editor-modal-title').textContent='إضافة محرر جديد';
-  // Rebuild allowed-cats checkbox list (none checked = all allowed)
-  _renderEditorCatsList([]);
-}
-
 // Render the per-editor cats checkbox list inside the editor modal.
 // `allowed` is an array of cat names to pre-check; empty = none pre-checked = all allowed.
-function _renderEditorCatsList(allowed) {
-  const list = document.getElementById('e-cats-list');
-  if (!list) return;
-  const cats = (typeof catsData !== 'undefined' && catsData && catsData.length)
-    ? catsData
-    : [];
-  if (!cats.length) {
-    list.innerHTML = '<div style="font-size:12px;color:var(--text-dim);grid-column:1/-1">لا توجد أقسام معرفة بعد. أضف أقساماً من صفحة "الأقسام والتصنيفات" أولاً.</div>';
-    return;
-  }
-  const set = new Set(allowed || []);
-  list.innerHTML = cats.map(c => {
-    const name = c.name || c;
-    const checked = set.has(name) ? 'checked' : '';
-    return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-muted);padding:4px 6px;border-radius:var(--radius)" onmouseover="this.style.background=\'var(--dark-4)\'" onmouseout="this.style.background=\'\'">' +
-      '<input type="checkbox" value="' + escHtml(name) + '" ' + escHtml(checked) + ' style="width:14px;height:14px;flex-shrink:0">' +
-      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(name) + '</span>' +
-      '</label>';
-  }).join('');
-}
-
-
 // ─── ANALYTICS ────────────────────────────────────────────────
 function loadAnalytics() {
   const pub      = newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر');
@@ -2376,7 +2419,6 @@ function loadAnalytics() {
   const recentNews = [...pub].sort((a,b) => Number(b.id||0)-Number(a.id||0)).slice(0, 8);
   const activityEl = document.getElementById('ov-activity-list');
   if (activityEl && recentNews.length) {
-    const icons = { 'منشور':'🟢', 'مسودة':'🟡', 'مقدم':'🟠', 'معتمد':'🟣' };
     activityEl.innerHTML = recentNews.map(n => `
       <div class="activity-item">
         <div class="activity-dot" style="background:var(--green)"></div>
@@ -2426,29 +2468,6 @@ function loadAnalytics() {
 // Members are created, edited and suspended in rbac.html, which talks to
 // Firebase Authentication. These remain only for old onclick handlers.
 function _openMembersPage() { window.open('rbac.html', '_blank', 'noopener'); }
-function toggleEditorActive()     { _openMembersPage(); }
-function toggleEditorNewsAccess() { _openMembersPage(); }
-function saveEditor()             { closeModal('editor-modal'); _openMembersPage(); }
-
-function editEditor(id) {
-  const e = editorsData.find(x=>x.id===id); if(!e) return;
-  document.getElementById('e-edit-id').value  = id;
-  document.getElementById('e-name').value     = e.name;
-  document.getElementById('e-user').value     = e.user;
-  document.getElementById('e-email').value    = e.email;
-  document.getElementById('e-role').value     = e.role;
-  document.getElementById('e-dept').value     = e.dept;
-  const canEl = document.getElementById('e-can-add-news');
-  const canEl2 = document.getElementById('e-can-news'); if (canEl2) canEl2.checked = e.canAddNews !== false;
-  const actEl = document.getElementById('e-active'); if (actEl) actEl.checked = e.active !== false;
-  const activeEl = document.getElementById('e-active');
-  if (activeEl) activeEl.checked = e.active !== false;
-  // Render allowed-cats checkboxes with this editor's saved selection
-  _renderEditorCatsList(Array.isArray(e.allowedCats) ? e.allowedCats : []);
-  document.getElementById('editor-modal-title').textContent = 'تعديل بيانات المحرر';
-  openModal('editor-modal');
-}
-
 function refreshAuthorSelect() {
   const sel = document.getElementById('n-author'); if(!sel) return;
   const cur = sel.value;
@@ -2532,10 +2551,8 @@ function savePageControl(key, value) {
   const controls = JSON.parse(localStorage.getItem('atq_site_buttons') || '{}');
   const idMap = {
     'search':      'search-box',
-    'lang':        'lang-btn',
     'theme':       'theme-btn',
     'subscribe':   'subscribe-btn',
-    'statsbar':    'stats-bar',
     'newsletter':  'site-newsletter',
     'hero':        'site-hero',
     'scrolltop':   'scroll-top',
@@ -2558,7 +2575,30 @@ function savePageControl(key, value) {
 }
 
 // ── The lists beside «المزيد من الأخبار» ──────────────────────────
-initVisitStats({ news: () => newsData, allowed: () => ['view_analytics', 'view_reports', 'view_audit_log'].some(_hasPerm) });
+initComments({ story: id => newsData.find(n => String(n.id) === String(id)), toast: showToast, allowed: () => _hasPerm('manage_comments') });
+initSubmissions({
+  can: _hasPerm, cats: _currentAllowedCats, toast: showToast,
+  newsRef: _newsDoc, edit: id => { window.openPage('news'); editNews(id); },
+  story: fields => {
+    const n = { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [] };
+    _auditStamp(n, 'create'); if (n.status === 'منشور') _auditStamp(n, 'publish');
+    return n;
+  },
+  add: n => { if (!newsData.some(x => x.id === n.id)) newsData.unshift(n); saveAll(); renderNewsTable(newsData); renderApprovalQueue(); },
+  changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); },
+});
+initImport({
+  apiKey: () => _getActiveApiKey() || '', toast: showToast,
+  cats: () => catsData.map(c => c.name).filter(Boolean),
+  openDraft: story => {
+    if (!_hasPerm('add_articles')) { showToast('ليس لديك صلاحية إضافة الأخبار'); return false; }
+    const n = { ...story, id: Date.now(), author: 'فريق التحرير', date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', status: 'مسودة', priority: 'عادي', thumbnail: '', imported: true };
+    _auditStamp(n, 'create'); newsData.unshift(n); _fbSetNews(n);
+    showNewsSubTab('main'); renderNewsTable(newsData); editNews(n.id);
+    return true;
+  },
+});
+initVisitStats({ news: () => newsData, allowed: () => _hasPerm('view_analytics') });
 initSideLists({
   read: () => _siteSettingsCache,
   save: list => _fbUpdateSite({ side_lists: list }),
@@ -2606,15 +2646,12 @@ function updateTickerSpeed(val) {
 }
 
 function saveSiteAppearance() {
-  const title     = document.getElementById('ctrl-site-title')?.value;
   const sub       = document.getElementById('ctrl-subscribe-text')?.value;
   const sectTitle = document.getElementById('ctrl-section-title')?.value;
   const nlTitle   = document.getElementById('ctrl-newsletter-title')?.value;
   const nlSub     = document.getElementById('ctrl-newsletter-sub')?.value;
-  if (title) localStorage.setItem('atq_site_title', title);
   if (sub)   localStorage.setItem('atq_subscribe_text', sub);
   const updates = {};
-  if (title)     updates.site_title       = title;
   if (sub)       updates.subscribe_text   = sub;
   if (sectTitle) updates.section_title    = sectTitle;
   if (nlTitle)   updates.newsletter_title = nlTitle;
@@ -2623,15 +2660,6 @@ function saveSiteAppearance() {
   showToast('تم حفظ المظهر');
 }
 
-
-function saveDurationFromCtrl() {
-  const val  = parseInt(document.getElementById('breaking-duration-val-ctrl').value) || 5;
-  const unit = parseInt(document.getElementById('breaking-duration-unit-ctrl').value) || 60;
-  const secs = val * unit;
-  localStorage.setItem('atq_breaking_duration', secs);
-  const label = unit===3600?'ساعة':unit===60?'دقيقة':'ثانية';
-  showToast('مدة الشريط العاجل: ' + val + ' ' + label);
-}
 
 function setSiteTheme(theme) {
   localStorage.setItem('atq_theme', theme);
@@ -2643,38 +2671,12 @@ function setSiteTheme(theme) {
   showToast(theme === 'light' ? 'السمة الفاتحة مفعّلة' : 'السمة الداكنة مفعّلة');
 }
 
-function setSiteLang(lang) {
-  localStorage.setItem('atq_lang', lang);
-  showToast(lang === 'ar' ? 'ع تم تعيين العربية كلغة افتراضية' : 'EN Set to English by default');
-}
-
-
-function resetAllControls() {
-  if (!confirm('هل تريد إعادة ضبط جميع إعدادات الصفحة للافتراضية؟')) return;
-  localStorage.removeItem('atq_site_buttons');
-  localStorage.removeItem('atq_ticker_visible');
-  localStorage.removeItem('atq_ticker_speed');
-  localStorage.removeItem('atq_site_title');
-  localStorage.removeItem('atq_subscribe_text');
-  localStorage.removeItem('atq_theme');
-  localStorage.removeItem('atq_lang');
-  loadPageControls();
-  showToast('تم إعادة ضبط جميع الإعدادات');
-}
-
-function syncBreakingShortcut(val) {
-  const tog = document.getElementById('breaking-master-toggle');
-  if (tog) { tog.checked = val; toggleBreakingMaster(); }
-}
-
 function loadPageControls() {
   const controls = JSON.parse(localStorage.getItem('atq_site_buttons')||'{}');
   const map = {
     'ctrl-search':    'search-box',
-    'ctrl-lang':      'lang-btn',
     'ctrl-theme':     'theme-btn',
     'ctrl-subscribe': 'subscribe-btn',
-    'ctrl-statsbar':  'stats-bar',
     'ctrl-newsletter':'site-newsletter',
     'ctrl-hero':      'site-hero',
     'ctrl-scrolltop': 'scroll-top',
@@ -2702,9 +2704,7 @@ function loadPageControls() {
   // Footer / site settings cache — must be declared FIRST
   const footerData = _siteSettingsCache || {};
 
-  const titleEl = document.getElementById('ctrl-site-title');
   const subEl   = document.getElementById('ctrl-subscribe-text');
-  if (titleEl) titleEl.value = localStorage.getItem('atq_site_title') || 'العلوم والتقنية';
   if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'النشرة البريدية';
   const sectEl = document.getElementById('ctrl-section-title');
   const nlTEl  = document.getElementById('ctrl-newsletter-title');
@@ -2716,45 +2716,26 @@ function loadPageControls() {
   // Footer fields — load from cache or localStorage
   const fd = document.getElementById('ctrl-footer-desc');
   const fc = document.getElementById('ctrl-footer-copy');
-  const ftw= document.getElementById('ctrl-footer-twitter');
-  const fli= document.getElementById('ctrl-footer-linkedin');
-  const fyt= document.getElementById('ctrl-footer-youtube');
-  const fig= document.getElementById('ctrl-footer-instagram');
   if (fd)  fd.value  = footerData.footer_desc      || localStorage.getItem('atq_footer_desc')      || '';
   if (fc)  fc.value  = footerData.footer_copy      || localStorage.getItem('atq_footer_copy')      || '© ٢٠٢٥ العلوم والتقنية · جميع الحقوق محفوظة';
-  if (ftw) ftw.value = footerData.footer_twitter   || localStorage.getItem('atq_footer_twitter')   || '';
-  if (fli) fli.value = footerData.footer_linkedin  || localStorage.getItem('atq_footer_linkedin')  || '';
-  if (fyt) fyt.value = footerData.footer_youtube   || localStorage.getItem('atq_footer_youtube')   || '';
-  if (fig) fig.value = footerData.footer_instagram || localStorage.getItem('atq_footer_instagram') || '';
-  // Load footer link URLs
-  const flinkIds = ['ai','devices','space','security','gaming','about','team','ads','privacy','contact','newsletter','podcast','popular','archive','reports'];
-  flinkIds.forEach(k => {
-    const el = document.getElementById('flink-' + k + '-url');
-    if (el) el.value = footerData['flink-' + k] || '';
-  });
   // Load ad banners
   loadAdBanners();
   // Render social media manager
   renderSocialMedia();
-  // Load stats bar values
-  loadStatsBar();
   // Render nav menu editor
   renderNavMenuEditor();
-  // Load login-screen customization fields
-  loadLoginScreenControls();
   // Load article interaction toggles
   loadInteractionToggles();
 }
 
 // ─── LOGIN SCREEN CUSTOMIZATION ───────────────────────────────────
 const _LOGIN_DEFAULTS = {
-  icon:       'ت',
   brand:      'العلوم والتقنية',
   title:      'تسجيل الدخول إلى لوحة التحكم',
   userLabel:  'البريد الإلكتروني',
   passLabel:  'كلمة المرور',
   button:     'دخول إلى لوحة التحكم',
-  error:      '❌ البريد الإلكتروني أو كلمة المرور غير صحيحة',
+  error:      'البريد الإلكتروني أو كلمة المرور غير صحيحة',
   hint:       ''
 };
 
@@ -2762,7 +2743,7 @@ const _LOGIN_DEFAULTS = {
 // and any saved hint that shows a login is dropped.
 const _OLD_LOGIN_TEXT = {
   userLabel: 'اسم المستخدم',
-  error:     '❌ اسم المستخدم أو كلمة المرور غير صحيحة',
+  error:     'اسم المستخدم أو كلمة المرور غير صحيحة',
 };
 function _cleanLoginScreen(saved) {
   const s = { ...(saved || {}) };
@@ -2775,7 +2756,6 @@ function _cleanLoginScreen(saved) {
 function loadLoginScreenControls() {
   const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-  set('ctrl-login-icon',       s.icon       || _LOGIN_DEFAULTS.icon);
   set('ctrl-login-brand',      s.brand      || _LOGIN_DEFAULTS.brand);
   set('ctrl-login-title',      s.title      || _LOGIN_DEFAULTS.title);
   set('ctrl-login-user-label', s.userLabel  || _LOGIN_DEFAULTS.userLabel);
@@ -2788,7 +2768,6 @@ function loadLoginScreenControls() {
 function saveLoginScreen() {
   const get = id => (document.getElementById(id)?.value || '');
   const payload = {
-    icon:      get('ctrl-login-icon')       || _LOGIN_DEFAULTS.icon,
     brand:     get('ctrl-login-brand')      || _LOGIN_DEFAULTS.brand,
     title:     get('ctrl-login-title')      || _LOGIN_DEFAULTS.title,
     userLabel: get('ctrl-login-user-label') || _LOGIN_DEFAULTS.userLabel,
@@ -2811,7 +2790,6 @@ function saveLoginScreen() {
 function applyLoginScreenFromCache() {
   const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
   const setText = (id, txt) => { const el = document.getElementById(id); if (el && txt) el.textContent = txt; };
-  if (s.icon !== 'ت') setText('login-logo-icon', s.icon); // the letter was the logo before the drawing
   setText('login-logo-text',   s.brand);
   setText('login-title-text',  s.title);
   setText('login-user-label',  s.userLabel);
@@ -2827,23 +2805,13 @@ function applyLoginScreenFromCache() {
 function saveFooterSettings() {
   const desc      = document.getElementById('ctrl-footer-desc')?.value      || '';
   const copy      = document.getElementById('ctrl-footer-copy')?.value      || '';
-  const twitter   = document.getElementById('ctrl-footer-twitter')?.value   || '';
-  const linkedin  = document.getElementById('ctrl-footer-linkedin')?.value  || '';
-  const youtube   = document.getElementById('ctrl-footer-youtube')?.value   || '';
-  const instagram = document.getElementById('ctrl-footer-instagram')?.value || '';
 
   // Cache locally
   localStorage.setItem('atq_footer_desc',      desc);
   localStorage.setItem('atq_footer_copy',       copy);
-  localStorage.setItem('atq_footer_twitter',    twitter);
-  localStorage.setItem('atq_footer_linkedin',   linkedin);
-  localStorage.setItem('atq_footer_youtube',    youtube);
-  localStorage.setItem('atq_footer_instagram',  instagram);
 
   // Push to Firebase so index.html picks it up instantly
-  _fbUpdateSite({ footer_desc: desc, footer_copy: copy,
-    footer_twitter: twitter, footer_linkedin: linkedin,
-    footer_youtube: youtube, footer_instagram: instagram });
+  _fbUpdateSite({ footer_desc: desc, footer_copy: copy });
 
   showToast('تم حفظ إعدادات الفوتر');
 }
@@ -2924,23 +2892,6 @@ function _updateApiStatus() {
   if (ind) ind.style.background = active ? 'var(--green)' : 'var(--text-dim)';
   if (txt) txt.textContent = active ? `مفتاح API نشط (${active.substring(0,10)}...)` : 'لم يتم تعيين مفتاح API بعد — الاستيراد غير متاح';
 }
-async function testApiKey() {
-  const key = _getActiveApiKey();
-  if (!key) { showToast('أضف مفتاحاً أولاً'); return; }
-  showToast('جاري اختبار الاتصال...');
-  try {
-    const r = await fetch('/api/anthropic', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
-      body: JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:10,messages:[{role:'user',content:'hi'}]})
-    });
-    const d = await r.json();
-    if (d.content) showToast('مفتاح API يعمل بنجاح');
-    else showToast('خطأ: ' + (d.error?.message || 'رد غير متوقع'));
-  } catch(e) { showToast('فشل الاتصال: ' + e.message); }
-}
-
-
 // ─── DYNAMIC SOCIAL MEDIA MANAGER ────────────────────────────────
 function _getSocialMedia() {
   const SOCIAL_DEFAULTS = [
@@ -3006,52 +2957,8 @@ function _saveSocialMedia(socials) {
   showToast('تم حفظ حسابات التواصل');
 }
 
-function saveFooterLinks() {
-  const ids = ['ai','devices','space','security','gaming','about','team','ads','privacy','contact','newsletter','podcast','popular','archive','reports'];
-  const updates = {};
-  ids.forEach(k => {
-    const el = document.getElementById('flink-' + k + '-url');
-    if (el && el.value) updates['flink-' + k] = el.value;
-  });
-  if (Object.keys(updates).length) _fbUpdateSite(updates);
-}
-
-
 // ─── DISABLE/ENABLE ALL COMMENTS ─────────────────────────────────
-function disableAllComments() {
-  if (!confirm('إيقاف التعليقات من جميع الأخبار؟')) return;
-  newsData.forEach(n => { n.commentsEnabled = false; _fbSetNews(n); });
-  saveAll(); renderNewsTable(newsData);
-  showToast('تم إيقاف التعليقات من جميع الأخبار');
-}
-function enableAllComments() {
-  newsData.forEach(n => { n.commentsEnabled = true; _fbSetNews(n); });
-  saveAll(); renderNewsTable(newsData);
-  showToast('تم تفعيل التعليقات لجميع الأخبار');
-}
-
 // ─── STATS BAR ────────────────────────────────────────────────────
-function saveStatsBar() {
-  const stats = [];
-  for (let i=1; i<=4; i++) {
-    const val = document.getElementById('stat-val-'+i)?.value || '';
-    const lbl = document.getElementById('stat-lbl-'+i)?.value || '';
-    stats.push({val, lbl});
-  }
-  _fbUpdateSite({ stats_bar: stats });
-  showToast('تم حفظ الإحصائيات');
-}
-function loadStatsBar() {
-  const stats = _siteSettingsCache?.stats_bar;
-  if (!stats || !stats.length) return;
-  stats.forEach((s, i) => {
-    const vi = document.getElementById('stat-val-'+(i+1));
-    const li = document.getElementById('stat-lbl-'+(i+1));
-    if (vi) vi.value = s.val || '';
-    if (li) li.value = s.lbl || '';
-  });
-}
-
 // ─── NAV MENU EDITOR ──────────────────────────────────────────────
 const _defaultNavItems = [{ label:'الرئيسية', cat:'الكل', type:'home' }];
 
@@ -3084,8 +2991,6 @@ function renderNavMenuEditor() {
   if (idNav) idNav.innerHTML = html;
 }
 // Alias used when the identity page opens
-function renderIdentityNavMenu() { renderNavMenuEditor(); }
-
 function addNavMenuItem() {
   const items = _getNavItems();
   items.push({label:'رابط جديد', cat:'', type:'url'});
@@ -3223,102 +3128,16 @@ function removeLogoImage() {
 }
 
 // ─── LAYOUT SETTINGS (hero height + ad banner heights) ─────────────
-const _LAYOUT_DEFAULTS = {
-  heroHeight:      500,
-  heroSideHeight:  500,
-  heroSideCount:   4,
-  heroSideWidth:   340,
-  heroSideThumbSize: 88,
-  sidebarCatColored: true,
-  sidebarCatShape:   'pill',
-  adTopHeight:     null,
-  adBottomHeight:  null,
-  adGridHeight:    null,
-  adArticleHeight: null,
-  adAllnewsHeight: null,
-};
-
-function loadLayoutSettings() {
-  const l = (_siteSettingsCache && _siteSettingsCache.layout) || {};
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); };
-  set('id-hero-main-h',      l.heroHeight     != null ? l.heroHeight     : _LAYOUT_DEFAULTS.heroHeight);
-  set('id-hero-side-h',      l.heroSideHeight != null ? l.heroSideHeight : _LAYOUT_DEFAULTS.heroSideHeight);
-  set('id-hero-side-count',  l.heroSideCount  != null ? l.heroSideCount  : _LAYOUT_DEFAULTS.heroSideCount);
-  set('id-hero-side-w',      l.heroSideWidth  != null ? l.heroSideWidth  : _LAYOUT_DEFAULTS.heroSideWidth);
-  set('id-hero-side-thumb',  l.heroSideThumbSize != null ? l.heroSideThumbSize : _LAYOUT_DEFAULTS.heroSideThumbSize);
-  // Sidebar category chip
-  const colEl = document.getElementById('id-sidebar-cat-colored');
-  if (colEl) colEl.checked = (l.sidebarCatColored !== false);
-  const shape = l.sidebarCatShape || _LAYOUT_DEFAULTS.sidebarCatShape;
-  const shapeEl = document.querySelector(`input[name="id-sidebar-cat-shape"][value="${shape}"]`);
-  if (shapeEl) shapeEl.checked = true;
-  set('id-ad-top-h',      l.adTopHeight);
-  set('id-ad-bottom-h',   l.adBottomHeight);
-  set('id-ad-grid-h',     l.adGridHeight);
-  set('id-ad-article-h',  l.adArticleHeight);
-  set('id-ad-allnews-h',  l.adAllnewsHeight);
-}
-
-function saveLayoutSettings() {
-  const num = id => {
-    const v = document.getElementById(id)?.value;
-    if (v === '' || v == null) return null;
-    const n = Number(v);
-    return isNaN(n) ? null : n;
-  };
-  const clamp = (v, min, max, def) => {
-    if (v == null) return def;
-    if (v < min) return min;
-    if (v > max) return max;
-    return v;
-  };
-  const payload = {
-    heroHeight:      num('id-hero-main-h')  ?? _LAYOUT_DEFAULTS.heroHeight,
-    heroSideHeight:  num('id-hero-side-h')  ?? num('id-hero-main-h') ?? _LAYOUT_DEFAULTS.heroSideHeight,
-    heroSideCount:   clamp(num('id-hero-side-count'), 1, 6, _LAYOUT_DEFAULTS.heroSideCount),
-    heroSideWidth:   clamp(num('id-hero-side-w'),   240, 500, _LAYOUT_DEFAULTS.heroSideWidth),
-    heroSideThumbSize: clamp(num('id-hero-side-thumb'), 48, 140, _LAYOUT_DEFAULTS.heroSideThumbSize),
-    sidebarCatColored: !!(document.getElementById('id-sidebar-cat-colored')?.checked),
-    sidebarCatShape:   (document.querySelector('input[name="id-sidebar-cat-shape"]:checked')?.value) || _LAYOUT_DEFAULTS.sidebarCatShape,
-    adTopHeight:     num('id-ad-top-h'),
-    adBottomHeight:  num('id-ad-bottom-h'),
-    adGridHeight:    num('id-ad-grid-h'),
-    adArticleHeight: num('id-ad-article-h'),
-    adAllnewsHeight: num('id-ad-allnews-h'),
-  };
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.layout = payload;
-  _fbUpdateSite({ layout: payload });
-  if (!window._layoutToastTimer) window._layoutToastTimer = null;
+// Height of the main story on the home page.
+const HERO_HEIGHT = 500;
+const loadLayoutSettings = () => { document.getElementById('id-hero-main-h').value = _siteSettingsCache?.layout?.heroHeight || HERO_HEIGHT; };
+window.saveLayoutSettings = (height = Number(document.getElementById('id-hero-main-h').value)) => {
+  if (!(height >= 300 && height <= 900)) return; // still typing
+  _fbUpdateSite({ layout: { heroHeight: height } });
   clearTimeout(window._layoutToastTimer);
-  window._layoutToastTimer = setTimeout(() => showToast('تم حفظ التخطيط'), 900);
-}
-
-function alignHeroHeights() {
-  const mainEl = document.getElementById('id-hero-main-h');
-  const sideEl = document.getElementById('id-hero-side-h');
-  if (!mainEl || !sideEl) return;
-  const targetH = Number(mainEl.value) || _LAYOUT_DEFAULTS.heroHeight;
-  mainEl.value = targetH;
-  sideEl.value = targetH;
-  saveLayoutSettings();
-  showToast('⇅ تمت المحاذاة — الشريط الجانبي يطابق الخبر الرئيسي الآن');
-}
-
-function restoreHeroDefaults() {
-  const mainEl  = document.getElementById('id-hero-main-h');
-  const sideEl  = document.getElementById('id-hero-side-h');
-  const countEl = document.getElementById('id-hero-side-count');
-  const widthEl = document.getElementById('id-hero-side-w');
-  const thumbEl = document.getElementById('id-hero-side-thumb');
-  if (mainEl)  mainEl.value  = _LAYOUT_DEFAULTS.heroHeight;
-  if (sideEl)  sideEl.value  = _LAYOUT_DEFAULTS.heroSideHeight;
-  if (countEl) countEl.value = _LAYOUT_DEFAULTS.heroSideCount;
-  if (widthEl) widthEl.value = _LAYOUT_DEFAULTS.heroSideWidth;
-  if (thumbEl) thumbEl.value = _LAYOUT_DEFAULTS.heroSideThumbSize;
-  saveLayoutSettings();
-  showToast('تم استعادة تخطيط Hero الافتراضي');
-}
+  window._layoutToastTimer = setTimeout(() => showToast('تم حفظ ارتفاع الخبر الرئيسي'), 900);
+};
+window.restoreHeroDefaults = () => { window.saveLayoutSettings(HERO_HEIGHT); loadLayoutSettings(); };
 
 // ─── MAINTENANCE MODE ─────────────────────────────────────────────
 const _MAINT_DEFAULTS = {
@@ -3404,15 +3223,6 @@ window.handleMaintImageUpload = handleMaintImageUpload;
 window.clearMaintImage        = clearMaintImage;
 window.restoreMaintDefaults   = restoreMaintDefaults;
 window.loadMaintenance        = loadMaintenance;
-
-function restoreAdHeightDefaults() {
-  ['id-ad-top-h','id-ad-bottom-h','id-ad-grid-h','id-ad-article-h','id-ad-allnews-h'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.value = '';
-  });
-  saveLayoutSettings();
-  showToast('تم إعادة ضبط ارتفاعات البانرات');
-}
-
 
 // ─── SUBSCRIBERS ─────────────────────────────────────────────────
 let _subscribersData = [];
@@ -3744,12 +3554,12 @@ function exportSubscribers() {
 
 // ─── FOOTER COLUMN EDITOR ─────────────────────────────────────────
 const _defaultFooterCompany = [
-  {id:1, label:'من نحن',           icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:2, label:'فريق التحرير',     icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:6, label:'سياسة التحرير',    icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:7, label:'التصحيحات',        icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:3, label:'أعلن معنا',        icon:'',  url:'', active:true, content:'', commentsEnabled:false},
-  {id:4, label:'سياسة الخصوصية',  icon:'',  url:'', active:true, content:'', commentsEnabled:false},
+  {id:1, label:'من نحن',           icon:'',  url:'', active:true, content:''},
+  {id:2, label:'فريق التحرير',     icon:'',  url:'', active:true, content:''},
+  {id:6, label:'سياسة التحرير',    icon:'',  url:'', active:true, content:''},
+  {id:7, label:'التصحيحات',        icon:'',  url:'', active:true, content:''},
+  {id:3, label:'أعلن معنا',        icon:'',  url:'', active:true, content:''},
+  {id:4, label:'سياسة الخصوصية',  icon:'',  url:'', active:true, content:''},
   {id:5, label:'تواصل معنا',       icon:'',  url:'', active:true},
 ];
 const _defaultFooterMore = [
@@ -3840,10 +3650,6 @@ function renderFooterColEditor(col) {
             oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'content',this.innerHTML)"
             style="width:100%;min-height:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-top:none;border-radius:0 0 8px 8px;padding:10px;font-family:inherit;font-size:13px;color:var(--text);outline:none;direction:rtl;line-height:1.6">${cleanHtml(item.content||'')}</div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-muted)">
-          <input type="checkbox" ${escHtml(item.commentsEnabled?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'commentsEnabled',this.checked)">
-          تفعيل التعليقات على هذه الصفحة
-        </label>
         <button onclick="saveFooterCol('${escJs(col)}')" class="btn-primary" style="font-size:12px;align-self:flex-end">حفظ</button>
       </div>
     </details>`).join('');
@@ -3866,12 +3672,10 @@ function updateFooterLink(col, i, field, val) {
   if (items[i]) items[i][field] = val;
   _cacheFooterCol(col, items);
   // Auto-save immediately for toggles (no need to click save button)
-  if (field === 'active' || field === 'commentsEnabled') {
+  if (field === 'active') {
     const key = col === 'company' ? 'footer_company' : 'footer_more';
     _fbUpdateSite({[key]: items});
-    showToast(field === 'active'
-      ? (val ? 'تم تفعيل الرابط' : 'تم إيقاف الرابط')
-      : (val ? 'تعليقات مفعّلة' : 'تعليقات مغلقة'));
+    showToast(val ? 'تم تفعيل الرابط' : 'تم إيقاف الرابط');
     return;
   }
   // Debounce auto-save for text inputs (icon/label/url/content/descStyle) so user doesn't need to click save
@@ -3901,9 +3705,6 @@ function saveFooterCol(col) {
   showToast('تم حفظ الروابط');
 }
 
-// Load footer editors when page opens
-const _origShowPage = window.showPage || function(){};
-// Patched in showPage below
 
 // ─── ADS MANAGER ──────────────────────────────────────────────────
 const ADS_CONFIG = [
@@ -4372,10 +4173,9 @@ function buildChart() {
   });
   const byKey = new Map(days.map(d => [d.key, d]));
   newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر').forEach(n => {
-    const raw = String(n.date || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    const parts = raw.split(/[\/\-\.]/).map(x => parseInt(x, 10));
-    if (parts.length < 3) return;
-    const [y, m, d] = parts[0] > 31 ? parts : [parts[2], parts[1], parts[0]];
+    const date = storyDate(n);
+    if (!date) return;
+    const [y, m, d] = date;
     const day = byKey.get(keyOf(y, m, d));
     if (day) day.count++;
   });
@@ -4418,7 +4218,7 @@ async function changeAdminPassword() {
 
   if (!current) { show(errEl, '⚠️ أدخل كلمة المرور الحالية'); return; }
   if (newPw.length < MIN_PASSWORD) { show(errEl, `⚠️ كلمة المرور الجديدة يجب أن تكون ${MIN_PASSWORD} أحرف على الأقل`); return; }
-  if (newPw !== confirm) { show(errEl, '❌ كلمة المرور الجديدة غير متطابقة'); return; }
+  if (newPw !== confirm) { show(errEl, 'كلمة المرور الجديدة غير متطابقة'); return; }
 
   try { await changeOwnPassword(current, newPw); }
   catch(e) { show(errEl, isBadCredentials(e) ? 'كلمة المرور الحالية غير صحيحة' : authMessage(e)); return; }
@@ -4430,7 +4230,7 @@ async function changeAdminPassword() {
   const bar = document.getElementById('pw-bar');
   if (bar) { bar.style.width='0'; bar.style.height='0'; }
 
-  show(okEl, '✅ تم تحديث كلمة المرور بنجاح! استخدمها في تسجيل الدخول القادم.');
+  show(okEl, 'تم تحديث كلمة المرور بنجاح! استخدمها في تسجيل الدخول القادم.');
   showToast('تم تحديث كلمة المرور');
 }
 
@@ -4475,634 +4275,21 @@ function rteInsertVideo() {
     </div>`);
 }
 
-function rteInsertChart() {
-  const types = {1:'أعمدة',2:'دائري',3:'خطي'};
-  const t = prompt('نوع الرسم البياني:\n1. أعمدة\n2. دائري\n3. خطي\nأدخل رقماً:');
-  if (!t || !types[t]) return;
-  const id = 'chart_' + Date.now();
-  // Simple SVG bar chart placeholder
-  const chartHtml = `<div style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:20px;margin:12px 0;text-align:center;min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">
-    <div style="font-size:13px;color:var(--text-muted)">رسم بياني من نوع: ${escHtml(types[t])}</div>
-    <div style="font-size:12px;color:var(--text-dim)">[سيظهر الرسم البياني هنا عند النشر]</div>
-  </div>`;
-  document.getElementById('rte-editor').focus();
-  document.execCommand('insertHTML', false, chartHtml);
-}
-
 function rteInsertDivider() {
   document.getElementById('rte-editor').focus();
   document.execCommand('insertHTML',false,'<hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:16px 0">');
 }
-// ─── AI NEWS GENERATION ───────────────────────────────────────
-let aiNewsData = [];
-
-function toggleAIContent(id) {
-  var el  = document.getElementById('ai-full-' + id);
-  var btn = document.getElementById('ai-expand-' + id);
-  if (!el) return;
-  if (el.style.display === 'none') {
-    el.style.display = 'block';
-    if (btn) btn.textContent = 'إخفاء المحتوى';
-  } else {
-    el.style.display = 'none';
-    if (btn) btn.textContent = 'عرض المحتوى الكامل';
-  }
-}
-
-function loadAINews() {
-  try { aiNewsData = JSON.parse(localStorage.getItem('atq_ai_news')) || []; } catch(e) { aiNewsData = []; }
-}
-function saveAINews() { localStorage.setItem('atq_ai_news', JSON.stringify(aiNewsData)); }
-
-function renderAINews() {
-  loadAINews();
-  const list   = document.getElementById('ai-news-list');
-  const empty  = document.getElementById('ai-empty-state');
-  const pCount = document.getElementById('ai-pending-count');
-  const aCount = document.getElementById('ai-approved-count');
-  const rCount = document.getElementById('ai-rejected-count');
-  const badge  = document.getElementById('ai-pending-badge');
-
-  const pending  = aiNewsData.filter(n=>n.aiStatus==='pending');
-  const approved = aiNewsData.filter(n=>n.aiStatus==='approved');
-  const rejected = aiNewsData.filter(n=>n.aiStatus==='rejected');
-
-  if(pCount)  pCount.textContent  = pending.length;
-  if(aCount)  aCount.textContent  = approved.length;
-  if(rCount)  rCount.textContent  = rejected.length;
-  if(badge)   badge.style.display = pending.length > 0 ? 'inline' : 'none';
-
-  const showItems = aiNewsData.filter(n=>n.aiStatus!=='rejected' || n._showRejected);
-  if (!showItems.length) { if(list) list.innerHTML=''; if(empty) empty.style.display='block'; return; }
-  if(empty) empty.style.display='none';
-  if(!list) return;
-
-  list.innerHTML = aiNewsData.map(n => {
-    const cls      = n.aiStatus==='approved'?'approved':n.aiStatus==='rejected'?'rejected':'';
-    const badgeCls = 'ai-badge-' + n.aiStatus;
-    const badgeTxt = n.aiStatus==='pending'?'⏳ بانتظار الموافقة':n.aiStatus==='approved'?'✅ تمت الموافقة':'🗑 مرفوض';
-    const hasContent = n.content && n.content.trim().length > 20;
-    return '<div class="ai-card ' + escHtml(cls) + '" id="aicard-' + escHtml(n.id) + '">' +
-      '<div class="ai-card-head">' +
-        '<span class="ai-badge ' + escHtml(badgeCls) + '">' + escHtml(badgeTxt) + '</span>' +
-        '<div style="flex:1">' +
-          '<div class="ai-card-title">' + escHtml(n.title) + '</div>' +
-          '<div class="ai-card-meta">' +
-            '<span>📁 ' + escHtml(n.cat) + '</span>' +
-            '<span>📅 ' + escHtml(n.date) + '</span>' +
-            '<span>✍️ ' + (escHtml(n.author||'فريق التحرير')) + '</span>' +
-            '<span style="opacity:0.4;font-size:12px">AI</span>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="ai-card-body">' + (cleanHtml(n.excerpt||'')) + '</div>' +
-      (hasContent ? (
-        '<div class="ai-card-full-content" id="ai-full-' + escHtml(n.id) + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
-          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
-        '</div>' +
-        '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleAIContent(' + toNum(n.id) + ')" id="ai-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">عرض المحتوى الكامل</button>' +
-        '</div>'
-      ) : '') +
-      '<div class="ai-card-foot">' +
-        (n.aiStatus==='pending' ?
-          '<button class="btn-approve" onclick="approveAI(' + toNum(n.id) + ')">موافقة ونشر</button>' +
-          '<button class="btn-approve" style="background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="editAIandApprove(' + toNum(n.id) + ')">تعديل ونشر</button>' +
-          '<button class="btn-reject" onclick="rejectAI(' + toNum(n.id) + ')">رفض</button>'
-        : n.aiStatus==='approved' ?
-          '<span style="font-size:12px;color:var(--green)">تم نشره في الأخبار</span>' +
-          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoApproveAI(' + toNum(n.id) + ')">↩ إلغاء النشر</button>'
-        :
-          '<span style="font-size:12px;color:var(--text-dim)">تم رفض هذا الخبر</span>' +
-          '<button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-right:auto" onclick="restoreAI(' + toNum(n.id) + ')">↩ استعادة</button>'
-        ) +
-      '</div>' +
-    '</div>';
-  }).join('');
-}
-
-const AI_TOPICS = [
-  {cat:'الذكاء الاصطناعي',    topics:['نموذج لغوي جديد','تطبيق رؤية حاسوبية','اختراق في معالجة اللغة','روبوت ذكي جديد','نظام توصية متقدم']},
-  {cat:'الهواتف والأجهزة',    topics:['هاتف ذكي جديد','ساعة ذكية متطورة','سماعات لاسلكية','شاشة قابلة للطي','بطارية ثورية']},
-  {cat:'الفضاء',              topics:['مهمة فضائية','اكتشاف كوكب جديد','صاروخ قابل للإعادة','مركبة مريخية','تلسكوب متطور']},
-  {cat:'العلوم',              topics:['اكتشاف أثري','تجربة فيزيائية','دراسة في علم الأحياء','مادة جديدة','بحث في الكيمياء']},
-  {cat:'الصحة والطب',         topics:['لقاح جديد','تجربة سريرية','علاج جيني','جهاز طبي','دراسة عن النوم']},
-  {cat:'البيئة والمناخ',      topics:['تقرير عن المناخ','طاقة متجددة','حماية الأنواع المهددة','جودة الهواء','المحيطات']},
-  {cat:'الأمن الرقمي',        topics:['ثغرة أمنية خطيرة','هجوم إلكتروني','تشفير كمي','أداة حماية جديدة','اختراق بيانات']},
-  {cat:'الشركات والأعمال',    topics:['استثمار تقني ضخم','اندماج شركتين','إطلاق منتج جديد','نمو قياسي','صفقة استحواذ']},
-  {cat:'السيارات الكهربائية', topics:['سيارة كهربائية جديدة','شبكة شحن متطورة','بطارية صلبة الحالة','سيارة ذاتية القيادة','توربوشارج سريع']},
-  {cat:'الروبوتات',            topics:['روبوت جراحي','روبوت صناعي','روبوت منزلي','ذراع آلية','روبوت استكشافي']},
-  {cat:'ألعاب الفيديو',       topics:['إطلاق لعبة جديدة','منصة ألعاب سحابية','نظارة واقع افتراضي','بطولة عالمية','محرك رسوميات جديد']},
-];
-
-const COMPANIES = ['غوغل','آبل','مايكروسوفت','أمازون','ميتا','تسلا','سامسونج','نفيديا','OpenAI','DeepMind','Anthropic','باحثون يابانيون','جامعة MIT','مركز أبحاث أوروبي'];
-const ACTIONS   = ['تُطلق','تعلن عن','تكشف','تطور','تختبر','تستعرض','تُقدّم','تُوقّع على'];
-const IMPACTS   = ['في خطوة تُعدّ الأبرز هذا العام','مما يمثل قفزة نوعية في المجال','في إنجاز يُعيد رسم خارطة الصناعة','بتمويل يتجاوز مليار دولار','بعد سنوات من البحث والتطوير'];
-
-function genTitle(topic, company, action) {
-  return `${company} ${action} ${topic} ${IMPACTS[Math.floor(Math.random()*IMPACTS.length)]}`;
-}
-function genExcerpt(title, cat) {
-  const bodies = [
-    `أعلنت ${title.split(' ')[0]} عن إنجاز جديد في مجال ${cat}، يمثل هذا التطور نقلة نوعية في القطاع وسيكون له تأثير واسع على المستخدمين والشركات على حد سواء خلال الفترة القادمة.`,
-    `كشفت المصادر المطلعة عن تفاصيل مثيرة تتعلق بـ${cat}، حيث يُتوقع أن تُحدث هذه التطورات ثورة في طريقة تعامل الناس مع التكنولوجيا في حياتهم اليومية.`,
-    `تشير أحدث التقارير إلى تقدم ملحوظ في مجال ${cat}، وسط توقعات بأن تنعكس نتائج هذه التطورات على المنافسة السوقية وتوجهات الصناعة العالمية.`,
-  ];
-  return bodies[Math.floor(Math.random()*bodies.length)];
-}
-
-
-const SECTION_HEADERS = ['أبرز التفاصيل','ماذا يعني هذا؟','ردود الفعل','التوقعات المستقبلية','الخلاصة'];
-
-function genRichContent(title, cat, excerpt, company, topic) {
-  var para1 = excerpt || title;
-  var para2 = 'يأتي هذا التطور في سياق سباق محموم تشهده صناعة ' + cat + ' على مستوى العالم، إذ تتنافس كبرى الشركات على تحقيق اختراقات تقنية تُعزّز مكانتها في سوق بات يُقدَّر بأكثر من تريليون دولار. وتتصدّر ' + company + ' هذا المشهد بعد سلسلة من الاستثمارات الضخمة التي ضختها في بنيتها البحثية والتطويرية خلال السنوات الأخيرة.';
-  var para3 = 'على الصعيد التقني، تكشف المعطيات المتوفرة أن ' + topic + ' تمثّل نقلةً نوعيةً حقيقية قياساً بما كان متاحاً من حلول سابقة. وقد تمكّن الباحثون من تجاوز عقبات ظلّت تُعيق التقدم في هذا المجال لسنوات، مما أفضى إلى منتج يُلبّي احتياجات المستخدمين بكفاءة غير مسبوقة.';
-  var allQuotes = [
-    '"ما حقّقناه اليوم لم يكن ممكناً قبل عامين — إنه نتاج سنوات من البحث المتواصل"',
-    '"هذا التطور يُعيد تعريف ما يمكن أن تفعله التكنولوجيا لصالح الإنسان"',
-    '"نحن أمام فجر حقيقي في عالم ' + cat + ' — الأفضل لا يزال قادماً"'
-  ];
-  var quote = allQuotes[Math.floor(Math.random() * allQuotes.length)];
-  var para4 = 'وقد أثار الإعلان ردود فعل واسعة في الأوساط التقنية والأكاديمية، حيث أشاد كثير من الخبراء بما وصفوه قفزةً حقيقيةً إلى الأمام، في حين سارعت شركات منافسة إلى إعلان خططها للرد. وتُشير التقارير إلى أن عدة مؤسسات بحثية دولية بارزة تعكف حالياً على دراسة الانعكاسات العلمية والعملية لهذا التطور.';
-  var para5 = 'على صعيد التأثيرات المتوقعة، يرى المحللون أن ' + topic + ' ستُحدث تحولاً ملموساً في قطاعات التعليم والصحة والصناعة على المدى المتوسط. وتتوقع تقديرات صادرة عن مؤسسات متخصصة أن يمتد تبنّي هذه التقنية ليشمل أكثر من 40 دولة بحلول نهاية العقد الحالي.';
-  var para6 = 'وفي ضوء هذه التطورات، يبدو جلياً أن وتيرة الابتكار في قطاع ' + cat + ' لن تتراجع في المدى المنظور. ويُوصي الخبراء المستثمرين والمؤسسات والأفراد على حدٍّ سواء بمتابعة هذا الملف عن كثب، إذ قد يكون ما نشهده اليوم مجرد البداية لثورة تقنية ستُغيّر كثيراً من المفاهيم السائدة.';
-
-  return '<p>' + para1 + '</p>' +
-    '<h2>أبرز التفاصيل</h2>' +
-    '<p>' + para2 + '</p>' +
-    '<p>' + para3 + '</p>' +
-    '<blockquote>' + quote + '</blockquote>' +
-    '<h2>ردود الفعل والتداعيات</h2>' +
-    '<p>' + para4 + '</p>' +
-    '<h2>التأثيرات المتوقعة</h2>' +
-    '<p>' + para5 + '</p>' +
-    '<h2>الخلاصة</h2>' +
-    '<p>' + para6 + '</p>';
-}
-
-function generateAINews() {
-  const list = document.getElementById('ai-news-list');
-  if(list) list.innerHTML = `<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">جاري توليد الأخبار بالذكاء الاصطناعي...</div></div>`;
-  document.getElementById('ai-empty-state').style.display = 'none';
-
-  setTimeout(() => {
-    loadAINews();
-    const count = 5 + Math.floor(Math.random()*4);  // 5–8 news items
-    const today = new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'});
-    const newItems = [];
-    const usedTopics = new Set();
-
-    for (let i=0; i<count; i++) {
-      const topicGroup = AI_TOPICS[Math.floor(Math.random()*AI_TOPICS.length)];
-      const topic   = topicGroup.topics[Math.floor(Math.random()*topicGroup.topics.length)];
-      if (usedTopics.has(topic)) continue;
-      usedTopics.add(topic);
-      const company = COMPANIES[Math.floor(Math.random()*COMPANIES.length)];
-      const action  = ACTIONS[Math.floor(Math.random()*ACTIONS.length)];
-      const title   = genTitle(topic, company, action);
-      const excerpt = genExcerpt(title, topicGroup.cat);
-      newItems.push({
-        id:          Date.now() + i,
-        title,
-        cat:         topicGroup.cat,
-        excerpt,
-        content:     genRichContent(title, topicGroup.cat, excerpt, company, topic),
-        date:        today,
-        author:      'فريق التحرير',
-        views:       '٠',
-        status:      'مسودة',
-        priority:    'عادي',
-        aiStatus:    'pending',
-        aiGenerated: true,
-      });
-    }
-
-    aiNewsData = [...newItems, ...aiNewsData.filter(n=>n.aiStatus!=='pending')];
-    saveAINews();
-    renderAINews();
-    showToast(`تم توليد ${newItems.length} أخبار جديدة — راجعها وانشرها`);
-  }, 1800);
-}
-
-function approveAI(id) {
-  const n = aiNewsData.find(x=>x.id===id); if(!n) return;
-  n.aiStatus = 'approved';
-  n.status   = 'منشور';
-  n.priority = n.priority || 'عادي';
-  // Hide AI origin: show as فريق التحرير
-  if (!n.author || n.author === 'الذكاء الاصطناعي') n.author = 'فريق التحرير';
-  // Add to main newsData
-  if (!newsData.find(x=>x.id===id)) {
-    // Build clean article object without AI-internal fields
-    const clean = {
-      id:        n.id,
-      title:     n.title,
-      cat:       n.cat,
-      excerpt:   n.excerpt,
-      content:   n.content || '',
-      date:      n.date,
-      author:    n.author,
-      views:     '٠',
-      status:    'منشور',
-      priority:  n.priority,
-      thumbnail: n.thumbnail || '',
-    };
-    newsData.unshift(clean);
-    _fbSetNews(clean);
-    saveAll();
-    renderNewsTable(newsData);
-  }
-  saveAINews(); renderAINews();
-  showToast('تم نشر الخبر في الموقع');
-}
-
-function editAIandApprove(id) {
-  const n = aiNewsData.find(x=>x.id===id); if(!n) return;
-  resetNewsForm(); // nothing left over from the last story
-  // Populate news modal with all AI-generated content
-  document.getElementById('news-edit-id').value = '';   // treat as new
-  document.getElementById('n-title').value    = n.title;
-  const catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
-  document.getElementById('n-status').value   = 'منشور';
-  document.getElementById('n-urgent').checked = n.priority === 'عاجل';
-  document.getElementById('n-excerpt').value  = n.excerpt || '';
-  excerptSetContent(n.excerpt || '');
-  // Load the full AI content into the editor so user can edit it
-  rteSetContent(n.content || n.excerpt || '');
-  document.getElementById('n-thumbnail').value = n.thumbnail || '';
-  if (n.thumbnail) {
-    document.getElementById('n-thumb-preview').innerHTML = `<img src="${escHtml(n.thumbnail)}" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">`;
-  } else {
-    document.getElementById('n-thumb-preview').innerHTML = '🖼';
-  }
-  document.getElementById('news-modal-title').textContent = 'تعديل خبر الذكاء الاصطناعي قبل النشر';
-  // Mark for rejection after edit
-  n._editApprove = true;
-  openModal('news-modal');
-  // Override save to also approve
-  const origSave = document.querySelector('#news-modal .modal-foot .btn-primary');
-  origSave.setAttribute('data-ai-id', id);
-  origSave.onclick = () => {
-    saveNews();
-    // Mark this AI news as approved
-    const nn = aiNewsData.find(x=>x.id===id);
-    if (nn) { nn.aiStatus = 'approved'; nn.status = 'منشور'; }
-    saveAINews(); renderAINews();
-    closeModal('news-modal');
-    showToast('تم تعديل الخبر ونشره');
-  };
-}
-
-function rejectAI(id) {
-  const n = aiNewsData.find(x=>x.id===id); if(!n) return;
-  n.aiStatus = 'rejected';
-  saveAINews(); renderAINews();
-  showToast('تم رفض الخبر');
-}
-
-function undoApproveAI(id) {
-  const n = aiNewsData.find(x=>x.id===id); if(!n) return;
-  n.aiStatus = 'pending';
-  n.status   = 'مسودة';
-  // Remove from main newsData so it disappears from website
-  newsData = newsData.filter(x => x.id !== id);
-  _fbDelNews(id);
-  saveAll();
-  saveAINews(); // saves aiStatus back to pending
-  renderNewsTable(newsData);
-  renderAINews();
-  showToast('↩ تم إلغاء النشر — الخبر أُزيل من الموقع');
-}
-
-function restoreAI(id) {
-  const n = aiNewsData.find(x=>x.id===id); if(!n) return;
-  n.aiStatus = 'pending';
-  saveAINews(); renderAINews();
-  showToast('↩ تم استعادة الخبر');
-}
-
-function approveAllAI() {
-  // ── RBAC check ─────────────────────────────────────────────
-  if (!_hasPerm('approve_articles')) {
-    showToast('ليس لديك صلاحية اعتماد الأخبار'); return;
-  }
-  loadAINews();
-  const pending = aiNewsData.filter(n=>n.aiStatus==='pending');
-  if (!pending.length) { showToast('لا توجد أخبار بانتظار الموافقة'); return; }
-  pending.forEach(n => {
-    n.aiStatus = 'approved';
-    n.status   = 'منشور';
-    n.priority = n.priority || 'عادي';
-    if (!n.author || n.author === 'الذكاء الاصطناعي') n.author = 'فريق التحرير';
-    if (!newsData.find(x=>x.id===n.id)) {
-      newsData.unshift({
-        id:n.id, title:n.title, cat:n.cat, excerpt:n.excerpt,
-        content:n.content||'', date:n.date, author:n.author,
-        views:'٠', status:'منشور', priority:n.priority, thumbnail:n.thumbnail||''
-      });
-    }
-  });
-  saveAll(); saveAINews();
-  renderNewsTable(newsData); renderAINews();
-  showToast(`تم نشر ${pending.length} خبر دفعة واحدة`);
-}
-
-// ═══════════════════════════════════════════════════════════════
-// FETCH NEWS FROM INTERNET (via Anthropic API with web search)
-// ═══════════════════════════════════════════════════════════════
-let fetchedNewsData = [];
-
-function loadFetchedNews() {
-  try { fetchedNewsData = JSON.parse(localStorage.getItem('atq_fetched_news')) || []; } catch(e) { fetchedNewsData = []; }
-}
-function saveFetchedNews() { localStorage.setItem('atq_fetched_news', JSON.stringify(fetchedNewsData)); }
-
-function renderFetchedNews() {
-  loadFetchedNews();
-  var list  = document.getElementById('fetch-news-list');
-  var empty = document.getElementById('fetch-news-empty');
-  var stats = document.getElementById('fetch-news-stats');
-
-  var pending  = fetchedNewsData.filter(function(n){ return n.fetchStatus === 'pending'; });
-  var approved = fetchedNewsData.filter(function(n){ return n.fetchStatus === 'approved'; });
-  if (stats) stats.textContent = pending.length + ' بانتظار الموافقة — ' + approved.length + ' منشور';
-
-  var badge = document.getElementById('fetch-pending-badge');
-  if (badge) badge.style.display = pending.length > 0 ? 'inline' : 'none';
-
-  if (!fetchedNewsData.length) {
-    if (list) list.innerHTML = '';
-    if (empty) empty.style.display = 'block';
-    return;
-  }
-  if (empty) empty.style.display = 'none';
-  if (!list) return;
-
-  list.innerHTML = fetchedNewsData.map(function(n) {
-    var foot = '';
-    if (n.fetchStatus === 'pending') {
-      foot = '<button class="btn-approve" onclick="approveFetched(' + toNum(n.id) + ')">نشر</button>' +
-             '<button class="btn-approve" style="background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)" onclick="editFetchedAndApprove(' + toNum(n.id) + ')">تعديل ونشر</button>' +
-             '<button class="btn-reject" onclick="rejectFetched(' + toNum(n.id) + ')">رفض</button>';
-    } else if (n.fetchStatus === 'approved') {
-      foot = '<span style="font-size:12px;color:var(--green)">منشور</span>' +
-             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="undoFetched(' + toNum(n.id) + ')">↩ إلغاء</button>';
-    } else {
-      foot = '<span style="font-size:12px;color:var(--text-dim)">مرفوض</span>' +
-             '<button class="btn-secondary" style="font-size:12px;padding:5px 12px" onclick="restoreFetched(' + toNum(n.id) + ')">↩ استعادة</button>';
-    }
-
-    var cls = n.fetchStatus==='approved'?'approved':n.fetchStatus==='rejected'?'rejected':'';
-    var hasContent = n.content && n.content.length > 20;
-
-    return '<div class="ai-card ' + escHtml(cls) + '" id="fetchcard-' + escHtml(n.id) + '">' +
-      '<div class="ai-card-head">' +
-        '<span class="ai-badge ' + (escHtml(n.fetchStatus==='pending'?'ai-badge-pending':n.fetchStatus==='approved'?'ai-badge-approved':'ai-badge-rejected')) + '">' +
-          (escHtml(n.fetchStatus==='pending'?'⏳ جديد':n.fetchStatus==='approved'?'✅ منشور':'🗑 مرفوض')) +
-        '</span>' +
-        '<div style="flex:1">' +
-          '<div class="ai-card-title">' + escHtml(n.title) + '</div>' +
-          '<div class="ai-card-meta">' +
-            '<span>📁 ' + escHtml(n.cat) + '</span>' +
-            '<span>📅 ' + escHtml(n.date) + '</span>' +
-            (n.source ? '<span>🌐 ' + escHtml(n.source) + '</span>' : '') +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="ai-card-body">' + (cleanHtml(n.excerpt||'')) + '</div>' +
-      (hasContent ?
-        '<div class="ai-card-full-content" id="fetch-full-' + escHtml(n.id) + '" style="display:none;padding:0 20px 16px;border-top:1px solid var(--border-dim);margin-top:8px">' +
-          '<div style="font-size:13px;line-height:1.9;color:var(--text-muted)">' + cleanHtml(n.content) + '</div>' +
-        '</div>' +
-        '<div style="padding:0 20px 10px">' +
-          '<button onclick="toggleFetchContent(' + toNum(n.id) + ')" id="fetch-expand-' + escHtml(n.id) + '" class="btn-secondary" style="font-size:12px;padding:5px 14px">عرض المحتوى</button>' +
-        '</div>'
-      : '') +
-      '<div class="ai-card-foot">' + foot + '</div>' +
-    '</div>';
-  }).join('');
-}
-
-function toggleFetchContent(id) {
-  var el = document.getElementById('fetch-full-' + id);
-  var btn = document.getElementById('fetch-expand-' + id);
-  if (!el) return;
-  el.style.display = el.style.display === 'none' ? 'block' : 'none';
-  if (btn) btn.textContent = el.style.display === 'block' ? 'إخفاء' : 'عرض المحتوى';
-}
-
-async function searchInternetNews() {
-  var query = document.getElementById('fetch-query').value.trim();
-  if (!query) { showToast('أدخل موضوع البحث'); return; }
-
-  var btn = document.getElementById('fetch-search-btn');
-  var list = document.getElementById('fetch-news-list');
-  var empty = document.getElementById('fetch-news-empty');
-
-  btn.disabled = true;
-  btn.textContent = 'جاري البحث...';
-  if (list) list.innerHTML = '<div class="ai-generating"><div class="ai-spinner"></div><div style="font-size:14px;font-weight:600">جاري البحث في الإنترنت عن: ' + escHtml(query) + '</div></div>';
-  if (empty) empty.style.display = 'none';
-
-  var today = new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'});
-
-  var systemPrompt = 'أنت محرر صحفي متخصص في أخبار العلوم والتقنية. مهمتك البحث عن آخر الأخبار العلمية والتقنية وكتابتها بأسلوب صحفي عربي احترافي. يجب أن تكتب الأخبار كأنها مكتوبة بشكل أصلي من قِبل محررين متخصصين، ولا تذكر أنها مولّدة بالذكاء الاصطناعي. الكاتب دائماً هو "فريق التحرير".';
-
-  var userPrompt = 'ابحث في الإنترنت عن آخر الأخبار العلمية والتقنية المتعلقة بـ: "' + query + '"\n\n' +
-    'اعثر على 3 أخبار حديثة ومختلفة، ولكل خبر أنشئ المحتوى التالي:\n' +
-    '1. عنوان جذاب باللغة العربية\n' +
-    '2. قسم من: [الذكاء الاصطناعي، الهواتف والأجهزة، الفضاء، العلوم، الصحة والطب، البيئة والمناخ، الأمن الرقمي، الشركات والأعمال، السيارات الكهربائية، الروبوتات، ألعاب الفيديو]\n' +
-    '3. ملخص (2-3 جمل)\n' +
-    '4. محتوى كامل (4-6 فقرات صحفية: مقدمة، تفاصيل، ردود الفعل، التأثيرات المستقبلية)\n' +
-    '5. اسم المصدر الأصلي\n\n' +
-    'أجب بصيغة JSON فقط بدون أي نص إضافي:\n' +
-    '{"news": [{"title":"...","cat":"...","excerpt":"...","content":"<p>...</p>","source":"..."}]}'
-
-  // Get active API key
-  var activeKey = _getActiveApiKey();
-  if (!activeKey) {
-    if (list) list.innerHTML = '';
-    if (empty) { empty.style.display = 'block'; empty.querySelector && (empty.innerHTML = '<div style="font-size:40px;margin-bottom:12px">🔑</div><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px">مفتاح API مطلوب</div><div style="font-size:13px;color:var(--text-muted)">أضف مفتاح API من أيقونة الإعدادات أعلاه للبدء في الاستيراد</div>'); }
-    btn.disabled = false; btn.textContent = 'بحث';
-    showToast('أضف مفتاح Anthropic API أولاً من إعدادات API');
-    return;
-  }
-
-  try {
-    var response = await fetch('/api/anthropic', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': activeKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-beta': 'web-search-1'
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 4000,
-        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }]
-      })
-    });
-
-    var data = await response.json();
-    // Extract text from response (may include tool_use blocks)
-    var fullText = (data.content || [])
-      .filter(function(b){ return b.type === 'text'; })
-      .map(function(b){ return b.text; })
-      .join('');
-
-    // Parse JSON from response
-    var jsonMatch = fullText.match(/\{[\s\S]*"news"[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('لم يتم العثور على JSON في الرد');
-    var parsed = JSON.parse(jsonMatch[0]);
-    var items = parsed.news || [];
-    if (!items.length) throw new Error('لم يتم العثور على أخبار');
-
-    loadFetchedNews();
-    items.forEach(function(item, i) {
-      fetchedNewsData.unshift({
-        id:          Date.now() + i,
-        title:       item.title   || '',
-        cat:         item.cat     || 'الذكاء الاصطناعي',
-        excerpt:     item.excerpt || '',
-        content:     item.content || '',
-        source:      item.source  || '',
-        date:        today,
-        author:      'فريق التحرير',
-        views:       '٠',
-        status:      'مسودة',
-        priority:    'عادي',
-        thumbnail:   '',
-        fetchStatus: 'pending',
-      });
-    });
-    saveFetchedNews();
-    renderFetchedNews();
-    showToast('تم العثور على ' + items.length + ' أخبار جديدة');
-
-  } catch(err) {
-    console.error('Fetch news error:', err);
-    if (list) list.innerHTML = '';
-    if (empty) empty.style.display = 'block';
-    showToast('خطأ في البحث: ' + err.message);
-  }
-
-  btn.disabled = false;
-  btn.textContent = 'بحث';
-}
-
-function approveFetched(id) {
-  var n = fetchedNewsData.find(function(x){ return x.id===id; });
-  if (!n) return;
-  n.fetchStatus = 'approved';
-  n.status      = 'منشور';
-  if (!newsData.find(function(x){ return x.id===id; })) {
-    newsData.unshift({
-      id:n.id, title:n.title, cat:n.cat, excerpt:n.excerpt,
-      content:n.content, date:n.date, author:n.author,
-      views:'٠', status:'منشور', priority:n.priority, thumbnail:n.thumbnail||''
-    });
-    saveAll();
-    renderNewsTable(newsData);
-  }
-  saveFetchedNews(); renderFetchedNews();
-  showToast('تم نشر الخبر');
-}
-
-function editFetchedAndApprove(id) {
-  var n = fetchedNewsData.find(function(x){ return x.id===id; });
-  if (!n) return;
-  resetNewsForm();
-  document.getElementById('n-title').value       = n.title;
-  var catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
-  document.getElementById('n-status').value      = 'منشور';
-  document.getElementById('n-excerpt').value     = n.excerpt || '';
-  excerptSetContent(n.excerpt || '');
-  rteSetContent(n.content || '');
-  showDefaultThumb();
-  document.getElementById('news-modal-title').textContent = 'تعديل ونشر — ' + n.title.substring(0,30);
-  var saveBtn = document.querySelector('#news-modal .modal-foot .btn-primary');
-  if (saveBtn) {
-    saveBtn.setAttribute('data-fetch-id', id);
-    saveBtn.onclick = function() {
-      saveNews();
-      n.fetchStatus = 'approved';
-      n.status = 'منشور';
-      saveFetchedNews(); renderFetchedNews();
-      closeModal('news-modal');
-    };
-  }
-  openModal('news-modal');
-}
-
-function rejectFetched(id) {
-  var n = fetchedNewsData.find(function(x){ return x.id===id; });
-  if (!n) return;
-  n.fetchStatus = 'rejected';
-  saveFetchedNews(); renderFetchedNews();
-  showToast('تم رفض الخبر');
-}
-
-function undoFetched(id) {
-  var n = fetchedNewsData.find(function(x){ return x.id===id; });
-  if (!n) return;
-  n.fetchStatus = 'pending';
-  n.status = 'مسودة';
-  newsData = newsData.filter(function(x){ return x.id !== id; });
-  _fbDelNews(id);
-  saveAll(); saveFetchedNews();
-  renderNewsTable(newsData); renderFetchedNews();
-  showToast('↩ تم إلغاء النشر — الخبر أُزيل من الموقع');
-}
-
-function approveAllFetched() {
-  loadFetchedNews();
-  var pending = fetchedNewsData.filter(function(n){ return n.fetchStatus === 'pending'; });
-  if (!pending.length) { showToast('لا توجد أخبار بانتظار الموافقة'); return; }
-  pending.forEach(function(n) {
-    n.fetchStatus = 'approved';
-    n.status = 'منشور';
-    if (!newsData.find(function(x){ return x.id === n.id; })) {
-      newsData.unshift({
-        id:n.id, title:n.title, cat:n.cat, excerpt:n.excerpt,
-        content:n.content, date:n.date, author:n.author,
-        views:'٠', status:'منشور', priority:n.priority, thumbnail:n.thumbnail||''
-      });
-    }
-  });
-  saveAll(); saveFetchedNews();
-  renderNewsTable(newsData); renderFetchedNews();
-  showToast('تم نشر ' + pending.length + ' خبر');
-}
-
-function restoreFetched(id) {
-  var n = fetchedNewsData.find(function(x){ return x.id===id; });
-  if (!n) return;
-  n.fetchStatus = 'pending';
-  saveFetchedNews(); renderFetchedNews();
-  showToast('↩ تم استعادة الخبر');
-}
-
-
-// AI news loaded via showPage patch below
-
-
 // ================================================================
 // EXPOSE FUNCTIONS TO GLOBAL SCOPE (required for type="module")
 // ================================================================
 window.changeAdminPassword   = changeAdminPassword;
 window.saveCommentsControl   = saveCommentsControl;
 window.saveAdBanner          = saveAdBanner;
-window.saveFooterLinks       = saveFooterLinks;
 window.toggleApiKeysPanel    = toggleApiKeysPanel;
 window.addApiKeyRow          = addApiKeyRow;
 window.deleteApiKey          = deleteApiKey;
 window.updateApiKey          = updateApiKey;
 window.setActiveApiKey       = setActiveApiKey;
-window.testApiKey            = testApiKey;
 window.refreshCatDropdowns   = refreshCatDropdowns;
 window.addSocialMedia        = addSocialMedia;
 window.deleteSocialMedia     = deleteSocialMedia;
@@ -5114,8 +4301,6 @@ window.deleteFooterLink      = deleteFooterLink;
 window.updateFooterLink      = updateFooterLink;
 window.saveFooterCol         = saveFooterCol;
 window.renderAdsManager      = renderAdsManager;
-window.saveEditor            = saveEditor;
-window.disableAllComments    = disableAllComments;
 window.loadSubscribers       = loadSubscribers;
 window.loadAnalytics         = loadAnalytics;
 window.refreshNewsCatDropdown = refreshNewsCatDropdown;
@@ -5123,14 +4308,9 @@ window.openEmailModal        = openEmailModal;
 window.sendEmailToSubs       = sendEmailToSubs;
 window.toggleAllSubs         = toggleAllSubs;
 window.toggleSubSelect       = toggleSubSelect;
-window.toggleEditorActive    = toggleEditorActive;
-window.toggleEditorNewsAccess = toggleEditorNewsAccess;
 window.filterSubscribers     = filterSubscribers;
 window.deleteSubscriber      = deleteSubscriber;
 window.exportSubscribers     = exportSubscribers;
-window.enableAllComments     = enableAllComments;
-window.saveStatsBar          = saveStatsBar;
-window.loadStatsBar          = loadStatsBar;
 window.addNavMenuItem        = addNavMenuItem;
 window.deleteNavItem         = deleteNavItem;
 window.updateNavItem         = updateNavItem;
@@ -5149,42 +4329,27 @@ window.addNewsToBreaking = addNewsToBreaking;
 window.addNewsToLatest = addNewsToLatest;
 window.addToBreakingById = addToBreakingById;
 window.addToLatestById = addToLatestById;
-window.approveAI = approveAI;
-window.approveAllAI = approveAllAI;
-window.approveAllFetched = approveAllFetched;
-window.approveFetched = approveFetched;
 window.askDelete = askDelete;
 window.checkPw = checkPw;
 window.closeModal = closeModal;
 window.confirmDelete = confirmDelete;
 window.doLogin = doLogin;
 window.doLogout = doLogout;
-window.editAIandApprove = editAIandApprove;
 window.editBreaking = editBreaking;
 window.editCat = editCat;
 window.moveCat = moveCat;
 window.setCatInMenu = setCatInMenu;
 window.askDeleteCat = askDeleteCat;
-window.editEditor = editEditor;
-window.editFetchedAndApprove = editFetchedAndApprove;
 window.editLatest = editLatest;
 window.editNews = editNews;
 window.filterNews = filterNews;
-window.generateAINews = generateAINews;
-window.loadFetchedNews = loadFetchedNews;
 window.openModal = openModal;
 window.previewNewsThumb = previewNewsThumb;
 window.previewNewsThumbUrl = previewNewsThumbUrl;
-window.rejectAI = rejectAI;
-window.rejectFetched = rejectFetched;
 window.removeFromBreakingByTitle = removeFromBreakingByTitle;
 window.removeFromLatestByTitle = removeFromLatestByTitle;
-window.resetAllControls = resetAllControls;
-window.restoreAI = restoreAI;
-window.restoreFetched = restoreFetched;
 window.rteCmd = rteCmd;
 window.rteHandleImage = rteHandleImage;
-window.rteInsertChart = rteInsertChart;
 window.rteInsertDivider = rteInsertDivider;
 window.rteInsertImage = rteInsertImage;
 window.rteInsertLink = rteInsertLink;
@@ -5192,27 +4357,18 @@ window.rteInsertVideo = rteInsertVideo;
 window.saveBreaking = saveBreaking;
 window.saveCat = saveCat;
 window.saveDuration = saveDuration;
-window.saveDurationFromCtrl = saveDurationFromCtrl;
-window.saveEditor = saveEditor;
 window.saveLatest = saveLatest;
 window.saveNews = saveNews;
 window.savePageControl = savePageControl;
 window.saveSiteAppearance = saveSiteAppearance;
-window.searchInternetNews = searchInternetNews;
 window.selectColor = selectColor;
-window.setSiteLang = setSiteLang;
 window.setSiteTheme = setSiteTheme;
 window.showPage = showPage;
 window.showToast = showToast;
-window.syncBreakingShortcut = syncBreakingShortcut;
-window.toggleAIContent = toggleAIContent;
 window.toggleAdminTheme = toggleAdminTheme;
 window.toggleBreakingItem = toggleBreakingItem;
 window.toggleBreakingMaster = toggleBreakingMaster;
-window.toggleFetchContent = toggleFetchContent;
 window.toggleLatest = toggleLatest;
-window.undoApproveAI = undoApproveAI;
-window.undoFetched = undoFetched;
 window.updateTickerSpeed = updateTickerSpeed;
 
 // ─── CRITICAL: Expose module-scoped functions called from inline HTML handlers ───
@@ -5220,13 +4376,10 @@ window.updateTickerSpeed = updateTickerSpeed;
 // or inline onclick/oninput/onchange handlers will throw ReferenceError silently.
 window.resetNewsForm         = resetNewsForm;
 window.resetCatModal         = resetCatModal;
-window.resetEditorForm       = resetEditorForm;
 window.footerRteCmd          = footerRteCmd;
 window.applyRolePermissions  = applyRolePermissions;
-window.renderFetchedNews     = renderFetchedNews;
 window._getSocialMedia       = _getSocialMedia;
 window._saveSocialMedia      = _saveSocialMedia;
-window._renderEditorCatsList = _renderEditorCatsList;
 window._currentAllowedCats   = _currentAllowedCats;
 // Expose new RBAC helpers
 window._hasPerm              = _hasPerm;
@@ -5250,12 +4403,6 @@ window.saveIdentitySettings    = saveIdentitySettings;
 window.restoreIdentityDefaults = restoreIdentityDefaults;
 window.uploadLogoImage         = uploadLogoImage;
 window.removeLogoImage         = removeLogoImage;
-window.loadLayoutSettings      = loadLayoutSettings;
-window.saveLayoutSettings      = saveLayoutSettings;
-window.alignHeroHeights        = alignHeroHeights;
-window.restoreHeroDefaults     = restoreHeroDefaults;
-window.restoreAdHeightDefaults = restoreAdHeightDefaults;
-window.renderIdentityNavMenu   = renderIdentityNavMenu;
 // Footer-column helpers (already exposed above but making sure)
 if (!window.updateFooterLink) window.updateFooterLink = updateFooterLink;
 if (!window.addFooterLink)    window.addFooterLink    = addFooterLink;
@@ -5264,57 +4411,9 @@ if (!window.saveFooterCol)    window.saveFooterCol    = saveFooterCol;
 
 
 
-// ── Messages from rbac.html ──────────────────────────────────────────────────
-window.addEventListener('message', function(ev) {
-  if (!ev.data || ev.origin !== window.location.origin) return;
-  if (ev.data === 'rbac:back') {
-    const ov = document.querySelector('.sidebar-nav .nav-item[data-page="overview"]');
-    if (ov && typeof showPage === 'function') showPage('overview', ov);
-    return;
-  }
-  if (typeof ev.data !== 'object') return;
-
-  if (ev.data.type === 'rbac:users_updated') {
-    // Reload editors from Firestore and re-apply permissions
-    _loadAllFromFirestore().then(function() {
-      refreshAuthorSelect();
-      // If current user's own record changed, update session + re-apply
-      if (_curUser && _curUser.username && !_isFullAccess()) {
-        const updatedEd = editorsData.find(e => e.user === _curUser.username);
-        if (updatedEd && updatedEd.roleId) {
-          try {
-            const sess = _loadRbacSession();
-            if (sess && sess.username === _curUser.username) {
-              sess.roleId      = updatedEd.roleId;
-              sess.customPerms = updatedEd.customPerms || null;
-              localStorage.setItem('atq_rbac_user', JSON.stringify(sess));
-            }
-          } catch(_) {}
-          applyRolePermissions();
-        }
-      }
-    }).catch(function(){});
-  }
-
-  if (ev.data.type === 'rbac:roles_updated' && ev.data.roles) {
-    // Update local roles cache
-    try { localStorage.setItem('atq_rbac_roles', JSON.stringify(ev.data.roles)); } catch(_) {}
-    // Re-apply permissions with new role definitions
-    setTimeout(applyRolePermissions, 100);
-    // Update sidebar role badge if current user's role name changed
-    if (_curUser) {
-      const _roles  = ev.data.roles;
-      const _sess   = _loadRbacSession();
-      if (_sess) {
-        const _role = _roles.find(r => r.id === _sess.roleId);
-        const _rb   = document.getElementById('sidebar-role');
-        if (_rb && _role) _rb.textContent = _role.name;
-      }
-    }
-  }
-});
-
-
+// ── Members added or removed in the members page, open in another tab ──
+// The member's own permissions arrive on any device (_watchAccess).
+new BroadcastChannel('atq-panel').addEventListener('message', () => { if (_curUser) _refreshMembers().then(refreshAuthorSelect); });
 // ================================================================
 // Change 2: SCHEDULED PUBLISHING
 // Checks all articles with status 'مجدول' on load and every minute.

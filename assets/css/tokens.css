@@ -1,9 +1,9 @@
 /* ================================================================
  * tokens.css — Colours and typefaces shared by the site, the control
  * panel and the members page. Change the look here, once.
+ * The typefaces themselves are linked in the <head> of each page.
  * theme.js re-colours these when a theme colour is chosen in the panel.
  * ================================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 :root {
   --font-head: 'Alexandria', 'Segoe UI', Tahoma, sans-serif;

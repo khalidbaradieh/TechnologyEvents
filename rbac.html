@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>إدارة الأعضاء والصلاحيات — RBAC</title>
+<title>الأعضاء والصلاحيات — العلوم والتقنية</title>
 
 <link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg">
 <meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/rbac.css">
@@ -22,18 +24,18 @@
            onkeydown="if(event.key==='Enter')document.getElementById('rl-pass').focus()">
     <input class="form-input" id="rl-pass" type="password" placeholder="كلمة المرور" autocomplete="current-password"
            onkeydown="if(event.key==='Enter')rbacStandaloneLogin()">
-    <button class="btn-primary" id="rl-btn" onclick="rbacStandaloneLogin()">دخول ←</button>
+    <button class="btn-primary" id="rl-btn" onclick="rbacStandaloneLogin()">دخول</button>
     <div id="login-error-msg" role="status"></div>
     <button type="button" class="login-forgot" id="rl-forgot" onclick="rbacForgotPassword()">نسيت كلمة المرور؟</button>
-    <span class="login-back" onclick="history.back()">← العودة</span>
+    <a class="login-back" href="/admin.html">العودة إلى لوحة التحكم</a>
   </div>
 </div>
 
 <!-- ── TOP BAR ────────────────────────────────────────── -->
 <div id="rbac-topbar">
-  <div class="logo"><span>RBAC</span></div>
+  <a class="logo" href="/admin.html"><img src="/assets/img/logo.svg" alt="العلوم والتقنية" height="30"></a>
   <div class="breadcrumb">
-    <span>لوحة التحكم</span>
+    <a href="/admin.html">لوحة التحكم</a>
     <span style="color:var(--border)">›</span>
     <span style="color:var(--text)">إدارة الأعضاء والصلاحيات</span>
   </div>
@@ -47,7 +49,7 @@
   </div>
   <button class="btn-back" id="rbac-theme-btn" onclick="toggleRbacTheme()" title="تبديل السمة">فاتح</button>
   <button class="btn-back" id="rbac-logout-btn" onclick="doRbacLogout()" style="display:none;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent)">خروج</button>
-  <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">← لوحة التحكم</button>
+  <a class="btn-back" href="/admin.html">لوحة التحكم</a>
 </div>
 
 <!-- ── TAB BAR ────────────────────────────────────────── -->
@@ -56,7 +58,6 @@
   <button class="tab-btn" onclick="switchTab('roles',this)">الأدوار</button>
   <button class="tab-btn" onclick="switchTab('matrix',this)">مصفوفة الصلاحيات</button>
   <button class="tab-btn" onclick="switchTab('log',this)">سجل النشاط</button>
-  <button class="tab-btn" onclick="switchTab('password',this)">تغيير كلمة المرور</button>
 </div>
 
 <!-- ── MAIN ───────────────────────────────────────────── -->
@@ -66,7 +67,7 @@
   <div id="access-denied">
     <h2>وصول مقيّد</h2>
     <p>ليس لديك صلاحية الوصول إلى هذه الصفحة. يرجى التواصل مع المدير العام.</p>
-    <button class="btn-back" onclick="window.parent.postMessage('rbac:back',location.origin)">العودة للوحة التحكم</button>
+    <a class="btn-back" href="/admin.html">العودة إلى لوحة التحكم</a>
   </div>
 
   <!-- ── USERS TAB ─────────────────────────────────────── -->
@@ -92,7 +93,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div>
         <div style="font-size:16px;font-weight:700;color:var(--text)">التسلسل الهرمي للأدوار</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:3px">يرث كل دور صلاحيات الدور الأدنى منه في الهرمية</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:3px">المستوى يحدد من يستطيع إدارة من. أما صلاحيات كل دور فتُحدد له وحده</div>
       </div>
       <button class="btn-primary" id="add-role-btn" onclick="openRoleModal()" style="display:none">＋ إضافة دور جديد</button>
     </div>
@@ -104,7 +105,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <div>
         <div style="font-size:16px;font-weight:700;color:var(--text)">مصفوفة الصلاحيات</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:3px">تحكم في صلاحيات كل دور — ✅ ممنوح &nbsp; ❌ محجوب</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:3px">ما يستطيع كل دور فعله</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <span id="matrix-edit-hint" style="font-size:12px;color:var(--text-dim)"></span>
@@ -139,46 +140,6 @@
         </tr></thead>
         <tbody id="log-tbody"></tbody>
       </table>
-    </div>
-  </div>
-
-  <!-- ── PASSWORD TAB ─────────────────────────────────── -->
-  <div id="tab-password" class="tab-pane">
-    <div style="max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
-      <!-- Own password change -->
-      <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:24px">
-        <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px">تغيير كلمة مرورك</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-bottom:20px">تغيير كلمة المرور الخاصة بحسابك الحالي</div>
-        <div id="pw-rbac-error"   style="display:none;background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 25%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:14px"></div>
-        <div id="pw-rbac-success" style="display:none;background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--green);margin-bottom:14px"></div>
-        <div class="form-group">
-          <label class="form-label">كلمة المرور الحالية *</label>
-          <input class="form-input" type="password" id="rbac-pw-current" placeholder="••••••••">
-        </div>
-        <div class="form-group">
-          <label class="form-label">كلمة المرور الجديدة *</label>
-          <input class="form-input" type="password" id="rbac-pw-new" placeholder="8 أحرف على الأقل" oninput="rbacCheckPwStrength(this.value)">
-          <div id="rbac-pw-bar" style="height:4px;border-radius:2px;background:var(--dark-4);margin-top:6px;overflow:hidden">
-            <div id="rbac-pw-fill" style="height:100%;width:0;border-radius:2px;transition:.3s"></div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">تأكيد كلمة المرور الجديدة *</label>
-          <input class="form-input" type="password" id="rbac-pw-confirm" placeholder="أعد الكتابة للتأكيد">
-        </div>
-        <button class="btn-primary" onclick="changeRbacPassword()" style="width:100%;padding:10px;margin-top:4px">تحديث كلمة المرور</button>
-      </div>
-      <!-- Manager only: change other member passwords -->
-      <div id="admin-pw-section" style="display:none;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:24px">
-        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">إعادة تعيين كلمة مرور عضو</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">يصل إلى العضو رابط بالبريد ليختار كلمة مرور جديدة</div>
-        <div class="form-group">
-          <label class="form-label">اختر العضو</label>
-          <select class="form-select" id="admin-pw-user"></select>
-        </div>
-        <div id="admin-pw-msg" style="font-size:12px;margin-top:6px;min-height:18px"></div>
-        <button class="btn-primary" onclick="adminSendReset()" style="margin-top:10px">إرسال الرابط</button>
-      </div>
     </div>
   </div>
 
@@ -328,8 +289,6 @@
 
 <!-- ── TOAST ───────────────────────────────────────────── -->
 <div id="rbac-toast"></div>
-
-
 
 <script type="module" src="/assets/js/rbac.js"></script>
 </body>

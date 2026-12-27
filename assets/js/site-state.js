@@ -1,15 +1,12 @@
 // ================================================================
 // assets/js/site-state.js — Shared in-memory Firebase data cache
 // All modules import _fb and getNewsData from here.
-// main.js mutates _fb.* when onSnapshot fires; exports are live references.
+// main.js fills _fb from /api/data; exports are live references.
 // ================================================================
 
 import { VERSION, STORE } from '/config.js';
-import {
-  getViewCounts, saveViewCounts,
-  getCachedNews, getCachedLatest, getCachedSite, getCachedBreaking,
-} from '/modules/storage.js';
-import { parseCount, toArabicDigits, formatCount, lsRemove } from '/modules/helpers.js';
+import { getCachedNews, getCachedLatest, getCachedSite, getCachedBreaking, getCachedCats } from '/modules/storage.js';
+import { lsRemove } from '/modules/helpers.js';
 
 // ── In-memory Firebase data cache ────────────────────────────────
 export const _fb = {
@@ -18,6 +15,8 @@ export const _fb = {
   breaking: null,
   site:     null,
   cats:     null,
+  sections: null, // the panel's own news blocks
+  views:    {},   // read counts of the most read stories
 };
 
 // ── Global article store — safe click handling without JSON in HTML ──
@@ -30,8 +29,6 @@ export function _reg(n) {
   window._store[n.id] = n;
   return n;
 }
-
-export const STATIC_NEWS = [];
 
 // ── Status normalization ──────────────────────────────────────────
 // Statuses that the public site treats as "published" / visible.
@@ -74,31 +71,14 @@ function _normalizeStatuses(rawList) {
 }
 
 /**
- * Get current published+view-merged news array for the public site.
+ * The stories of the site.
  * Handles status normalization so every caller automatically sees
  * scheduled articles that have reached their publish time.
  * @returns {Object[]}
  */
 export function getNewsData() {
   const raw = (_fb.news && _fb.news.length > 0) ? _fb.news : [];
-  const normalized = _normalizeStatuses(raw);
-  return _mergeLocalViewCounts(normalized);
-}
-
-/**
- * Overlay locally-accumulated view counts on top of Firebase data.
- */
-export function _mergeLocalViewCounts(newsList) {
-  if (!Array.isArray(newsList)) return newsList;
-  const counts = getViewCounts();
-  newsList.forEach(n => {
-    if (!n || !n.id) return;
-    const local = counts[String(n.id)];
-    if (!local) return;
-    const cur = parseCount(n.views);
-    if (local > cur) n.views = toArabicDigits(formatCount(local));
-  });
-  return newsList;
+  return _normalizeStatuses(raw);
 }
 
 // ── Version-based cache busting ─────────────────────────────────
@@ -107,7 +87,7 @@ export function _mergeLocalViewCounts(newsList) {
     const prev = localStorage.getItem(STORE.VERSION);
     if (prev !== VERSION) {
       [
-        'atq_view_counts', 'atq_viewed_articles',
+        'atq_view_counts', 'atq_likes', 'atq_lang', 'atq_viewed_articles',
         'atq_breaking_active', 'atq_breaking_start',
         'atq_cache_news', 'atq_cache_latest',
         'atq_cache_breaking', 'atq_cache_site',
@@ -129,5 +109,7 @@ export function _mergeLocalViewCounts(newsList) {
     if (cl && Array.isArray(cl))               _fb.latest   = cl;
     if (cs && typeof cs === 'object')           _fb.site     = cs;
     if (cb && Array.isArray(cb))               _fb.breaking = cb;
+    const cc = getCachedCats();
+    if (cc && Array.isArray(cc) && cc.length)  _fb.cats     = cc;
   } catch (_) { /* silent */ }
 })();

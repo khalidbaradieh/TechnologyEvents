@@ -114,6 +114,13 @@
 
   window.siteTheme = { apply, palette, contrast, textOn, petrol, get color() { return current || ''; } };
   try { apply(localStorage.getItem(KEY)); } catch (_) { current = ''; }
+  // Someone arriving at a story or a section should not see the home page first.
+  // site-news-render.js shows the page; the timer is for when it cannot.
+  if (window === top && document.querySelector('meta[property="og:image"]') && location.pathname !== '/') {
+    const root = document.documentElement;
+    root.classList.add('arriving');
+    setTimeout(() => root.classList.remove('arriving'), 6000);
+  }
   // Another tab, or the members page inside the panel.
   addEventListener('storage', e => { if (e.key === KEY) apply(e.newValue, false); });
 })();

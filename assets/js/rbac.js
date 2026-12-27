@@ -7,7 +7,8 @@ import { DB } from '/config.js';
 import {
   PERMISSIONS,
   DEFAULT_ROLES,
-  PERM_PAGE_MAP,
+  CATALOG_VERSION,
+  upgradeRoles,
   getEffectivePerms as _engineGetEffectivePerms,
   canAccessRbacPanel,
   canManageUser,
@@ -15,14 +16,17 @@ import {
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum } from '/modules/sanitize.js';
 import {
-  MEMBERS, MIN_PASSWORD, memberFromSnap, signInMember, currentMember, buildSession, watchMembership,
-  signOutMember, createSignIn, randomPassword, sendReset, changeOwnPassword, requestReset, authMessage, isBadCredentials,
+  MEMBERS, MIN_PASSWORD, memberFromSnap, signInMember, currentMember, buildSession, watchMembership, watchSignOut,
+  signOutMember, createSignIn, randomPassword, sendReset, requestReset, authMessage,
 } from '/modules/auth.js';
 import { doc, setDoc, getDoc, deleteDoc, updateDoc, onSnapshot, collection }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
+// The control panel, open in another tab, reloads what changes here.
+const _panel = new BroadcastChannel('atq-panel');
+
 // ─── CONSTANTS ────────────────────────────────────────────────
-// PERMISSIONS, DEFAULT_ROLES, and PERM_PAGE_MAP are imported from
+// PERMISSIONS and DEFAULT_ROLES are imported from
 // /assets/js/rbac-engine.js — do not redefine them here.
 
 // rbacRoles starts with engine defaults; overwritten by Firestore on load.
@@ -97,8 +101,9 @@ async function loadData() {
   if (rbacSnap.exists() && rbacSnap.data().roles && rbacSnap.data().roles.length) {
     rbacRoles = rbacSnap.data().roles;
   }
-  // First run, or roles saved before the rules needed the lookup maps
-  if (_isManager() && !rbacSnap.data()?.permsByRole) await saveRoles();
+  // First run, or roles saved before the permission list changed
+  const saved = rbacSnap.data()?.permsByRole ? Number(rbacSnap.data().catalog) || 1 : 0;
+  if (_isManager() && saved < CATALOG_VERSION) { rbacRoles = upgradeRoles(rbacRoles, saved); await saveRoles(); }
 
   // Load users via snapshot listener (live updates)
   onSnapshot(collection(_db, MEMBERS), snap => {
@@ -124,13 +129,12 @@ async function saveMember(uid, member) {
 async function saveRoles() {
   // The maps let firestore.rules look up a role without searching the list
   await setDoc(doc(_db, DB.SETTINGS, 'rbac'), {
+    catalog: CATALOG_VERSION,
     roles: rbacRoles,
     permsByRole:  Object.fromEntries(rbacRoles.map(r => [r.id, r.perms || []])),
     levelsByRole: Object.fromEntries(rbacRoles.map(r => [r.id, Number(r.level) || 0])),
   });
   localStorage.setItem('atq_rbac_roles', JSON.stringify(rbacRoles));
-  // Tell parent to reload rbac data
-  window.parent.postMessage({ type:'rbac:roles_updated', roles: rbacRoles }, location.origin);
 }
 
 async function loadActivityLog() {
@@ -235,8 +239,9 @@ function renderUsers() {
       </div>
       <div class="card-actions">
         ${canEdit ? `<button class="btn-icon" onclick="editUser(${toNum(u.id)})" title="تعديل">تعديل</button>` : ''}
-        ${canEdit ? `<button class="btn-icon ${escHtml(active ? '' : 'success')}" onclick="toggleUserActive(${toNum(u.id)})" title="${escHtml(active ? 'تعليق' : 'تفعيل')}">${escHtml(active ? 'تعليق' : '▶ تفعيل')}</button>` : ''}
-        ${canDelete ? `<button class="btn-icon danger" onclick="deleteUser(${toNum(u.id)})" title="حذف">🗑</button>` : ''}
+        ${canEdit ? `<button class="btn-icon ${escHtml(active ? '' : 'success')}" onclick="toggleUserActive(${toNum(u.id)})" title="${escHtml(active ? 'تعليق' : 'تفعيل')}">${escHtml(active ? 'تعليق' : 'تفعيل')}</button>` : ''}
+        ${curUser?.roleId === 'manager' && u.uid !== curUser.uid && u.email ? `<button class="btn-icon" onclick="sendMemberReset(${toNum(u.id)})">رابط كلمة المرور</button>` : ''}
+        ${canDelete ? `<button class="btn-icon danger" onclick="deleteUser(${toNum(u.id)})" title="حذف">حذف</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -286,7 +291,7 @@ function renderMatrix() {
 
   if (canEditMatrix) {
     document.getElementById('matrix-edit-btn').style.display = '';
-    document.getElementById('matrix-edit-hint').textContent = matrixEditing ? 'وضع التعديل نشط — انقر على ✅/❌ لتغيير الصلاحية' : '';
+    document.getElementById('matrix-edit-hint').textContent = matrixEditing ? 'وضع التعديل نشط — انقر على العلامة لتغيير الصلاحية' : '';
   } else {
     document.getElementById('matrix-edit-btn').style.display = 'none';
   }
@@ -309,7 +314,7 @@ function renderMatrix() {
       visibleRoles.forEach(r => {
         const rPerms    = matrixEditing ? (draft[r.id] || r.perms) : r.perms;
         const has       = rPerms.includes('*') || rPerms.includes(p.id);
-        const sym       = has ? '✅' : '❌';
+        const sym       = has ? '<span class="yes" aria-label="مسموح">✓</span>' : '<span class="no" aria-label="غير مسموح">–</span>';
         // Cell is editable only if: editing mode is on AND role is below my level AND not manage_roles (unless manager)
         const cellEditable = matrixEditing && _canEditRole(r) && !(isManageRolesPerm && !_isManager());
         if (cellEditable) {
@@ -625,7 +630,7 @@ async function saveUser() {
   }
 
   closeUserModal();
-  window.parent.postMessage({ type:'rbac:users_updated' }, location.origin);
+  _panel.postMessage('members');
 }
 window.saveUser = saveUser;
 
@@ -650,7 +655,7 @@ window.deleteUser = async function(id) {
   logActivity('delete', `حذف حساب: ${u.name}`);
   toast('تم الحذف');
   renderUsers(); renderStats();
-  window.parent.postMessage({ type:'rbac:users_updated' }, location.origin);
+  _panel.postMessage('members');
 };
 
 // ─── ROLE MODAL ───────────────────────────────────────────────
@@ -742,7 +747,6 @@ window.saveRole = async function() {
   await saveRoles();
   closeModal('role-modal');
   renderRoles(); renderMatrix();
-  window.parent.postMessage({ type:'rbac:roles_updated', roles: rbacRoles }, location.origin);
 };
 
 // ─── MATRIX ───────────────────────────────────────────────────
@@ -818,10 +822,6 @@ window.switchTab = function(id, btn) {
   btn?.classList.add('active');
   if (id === 'matrix')   renderMatrix();
   if (id === 'log')      renderLog();
-  if (id === 'password') {
-    const sec = document.getElementById('admin-pw-section');
-    if (curUser?.roleId === 'manager' && sec) { sec.style.display = ''; _buildAdminPwUserList(); }
-  }
 };
 
 // ─── MODAL HELPERS ────────────────────────────────────────────
@@ -835,58 +835,17 @@ function toast(msg) {
   el.textContent = msg; el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 3000);
 }
-// ─── CHANGE PASSWORD ──────────────────────────────────────────
-function rbacCheckPwStrength(pw) {
-  const fill = document.getElementById('rbac-pw-fill'); if (!fill) return;
-  const s = [/.{8,}/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter(r => r.test(pw)).length;
-  fill.style.width = (s * 25) + '%';
-  fill.style.background = ['var(--red)','var(--orange)','#0E5B60','var(--green)'][s - 1] || 'var(--red)';
-}
-window.rbacCheckPwStrength = rbacCheckPwStrength;
-
-async function changeRbacPassword() {
-  const errEl = document.getElementById('pw-rbac-error');
-  const okEl  = document.getElementById('pw-rbac-success');
-  [errEl, okEl].forEach(el => { if(el) el.style.display = 'none'; });
-  const show = (el, msg) => { if(el) { el.textContent = msg; el.style.display = 'block'; } };
-  if (!curUser) { show(errEl, '⚠️ لست مسجلاً'); return; }
-  const cur   = (document.getElementById('rbac-pw-current')?.value || '').trim();
-  const newPw = (document.getElementById('rbac-pw-new')?.value     || '').trim();
-  const conf  = (document.getElementById('rbac-pw-confirm')?.value  || '').trim();
-  if (!cur)             { show(errEl, '⚠️ أدخل كلمة المرور الحالية'); return; }
-  if (newPw.length < MIN_PASSWORD) { show(errEl, `⚠️ كلمة المرور الجديدة ${MIN_PASSWORD} أحرف على الأقل`); return; }
-  if (newPw !== conf)   { show(errEl, '❌ كلمة المرور الجديدة غير متطابقة'); return; }
-  try {
-    await changeOwnPassword(cur, newPw);
-    ['rbac-pw-current','rbac-pw-new','rbac-pw-confirm'].forEach(id => {
-      const el = document.getElementById(id); if(el) el.value = '';
-    });
-    const f = document.getElementById('rbac-pw-fill'); if(f) f.style.width = '0';
-    logActivity('edit', 'تغيير كلمة مرور الحساب الشخصي');
-    show(okEl, '✅ تم تحديث كلمة المرور بنجاح!');
-    toast('تم تحديث كلمة المرور');
-  } catch(e) { show(errEl, isBadCredentials(e) ? 'كلمة المرور الحالية غير صحيحة' : authMessage(e)); }
-}
-window.changeRbacPassword = changeRbacPassword;
-
-function _buildAdminPwUserList() {
-  const sel = document.getElementById('admin-pw-user'); if (!sel) return;
-  sel.innerHTML = users.map(u => `<option value="${escHtml(u.uid)}">${escHtml(u.name)} (${escHtml(u.email)})</option>`).join('');
-}
-
-// Browsers cannot set someone else's Firebase password; email them a link.
-async function adminSendReset() {
-  const msgEl = document.getElementById('admin-pw-msg');
-  const say = (msg, ok) => { if (msgEl) { msgEl.textContent = msg; msgEl.style.color = ok ? 'var(--green)' : 'var(--red)'; } };
-  const u = users.find(x => x.uid === document.getElementById('admin-pw-user')?.value);
-  if (!u?.email) { say('⚠️ اختر عضواً'); return; }
+// ─── PASSWORD OF ANOTHER MEMBER ───────────────────────────────
+// Browsers cannot set someone else's password; a link is emailed to them.
+window.sendMemberReset = async id => {
+  const u = users.find(x => x.id === id);
+  if (!u?.email || !confirm(`إرسال رابط كلمة مرور جديدة إلى ${u.email}؟`)) return;
   try {
     await sendReset(u.email);
     logActivity('edit', `إرسال رابط كلمة المرور إلى: ${u.name}`);
-    say('✅ تم إرسال الرابط إلى ' + u.email, true);
-  } catch(e) { say(authMessage(e)); }
-}
-window.adminSendReset = adminSendReset;
+    toast('أُرسل الرابط إلى ' + u.email);
+  } catch(e) { toast(authMessage(e)); }
+};
 
 window._rbacToast = toast;
 
@@ -901,7 +860,6 @@ window.toggleRbacTheme = toggleRbacTheme;
 
 // ─── STANDALONE LOGOUT ────────────────────────────────────────
 async function doRbacLogout() {
-  if (_isInIframe) { window.parent.postMessage('rbac:back', location.origin); return; }
   localStorage.removeItem('atq_rbac_user');
   try { await signOutMember(); } catch(_) {}
   location.reload();
@@ -920,14 +878,14 @@ async function rbacStandaloneLogin() {
   btn.textContent = '...'; btn.disabled = true;
   try {
     const member = await signInMember(email, p);
-    if (!await _enterPanel(member, null, 'تسجيل دخول مباشر — RBAC')) {
+    if (!await _enterPanel(member, null, 'تسجيل دخول من صفحة الأعضاء')) {
       err.textContent = 'صلاحياتك لا تسمح بالوصول إلى هذه الصفحة';
     }
   } catch(e) {
     err.textContent = authMessage(e);
   } finally {
     document.getElementById('rl-pass').value = '';
-    btn.textContent = 'دخول ←'; btn.disabled = false;
+    btn.textContent = 'دخول'; btn.disabled = false;
   }
 }
 window.rbacStandaloneLogin = rbacStandaloneLogin;
@@ -955,6 +913,7 @@ async function _enterPanel(member, previousSession, logText) {
   _showTopbarUser();
   await loadData();
   renderStats(); renderRoles(); renderMatrix();
+  watchSignOut(() => location.reload());
   watchMembership(() => { localStorage.removeItem('atq_rbac_user'); signOutMember().finally(() => location.reload()); });
   logActivity('login', logText);
   return true;
@@ -968,16 +927,10 @@ function _showTopbarUser() {
   document.getElementById('topbar-avatar').textContent      = initials;
   document.getElementById('topbar-name').textContent        = curUser.name;
   document.getElementById('topbar-role').textContent        = role?.name || '—';
-  // Show logout button (only in standalone tab, not iframe)
-  if (!_isInIframe) {
-    const logoutBtn = document.getElementById('rbac-logout-btn');
-    if (logoutBtn) logoutBtn.style.display = '';
-  }
+  document.getElementById('rbac-logout-btn').style.display = '';
 }
 
 // ─── INIT ─────────────────────────────────────────────────────
-const _isInIframe = (() => { try { return window.self !== window.top; } catch(_) { return true; } })();
-
 // Apply saved theme immediately
 (function() {
   try {
@@ -996,24 +949,14 @@ async function init() {
   let session = null;
   try { session = JSON.parse(localStorage.getItem('atq_rbac_user') || 'null'); } catch(_) {}
   let member = null;
-  try { member = await currentMember(); } catch(e) { console.warn('[RBAC] session:', e); }
+  try { member = await currentMember(); } catch(e) { console.warn('[Members] session:', e); }
 
-  if (!_isInIframe) {
-    // Same 30-minute idle limit as admin.html
-    const idle  = Date.now() - (session?.lastActivity || session?.loginAt || 0);
-    const valid = member && session?.uid === member.uid && idle < 30 * 60 * 1000;
-    try { if (valid && await _enterPanel(member, session, 'استعادة جلسة تلقائية — RBAC')) return; }
-    catch(e) { console.warn('[RBAC] restore:', e); }
-    document.getElementById('standalone-login').style.display = 'flex';
-    return;
-  }
-
-  // Inside admin.html, which has already signed this member in
-  try { if (member && await _enterPanel(member, session, 'فتح لوحة إدارة الأعضاء')) return; }
-  catch(e) { console.warn('[RBAC] open:', e); }
-  document.getElementById('access-denied').style.display = 'flex';
-  document.getElementById('tab-bar').style.display = 'none';
-  document.getElementById('rbac-main').querySelector('.tab-pane.active')?.classList.remove('active');
+  // Same 30-minute idle limit as admin.html
+  const idle  = Date.now() - (session?.lastActivity || session?.loginAt || 0);
+  const valid = member && session?.uid === member.uid && idle < 30 * 60 * 1000;
+  try { if (valid && await _enterPanel(member, session, 'فتح صفحة الأعضاء')) return; }
+  catch(e) { console.warn('[Members] restore:', e); }
+  document.getElementById('standalone-login').style.display = 'flex';
 }
 
 init();

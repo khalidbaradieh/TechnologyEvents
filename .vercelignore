@@ -1,3 +1,6 @@
 firestore.rules
 firebase.json
-SECURITY-SETUP.md
+README.md
+docs/
+tools/
+.gitignore

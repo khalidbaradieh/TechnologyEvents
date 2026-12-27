@@ -4,8 +4,8 @@
 // ================================================================
 
 import { _fb, _reg }                     from '/assets/js/site-state.js';
-import { defaultPhoto }                  from '/modules/photos.js';
-import { stripTags, toArabicDigits, toWesternDigits, lsGet, jsonParse } from '/modules/helpers.js';
+import { defaultPhoto, photoSizes }                  from '/modules/photos.js';
+import { stripTags, storyDate, toArabicDigits, lsGet, jsonParse } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -15,14 +15,8 @@ const _day = (y, m, d) => (y > 1999 && m >= 1 && m <= 12 && d >= 1 && d <= 31)
   ? { key: y * 10000 + m * 100 + d, y, m, d } : null;
 const _fromDate = t => _day(t.getFullYear(), t.getMonth() + 1, t.getDate());
 
-/** The day a story belongs to. Falls back to its id, which is a timestamp. */
-export function storyDay(n) {
-  const p = toWesternDigits(n.date || '').split(/[^0-9]+/).filter(Boolean).map(Number);
-  const parsed = p.length >= 3 ? (p[0] > 999 ? _day(p[0], p[1], p[2]) : _day(p[2], p[1], p[0])) : null;
-  if (parsed) return parsed;
-  const id = Number(n.id);
-  return id > 1e12 ? _fromDate(new Date(id)) : null;
-}
+/** The day a story belongs to, with a key for sorting. */
+export const storyDay = n => { const day = storyDate(n); return day && _day(...day); };
 
 export const todayKey = () => _fromDate(new Date()).key;
 
@@ -70,9 +64,15 @@ export const authorUrl = name => `/author/${encodeURIComponent(name)}`;
 export const searchUrl = text => `/search?q=${encodeURIComponent(text)}`;
 
 export const photoOf = n => n.thumbnail || defaultPhoto(siteCats(), n.cat, n.id);
-/** The photo of a story. If its own photo fails to load, the section's picture takes its place. */
-export const photoImg = (n, attrs = 'loading="lazy" decoding="async"') => `<img src="${escHtml(photoOf(n))}" alt=""` +
-  `${n.thumbnail ? ` data-fallback="${escHtml(defaultPhoto(siteCats(), n.cat, n.id))}"` : ''} ${attrs}>`;
+// How wide a photo is shown, for each kind of card.
+const SIZES = { row: '(max-width: 768px) 124px, 210px', a: '(max-width: 1024px) 100vw, 60vw', b: '200px',
+  lead: '(max-width: 900px) 100vw, 60vw', article: '(max-width: 900px) 100vw, 824px', card: '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px' };
+/** The photo of a story. If its own photo fails to load, the section's picture takes its place (site-ui.js). */
+export function photoImg(n, kind = 'card') {
+  const { src, srcset, original } = photoSizes(photoOf(n)), first = kind === 'lead' || kind === 'article';
+  return `<img ${srcset ? `sizes="${SIZES[kind] || SIZES.card}" srcset="${escHtml(srcset)}" data-original="${escHtml(original)}" ` : ''}src="${escHtml(src)}" alt=""` +
+    `${n.thumbnail ? ` data-fallback="${escHtml(defaultPhoto(siteCats(), n.cat, n.id))}"` : ''} ${first ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+}
 
 /** Section name and time, for the latest news. */
 export const latestMeta = n => `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}` +
@@ -96,7 +96,7 @@ export function storyCard(n, variant = 'g', { date = false } = {}) {
   const excerpt = variant === 'a' ? stripTags(n.excerpt || '') : '';
   const when    = date && n.showDate !== false ? dayLabel(storyDay(n)) : '';
   return `<article class="story story-${variant}"><a ${storyLink(n)}>
-    ${photoImg(n)}
+    ${photoImg(n, variant)}
     <div class="story-text">
       ${variant === 'r' ? latestMeta(n) : `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>`}
       <h3>${escHtml(n.title)}</h3>
@@ -113,7 +113,7 @@ export function storyRow(n) {
   const meta = [when && `${clock}<span>${escHtml(when)}</span>`, n.cat && `<span>${escHtml(n.cat)}</span>`]
     .filter(Boolean).join('<span aria-hidden="true">·</span>');
   return `<article class="story story-row"><a ${storyLink(n)}>
-    ${photoImg(n)}
+    ${photoImg(n, 'row')}
     <div class="story-text">
       <h3>${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.title)}</h3>
       ${meta ? `<p class="story-date">${meta}</p>` : ''}

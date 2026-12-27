@@ -16,8 +16,8 @@ import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { lsGet, jsonParse }             from '/modules/helpers.js';
 import { getBookmarks }                 from '/modules/storage.js';
-import { collection, addDoc,
-         serverTimestamp }              from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { fire }                          from '/assets/js/site-db.js';
+import { isRobot, startClock, tell, busy } from '/assets/js/site-forms.js';
 
 const _motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
@@ -36,19 +36,10 @@ export function syncThemeBtn() {
   if (btn) { btn.setAttribute('aria-label', label); btn.title = label; }
 }
 
-export function toggleLang() {
-  document.body.classList.toggle('english');
-  const isEn = document.body.classList.contains('english');
-  const btn  = document.getElementById('lang-btn');
-  if (btn) { btn.textContent = isEn ? 'ع' : 'EN'; btn.classList.toggle('active', isEn); }
-  try { localStorage.setItem('atq_lang', isEn ? 'en' : 'ar'); } catch (_) { /* silent */ }
-}
-
 // ─── SITE BUTTONS VISIBILITY ─────────────────────────────────────
 export function applySiteButtons(controls) {
   const visMap = {
     'search-box':        'search-box',
-    'lang-btn':          'lang-btn',
     'theme-btn':         'theme-btn',
     'subscribe-btn':     'subscribe-btn',
     'site-newsletter':   'site-newsletter',
@@ -67,38 +58,15 @@ export function applySiteButtons(controls) {
       if (el.style.display === 'none') el.style.display = '';
     }
   });
-  if (controls['force-theme'] === 'light' && !document.body.classList.contains('light')) {
-    document.body.classList.add('light');
-  } else if (controls['force-theme'] === 'dark' && document.body.classList.contains('light')) {
-    document.body.classList.remove('light');
-  }
+  // The panel picks the look; a reader's own choice comes first.
+  if (!lsGet('atq_theme') && controls['force-theme']) document.body.classList.toggle('light', controls['force-theme'] !== 'dark');
   syncThemeBtn();
 }
 
-// ─── LAYOUT SETTINGS — hero/ad dimensions ───────────────────────
+// ─── HEIGHT OF THE MAIN STORY ────────────────────────────────────
 export function _applyLayoutSettings(layout) {
-  if (!layout) return;
-  const root = document.documentElement;
-  const px = v => (v == null || v === '' || isNaN(v)) ? null : (Number(v) + 'px');
-  const h  = px(layout.heroHeight);      if (h)  root.style.setProperty('--hero-height', h);
-  const sw = px(layout.heroSideWidth);   if (sw) root.style.setProperty('--hero-side-width', sw);
-  const stz = px(layout.heroSideThumbSize);
-  root.style.setProperty('--sidebar-thumb-size', stz || '88px');
-  if (layout.sidebarCatColored != null) window._sidebarCatColored = !!layout.sidebarCatColored;
-  else                                   window._sidebarCatColored = true;
-  window._sidebarCatShape = layout.sidebarCatShape || 'pill';
-  ['top', 'bottom', 'grid', 'article', 'allnews'].forEach(slot => {
-    const key = 'ad' + slot.charAt(0).toUpperCase() + slot.slice(1) + 'Height';
-    const val = px(layout[key]);
-    root.style.setProperty('--ad-' + slot + '-height', val || 'auto');
-  });
-  const newCount = Number(layout.heroSideCount) || 4;
-  if (window._heroSideCount !== newCount) {
-    window._heroSideCount = newCount;
-    const stack = document.querySelector('.sidebar-stack');
-    if (stack) stack.style.gridTemplateRows = 'repeat(' + newCount + ', 1fr)';
-    if (typeof window.renderSite === 'function') setTimeout(window.renderSite, 10);
-  }
+  const h = Number(layout?.heroHeight);
+  if (h > 0) document.documentElement.style.setProperty('--hero-height', h + 'px');
 }
 
 // ─── IDENTITY — logo, brand name, favicon ───────────────────────
@@ -356,93 +324,69 @@ export function goNewsletter() {
   window.closeArticle?.();
   if (document.getElementById('all-news-page')?.style.display === 'block') window.closeAllNewsPage?.();
   document.getElementById('site-newsletter')?.scrollIntoView();
-  document.getElementById('nl-email-input')?.focus({ preventScroll: true });
+  _newsletter.elements.email?.focus({ preventScroll: true });
 }
 
-export async function subscribeNewsletter() {
-  const inp = document.getElementById('nl-email-input');
-  const btn = document.getElementById('nl-submit-btn');
-  if (!inp || !inp.value.trim()) { inp && inp.focus(); return; }
-  const email = inp.value.trim().toLowerCase();
-  if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) {
-    inp.style.borderColor = 'var(--red)';
-    setTimeout(() => { inp.style.borderColor = ''; }, 2000);
-    return;
-  }
-  if (btn) { btn.textContent = 'جارٍ الاشتراك…'; btn.disabled = true; }
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const _newsletter = document.getElementById('newsletter-form');
+startClock(_newsletter);
+_newsletter.addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = _newsletter.elements.email.value.trim().toLowerCase();
+  if (!EMAIL.test(email)) return tell(_newsletter, 'اكتب بريدك الإلكتروني كاملاً، مثل name@example.com', true);
+  const done = busy(_newsletter, 'جارٍ الاشتراك…');
   try {
-    await addDoc(collection(db, 'subscribers'), {
-      email, subscribedAt: serverTimestamp(), source: 'newsletter',
-    });
-    inp.value = '';
-    if (btn) { btn.textContent = 'تم الاشتراك'; }
-    setTimeout(() => {
-      if (btn) { btn.textContent = 'اشترك الآن'; btn.disabled = false; }
-    }, 3000);
-  } catch (e) {
-    console.error('Subscribe error:', e);
-    if (btn) { btn.textContent = 'تعذّر الاشتراك'; btn.disabled = false; }
-    setTimeout(() => { if (btn) btn.textContent = 'اشترك الآن'; }, 2000);
+    if (!isRobot(_newsletter)) {
+      const { db, addDoc, collection, serverTimestamp } = await fire();
+      await addDoc(collection(db, 'subscribers'), { email, subscribedAt: serverTimestamp(), source: 'newsletter' });
+    }
+    _newsletter.reset();
+    tell(_newsletter, 'تم اشتراكك. شكراً لك.');
+  } catch (err) {
+    console.warn('[Newsletter]', err);
+    tell(_newsletter, 'تعذّر الاشتراك. تحقق من اتصالك ثم حاول مرة أخرى.', true);
   }
-}
+  done();
+});
 
-// ─── CONTACT MODAL ────────────────────────────────────────────────
+// ─── CONTACT ──────────────────────────────────────────────────────
+const _contact = document.getElementById('contact-modal'), _contactForm = document.getElementById('contact-form');
 export function openContactModal() {
-  const m = document.getElementById('contact-modal');
-  if (m) {
-    m.style.display = 'flex';
-    document.getElementById('contact-success')?.style.setProperty('display', 'none');
-    document.getElementById('contact-error')?.style.setProperty('display', 'none');
-    setTimeout(() => document.getElementById('cf-name')?.focus(), 60);
-  }
+  if (_contact.open) return;
+  tell(_contactForm, '');
+  startClock(_contactForm);
+  _contact.showModal();
+  _contactForm.elements.name.focus();
 }
+export const closeContactModal = () => _contact.close();
+document.addEventListener('click', e => { if (e.target.matches?.('dialog.contact-modal')) e.target.close(); }); // outside the box
 
-export function closeContactModal() {
-  const m = document.getElementById('contact-modal');
-  if (m) m.style.display = 'none';
-}
-
-export async function submitContact() {
-  const get = id => (document.getElementById(id)?.value || '').trim();
-  const name    = get('cf-name');
-  const email   = get('cf-email');
-  const mobile  = get('cf-mobile');
-  const subject = get('cf-subject');
-  const message = get('cf-message');
-  const errEl   = document.getElementById('contact-error');
-  const okEl    = document.getElementById('contact-success');
-  const showErr = msg => {
-    if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
-    if (okEl)  { okEl.style.display = 'none'; }
-  };
-  if (!name)    return showErr('الرجاء إدخال الاسم');
-  if (!email)   return showErr('الرجاء إدخال البريد الإلكتروني');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showErr('البريد الإلكتروني غير صالح');
-  if (!message) return showErr('الرجاء إدخال رسالتك');
-  const btn = document.querySelector('.contact-submit-btn');
-  if (btn) { btn.textContent = 'جارٍ الإرسال…'; btn.disabled = true; }
-  if (errEl) errEl.style.display = 'none';
+_contactForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const [name, email, mobile, subject, message] = ['name', 'email', 'mobile', 'subject', 'message'].map(k => _contactForm.elements[k].value.trim());
+  const bad = !name ? 'اكتب اسمك' : !EMAIL.test(email) ? 'اكتب بريدك الإلكتروني كاملاً، مثل name@example.com' : !message ? 'اكتب رسالتك' : '';
+  if (bad) return tell(_contactForm, bad, true);
+  const done = busy(_contactForm, 'جارٍ الإرسال…');
   try {
-    await addDoc(collection(db, 'contact_messages'), {
-      name, email, mobile, subject, message,
-      read: false, createdAt: serverTimestamp(), userAgent: navigator.userAgent || '',
-    });
-    ['cf-name', 'cf-email', 'cf-mobile', 'cf-subject', 'cf-message'].forEach(id => {
-      const el = document.getElementById(id); if (el) el.value = '';
-    });
-    if (okEl) okEl.style.display = 'block';
-    if (btn) { btn.textContent = 'إرسال الرسالة'; btn.disabled = false; }
-    setTimeout(closeContactModal, 2500);
-  } catch (e) {
-    console.error('Contact submit error:', e);
-    showErr('حدث خطأ. الرجاء المحاولة مرة أخرى.');
-    if (btn) { btn.textContent = 'إرسال الرسالة'; btn.disabled = false; }
+    if (!isRobot(_contactForm)) {
+      const { db, addDoc, collection, serverTimestamp } = await fire();
+      await addDoc(collection(db, 'contact_messages'), {
+        name, email, mobile, subject, message, read: false, createdAt: serverTimestamp(), userAgent: navigator.userAgent || '',
+      });
+    }
+    _contactForm.reset();
+    tell(_contactForm, 'وصلت رسالتك. سنرد عليك بالبريد.');
+  } catch (err) {
+    console.warn('[Contact]', err);
+    tell(_contactForm, 'لم تُرسل الرسالة. تحقق من اتصالك ثم حاول مرة أخرى.', true);
   }
-}
+  done();
+});
 
 // ─── KEYBOARD SHORTCUTS ──────────────────────────────────────────
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
     if (typeof window.closeArticle === 'function') window.closeArticle();
     const anp = document.getElementById('all-news-page');
     if (anp && anp.style.display !== 'none') {
@@ -463,6 +407,8 @@ document.addEventListener('click', e => {
 // A photo that fails to load is replaced by the section's picture; if that fails too, the story is set in type.
 document.addEventListener('error', e => {
   if (e.target.tagName !== 'IMG') return;
+  const { original } = e.target.dataset;
+  if (original) { e.target.removeAttribute('srcset'); delete e.target.dataset.original; e.target.src = original; return; }
   if (e.target.dataset.fallback) { e.target.src = e.target.dataset.fallback; delete e.target.dataset.fallback; return; }
   const story = e.target.closest('.story, .lead');
   if (story) { e.target.remove(); story.classList.add('no-photo'); }

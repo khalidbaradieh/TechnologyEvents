@@ -6,11 +6,9 @@
 // Panel members, robots and automated browsers are not counted.
 // ================================================================
 
-import { db }                                from '/modules/firebase.js';
+import { fire }                              from '/assets/js/site-db.js';
 import { lsGet, lsSet, jsonParse }           from '/modules/helpers.js';
 import { statsDay, PING_MS }                 from '/modules/stats.js';
-import { doc, setDoc, increment, serverTimestamp }
-  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const KEY = 'atq_visit', BREAK_MS = 30 * 60e3;
 const OWN = /(^|\.)(scitech-news|technology-events)[^.]*\.vercel\.app$/;
@@ -35,7 +33,8 @@ function _source() {
 const _newId = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'abcdefghijklmnopqrstuvwxyz012345'[b % 32]).join('');
 const _story = () => location.pathname.match(/^\/article\/(\d{1,16})$/)?.[1] || '';
 
-const _write = (path, data) => setDoc(doc(db, ...path), data, { merge: true }).catch(() => { /* reading matters more than counting */ });
+/** `data` gets the database's own functions: increment, serverTimestamp. */
+const _write = (path, data, merge = true) => fire().then(f => f.setDoc(f.doc(f.db, ...path), data(f), { merge })).catch(() => { /* reading matters more than counting */ });
 
 let _visit = null, _lastPath = null, _lastPing = 0, _lastTouch = Date.now();
 
@@ -43,7 +42,8 @@ function _ping() {
   _lastPing = Date.now();
   _visit.at = _lastPing;
   lsSet(KEY, JSON.stringify(_visit));
-  setDoc(doc(db, 'online', _visit.id), { at: serverTimestamp(), story: _story() }).catch(() => { /* same */ });
+  const story = _story();
+  _write(['online', _visit.id], f => ({ at: f.serverTimestamp(), story }), false);
 }
 
 /** Call after the address changes. The same page twice in a row counts once. */
@@ -52,14 +52,14 @@ export function trackPage() {
   if (document.visibilityState !== 'visible') return; // counted when the reader looks at it
   _lastPath = location.pathname;
   const now = Date.now(), day = statsDay(now), last = jsonParse(lsGet(KEY), null);
-  const add = { views: increment(1) };
+  const add = ['views'];
   const newVisitor = last?.day !== day;
   if (newVisitor || now - last.at > BREAK_MS) {
-    Object.assign(add, { visits: increment(1), [_device()]: increment(1), [_source()]: increment(1) });
-    if (newVisitor) add.visitors = increment(1);
+    add.push('visits', _device(), _source());
+    if (newVisitor) add.push('visitors');
     _visit = { id: _newId(), day, at: now };
   } else _visit = last;
-  _write(['stats', String(day)], add);
+  _write(['stats', String(day)], f => Object.fromEntries(add.map(k => [k, f.increment(1)])));
   _ping();
 }
 
@@ -67,7 +67,7 @@ export function trackPage() {
 export function trackRead(id) {
   if (!/^\d{1,16}$/.test(String(id))) return;
   const day = statsDay();
-  _write(['stats_reads', `${day}_${id}`], { day, count: increment(1) });
+  _write(['stats_reads', `${day}_${id}`], f => ({ day, count: f.increment(1) }));
 }
 
 for (const e of ['pointerdown', 'keydown', 'scroll', 'touchstart']) addEventListener(e, () => { _lastTouch = Date.now(); }, { passive: true, capture: true });

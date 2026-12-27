@@ -1,55 +1,30 @@
 // ================================================================
-// assets/js/main.js — Public site (index.html) entry point
-// Initialises Firebase, sets up onSnapshot listeners,
-// bootstraps the page, and exposes all functions to global scope.
-//
-// Import order matters for TDZ safety:
-//   1. Pure data / state (no DOM)
-//   2. Pure utilities
-//   3. Feature modules (may touch DOM)
-//   4. Entry-point wiring (this file)
+// assets/js/main.js — Start of every page of the site: loads the
+// content, puts the settings of the panel in place, and connects the
+// buttons. See README.md for what each module does.
 // ================================================================
 
-// ── Firebase imports ──────────────────────────────────────────────
-import { db } from '/modules/firebase.js';
-import {
-  collection, doc, onSnapshot, query, where,
-} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-
-// ── Config ───────────────────────────────────────────────────────
-import { DB } from '/config.js';
-import { toArabicDigits } from '/modules/helpers.js';
-
-// ── Shared state (must import before feature modules) ────────────
-import { _fb } from '/assets/js/site-state.js';
-import { articleIdFromUrl } from '/assets/js/site-cards.js';
+import { toArabicDigits, lsGet, lsSet }     from '/modules/helpers.js';
+import { _fb }                              from '/assets/js/site-state.js';
+import { loadAll, loadStory, forgetStories, watchChanges } from '/assets/js/site-data.js';
+import { articleIdFromUrl }                 from '/assets/js/site-cards.js';
 import '/assets/js/site-head.js';
+import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage, navFilter, openSaved,
+         clearCatFilter, liveSearch, showMoreNews, _applyCatsStrip, syncActiveNav, openAuthor, tryRoute } from '/assets/js/site-news-render.js';
+import { closeArticle, openById, shareArticle, toggleArticleLike, toggleBookmark, changeTextSize, refreshOpenArticle } from '/assets/js/site-article.js';
+import '/assets/js/site-comments.js';
+import { openSubmitModal, closeSubmitModal } from '/assets/js/site-submit.js';
+import { toggleListen }                     from '/assets/js/site-listen.js';
+import { checkBreaking, closeBreaking }     from '/assets/js/site-breaking.js';
+import { renderTicker }                     from '/assets/js/site-ticker.js';
+import { _applyAdBanner, _applyCustomBanners } from '/assets/js/site-ads.js';
+import { renderCustomSections }             from '/assets/js/site-sections.js';
+import { toggleTheme, syncThemeBtn, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
+         openContactModal, closeContactModal, _applySocialMedia, _applyFooterCol,
+         _applyLayoutSettings, _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
 
-// ── Feature modules ───────────────────────────────────────────────
-import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage,
-         filterByCat, navFilter, openSaved, clearCatFilter, liveSearch,
-         showMoreNews, _applyCatsStrip, syncActiveNav, openAuthor, tryRoute }        from '/assets/js/site-news-render.js';
-import { openArticle, closeArticle, openById,
-         shareArticle, toggleArticleLike,
-         toggleBookmark, submitComment, changeTextSize,
-         renderSuggestedNews, loadViews,
-         loadLikeCountForArticle }              from '/assets/js/site-article.js';
-import { checkBreaking, closeBreaking }         from '/assets/js/site-breaking.js';
-import { renderTicker }                         from '/assets/js/site-ticker.js';
-import { _applyAdBanner, _applyCustomBanners }  from '/assets/js/site-ads.js';
-import { renderCustomSections }                  from '/assets/js/site-sections.js';
-import {
-  toggleTheme, syncThemeBtn, toggleLang, applySiteButtons,
-  scrollToTop, setBrand, renderNav, _fitNav, _toggleSearch, goNewsletter,
-  openContactModal, closeContactModal, submitContact,
-  subscribeNewsletter,
-  _applySocialMedia, _applyFooterCol,
-  _applyLayoutSettings, _applyIdentitySettings,
-  _applyMaintenance,
-}                                               from '/assets/js/site-ui.js';
-import {
-  _applyInteractionToggles,
-}                                               from '/assets/js/site-article.js';
+const $ = id => document.getElementById(id);
+const _text = (id, value) => { const el = $(id); if (el && value) el.textContent = value; };
 
 /** "© ٢٠٢٥ …" always shows the current year. */
 function _thisYear(text) {
@@ -57,241 +32,109 @@ function _thisYear(text) {
   return String(text).replace(/(©\s*)(20\d\d|٢٠[٠-٩]{2})(?!\s*[-–])/, (_, c, old) => c + (old[0] === '2' ? y : toArabicDigits(y)));
 }
 
-function _showNav() { renderNav(); syncActiveNav(); }
-
-// ── Render debounce ───────────────────────────────────────────────
-// Collapses rapid onSnapshot bursts (load-time) into one render call.
-let _renderTimer = null;
-function _scheduleRender() {
-  clearTimeout(_renderTimer);
-  _renderTimer = setTimeout(() => {
-    renderSite();
-    renderTicker();
-    // Custom sections are re-rendered by their own onSnapshot listener
-  }, 16);
+// ── The settings of the panel ─────────────────────────────────────
+function _applySite(s) {
+  window.siteTheme.apply(s.theme_color); // before the logo, which uses it
+  applySiteButtons(s.site_buttons || {});
+  _text('subscribe-btn', s.subscribe_text);
+  _text('footer-desc', s.footer_desc);
+  if (s.footer_copy) _text('footer-copy', _thisYear(s.footer_copy));
+  _applySocialMedia(s.social_media);
+  renderNav(); syncActiveNav();
+  _applyMaintenance(s.maintenance);
+  _applyLayoutSettings(s.layout);
+  if (s.identity) _applyIdentitySettings(s.identity);
+  _fitNav(); // the name, logo and buttons above change the room left for sections
+  if (s.footer_company?.length) _applyFooterCol('footer-col-company', s.footer_company);
+  if (s.footer_more?.length)    _applyFooterCol('footer-col-more',    s.footer_more);
+  _text('section-title-el', s.section_title);
+  _text('newsletter-title-el', s.newsletter_title);
+  _text('newsletter-sub-el', s.newsletter_sub);
+  for (const slot of ['top', 'bottom', 'grid', 'allnews', 'article']) _applyAdBanner(slot, s['ad_' + slot]);
+  _applyCustomBanners(s.custom_banners);
 }
 
-// ─────────────────────────────────────────────────────────────────
-// FIREBASE REAL-TIME LISTENERS
-// Called once on page load. Each listener re-renders on data change.
-// ─────────────────────────────────────────────────────────────────
-function startFirebaseListeners() {
-
-  // ── NEWS ────────────────────────────────────────────────────────
-  // Same statuses the database rules let visitors read: drafts stay private.
-  const visible = where('status', 'in', ['منشور', 'مجدول - تم النشر', 'مجدول']);
-  onSnapshot(query(collection(db, DB.NEWS), visible), snap => {
-    const items = [];
-    snap.forEach(d => {
-      const data = d.data();
-      if (!data || !data.title) return;
-      if (!data.id) data.id = d.id;
-      items.push(data);
-    });
-    items.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-    _fb.news = items;
-    if (items.length) {
-      try { localStorage.setItem('atq_cache_news', JSON.stringify(items.slice(0, 50))); } catch (_) { /* silent */ }
-    }
-    _scheduleRender();
-    tryRoute();
-  }, err => { console.warn('[FB] news:', err); window._newsSettled = true; _scheduleRender(); });
-
-  // ── MOVING NEWS STRIP ───────────────────────────────────────────
-  onSnapshot(doc(db, DB.SETTINGS, DB.S.LATEST), snap => {
-    _fb.latest = snap.exists() ? (snap.data().items || []) : [];
-    try { localStorage.setItem('atq_cache_latest', JSON.stringify(_fb.latest)); } catch (_) { /* silent */ }
-    renderTicker();
-  }, err => console.warn('[FB] latest:', err));
-
-  // ── CATEGORIES ──────────────────────────────────────────────────
-  onSnapshot(doc(db, DB.SETTINGS, DB.S.CATS), snap => {
-    if (!snap.exists()) return;
-    const items = snap.data().items || [];
-    if (!items.length) return;
-    _fb.cats = items;
-    _applyCatsStrip(items);
-    _showNav();
-    _scheduleRender(); // the sections' own pictures
-    tryRoute();
-    // Uploaded pictures are too big to keep in the browser; linked ones are kept.
-    try { localStorage.setItem('atq_cache_cats', JSON.stringify(items.map(c => ({ name: c.name, slug: c.slug, desc: c.desc, inMenu: c.inMenu, photo: /^https?:/.test(c.photo || '') ? c.photo : undefined })))); } catch (_) { /* silent */ }
-  }, err => console.warn('[FB] cats:', err));
-
-  // ── BREAKING NEWS ───────────────────────────────────────────────
-  onSnapshot(doc(db, DB.SETTINGS, DB.S.BREAKING), snap => {
-    _fb.breaking = snap.exists() ? (snap.data().items || []) : [];
-    try { localStorage.setItem('atq_cache_breaking', JSON.stringify(_fb.breaking)); } catch (_) { /* silent */ }
-    checkBreaking();
-  }, err => console.warn('[FB] breaking:', err));
-
-  // ── CUSTOM SECTIONS (اقسام الاخبار) ─────────────────────────────
-  // Stored in settings/custom_sections — separate from site settings doc.
-  onSnapshot(doc(db, DB.SETTINGS, 'custom_sections'), snap => {
-    const items = snap.exists() ? (snap.data().items || []) : [];
-    renderCustomSections(items);
-  }, err => console.warn('[FB] custom_sections:', err));
-
-  // ── SITE SETTINGS ───────────────────────────────────────────────
-  onSnapshot(doc(db, DB.SETTINGS, DB.S.SITE), snap => {
-    if (!snap.exists()) return;
-    const s = snap.data();
-    _fb.site = s;
-    window.siteTheme.apply(s.theme_color); // before the logo, which uses it
-
-    // Cache (skip large base64 logos to avoid localStorage quota)
-    try {
-      const cacheable = Object.assign({}, s);
-      if (cacheable.identity && cacheable.identity.logoImage && cacheable.identity.logoImage.length > 2000) {
-        cacheable.identity = Object.assign({}, cacheable.identity, { logoImage: '', logoIcon: '' }); // keep the page's own logo until the picture arrives
-      }
-      localStorage.setItem('atq_cache_site', JSON.stringify(cacheable));
-    } catch (_) { /* silent */ }
-
-    // Site appearance
-    if (s.site_buttons)   applySiteButtons(s.site_buttons);
-    setBrand(s.site_title);
-    if (s.subscribe_text) { const sb = document.getElementById('subscribe-btn'); if (sb) sb.textContent = s.subscribe_text; }
-
-    // Footer
-    if (s.footer_desc) { const el = document.getElementById('footer-desc'); if (el) el.textContent = s.footer_desc; }
-    if (s.footer_copy) { const el = document.getElementById('footer-copy'); if (el) el.textContent = _thisYear(s.footer_copy); }
-
-    _applySocialMedia(s.social_media);
-
-    // Comments global toggle
-    window._commentsEnabled = s.comments_enabled !== false;
-
-    // Dynamic nav, layout, identity, maintenance
-    _showNav();
-    _applyMaintenance(s.maintenance);
-    if (s.layout)   _applyLayoutSettings(s.layout);
-    if (s.identity) _applyIdentitySettings(s.identity);
-    _fitNav(); // the name, logo and buttons above change the room left for sections
-
-    // Footer columns
-    if (s.footer_company && s.footer_company.length) _applyFooterCol('footer-col-company', s.footer_company);
-    if (s.footer_more    && s.footer_more.length)    _applyFooterCol('footer-col-more',    s.footer_more);
-
-    // Section / newsletter text
-    if (s.section_title)    { const e = document.getElementById('section-title-el');   if (e) e.textContent = s.section_title; }
-    if (s.newsletter_title) { const e = document.getElementById('newsletter-title-el'); if (e) e.textContent = s.newsletter_title; }
-    if (s.newsletter_sub)   { const e = document.getElementById('newsletter-sub-el');   if (e) e.textContent = s.newsletter_sub; }
-
-    // Ad banners
-    _applyAdBanner('top',    s.ad_top);
-    _applyAdBanner('bottom', s.ad_bottom);
-    _applyAdBanner('grid',   s.ad_grid);
-    if (s.ad_allnews) { window._adAllnewsData = s.ad_allnews; _applyAdBanner('allnews', s.ad_allnews); }
-    window._adArticleData = s.ad_article;
-    _applyAdBanner('article', s.ad_article);
-    _applyCustomBanners(s.custom_banners);
-    // Note: custom_sections are handled by their own dedicated onSnapshot above
-
-    // If an article is open, refresh its interaction buttons + related news
-    if (document.getElementById('article-page')?.style.display === 'block') {
-      _applyInteractionToggles();
-      if (window._currentArticle) renderSuggestedNews(window._currentArticle);
-    }
-
-    checkBreaking();
-    _scheduleRender();
-    tryRoute();
-  }, err => console.warn('[FB] site:', err));
-
-  loadViews().then(_scheduleRender);
+function _showAll() {
+  if (_fb.cats?.length) _applyCatsStrip(_fb.cats);
+  if (_fb.site) _applySite(_fb.site);
+  renderSite();
+  if (_fb.sections) renderCustomSections(_fb.sections);
+  renderTicker();
+  checkBreaking();
+  refreshOpenArticle();
+  if ($('all-news-page').style.display === 'block') renderAllNewsPage();
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PAGE INIT
-// ─────────────────────────────────────────────────────────────────
-(function init() {
-  // Apply saved user preferences immediately (no flash)
-  document.body.classList.toggle('light', localStorage.getItem('atq_theme') !== 'dark');
-  syncThemeBtn();
-  if (localStorage.getItem('atq_lang') === 'en') {
-    document.body.classList.add('english');
-    const langBtn = document.getElementById('lang-btn');
-    if (langBtn) { langBtn.textContent = 'ع'; langBtn.classList.add('active'); }
-  }
+// ── Kept in the browser, so the next visit shows at once ──────────
+const _bigPicture = v => /^data:/.test(v || '') && v.length > 2000;
+function _keep() {
+  const site = { ..._fb.site };
+  if (_bigPicture(site.identity?.logoImage)) site.identity = { ...site.identity, logoImage: '', logoIcon: '' }; // the page's own logo until it arrives
+  lsSet('atq_cache_site', JSON.stringify(site));
+  lsSet('atq_cache_news', JSON.stringify(_fb.news));
+  lsSet('atq_cache_latest', JSON.stringify(_fb.latest));
+  lsSet('atq_cache_breaking', JSON.stringify(_fb.breaking));
+  lsSet('atq_cache_cats', JSON.stringify(_fb.cats.map(({ name, slug, desc, inMenu, photo }) => ({ name, slug, desc, inMenu, photo: _bigPicture(photo) ? undefined : photo }))));
+}
 
-  // Instant render from localStorage cache (repeat visits only — first visit shows skeletons)
-  if (_fb.news && _fb.news.length > 0) {
-    renderSite();
-    if (_fb.site) {
-      const s = _fb.site;
-      if (s.site_buttons) applySiteButtons(s.site_buttons);
-      setBrand(s.site_title);
-      if (s.identity) _applyIdentitySettings(s.identity);
-      if (s.layout)   _applyLayoutSettings(s.layout);
-      _showNav();
-      _applyMaintenance(s.maintenance);
-    }
-    if (_fb.breaking) checkBreaking();
-    renderTicker();
-    if (articleIdFromUrl() && _fb.news.some(n => String(n.id) === articleIdFromUrl())) tryRoute();
-  }
-
-  // Start Firebase real-time listeners
-  startFirebaseListeners();
-
-  // Safety timeout: if Firebase is slow (bad network / offline), render what we have
-  setTimeout(() => {
+// ── Loading, and loading again after a change ─────────────────────
+let _shown = 0, _asked = 0, _timer = null;
+async function _load(rev = 0) {
+  _asked = Math.max(_asked, rev);
+  try {
+    const data = await loadAll(rev);
+    if (data.rev && data.rev < _shown) return; // an older answer that arrived late
+    if (data.rev !== _shown) forgetStories(data.rev);
+    _shown = data.rev;
+    Object.assign(_fb, { news: data.news, site: data.site, cats: data.cats, latest: data.latest, breaking: data.breaking, sections: data.sections, views: { ..._fb.views, ...data.views } });
+    if (data.news.length) _keep();
+    _showAll();
+    tryRoute();
+    clearTimeout(_timer); // a scheduled story appears on open pages too
+    const wait = data.next - Date.now();
+    if (data.next && wait < 864e5) _timer = setTimeout(() => _load(data.next), Math.max(wait, 0) + 1500);
+  } catch (e) {
+    console.warn('[Data]', e);
     window._newsSettled = true;
-    if (!_fb.news) renderSite();
+    renderSite();
     tryRoute(true);
-  }, 8000);
+  }
+}
 
-  // Poll breaking bar every 10 s
-  setInterval(checkBreaking, 10_000);
-})();
+document.body.classList.toggle('light', lsGet('atq_theme') !== 'dark');
+syncThemeBtn();
+const _arrival = articleIdFromUrl();
+if (_arrival) loadStory(_arrival).catch(() => { /* asked again when it opens */ });
+if (_fb.news?.length) {
+  _showAll();
+  if (_arrival && _fb.news.some(n => String(n.id) === _arrival)) tryRoute();
+}
+_load().then(() => watchChanges(rev => { if (rev > Math.max(_shown, _asked)) _load(rev); }));
+setInterval(checkBreaking, 10_000);
 
-// ─────────────────────────────────────────────────────────────────
-// STORAGE EVENT — live sync (same browser, different tab)
-// ─────────────────────────────────────────────────────────────────
-window.addEventListener('storage', e => {
-  // All shared data now via Firebase. Only user prefs in localStorage.
-  void e; // no-op for now; kept for future use
+// ── Buttons: <button data-do="name" data-arg="…"> ─────────────────
+const ACTIONS = {
+  changeTextSize: arg => changeTextSize(Number(arg)), clearCatFilter: () => { clearCatFilter(); window.scrollTo(0, 0); },
+  closeAllNewsPage, closeArticle, closeBreaking, closeContactModal, closeSubmitModal, goNewsletter, openAllNewsPage, openContactModal, openSubmitModal,
+  print: () => window.print(), scrollToTop, shareArticle, showMoreNews, toggleArticleLike, toggleBookmark, toggleListen, toggleTheme,
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-do]');
+  if (!el || e.button || (el.href && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey))) return;
+  e.preventDefault();
+  ACTIONS[el.dataset.do]?.(...('arg' in el.dataset ? [el.dataset.arg] : []));
+});
+document.querySelector('#search-row input').addEventListener('input', e => liveSearch(e.target.value));
+$('all-news-cat-filter').addEventListener('change', renderAllNewsPage);
+$('all-news-search').addEventListener('input', renderAllNewsPage);
+document.addEventListener('keydown', e => { // «/» opens the search, as on most news sites
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  e.preventDefault();
+  _toggleSearch(true);
 });
 
-// Manual refresh — can be triggered externally (e.g. admin panel)
-window._siteRefresh = function () { renderSite(); checkBreaking(); };
-
-// ================================================================
-// GLOBAL SCOPE EXPOSURES
-// ALL functions called from inline onclick= attributes or external
-// scripts MUST be on window because <script type="module"> is scoped.
-// ================================================================
-window.clearCatFilter       = clearCatFilter;
-window.closeAllNewsPage     = closeAllNewsPage;
-window.closeArticle         = closeArticle;
-window.closeBreaking        = closeBreaking;
-window.closeContactModal    = closeContactModal;
-window.filterByCat          = filterByCat;
-window.liveSearch           = liveSearch;
-window.navFilter            = navFilter;
-window.openAllNewsPage      = openAllNewsPage;
-window.openArticle          = openArticle;
-window.openById             = openById;
-window.openContactModal     = openContactModal;
-window.openAuthor           = openAuthor;
-window.renderAllNewsPage    = renderAllNewsPage;
-window.renderSite           = renderSite;
-window.renderSuggestedNews  = renderSuggestedNews;
-window.scrollToTop          = scrollToTop;
-window.shareArticle         = shareArticle;
-window.showMoreNews         = showMoreNews;
-window.submitComment        = submitComment;
-window.submitContact        = submitContact;
-window.subscribeNewsletter  = subscribeNewsletter;
-window.toggleArticleLike    = toggleArticleLike;
-window.loadLikeCountForArticle = loadLikeCountForArticle;
-window.toggleBookmark       = toggleBookmark;
-window.toggleLang           = toggleLang;
-window.toggleTheme          = toggleTheme;
-
-window.openSaved            = openSaved;
-window.changeTextSize       = changeTextSize;
-window.goNewsletter         = goNewsletter;
-window._toggleSearch        = _toggleSearch;
-window._applyAdBanner       = _applyAdBanner;
+// Modules that would import each other in a circle use these instead.
+Object.assign(window, {
+  clearCatFilter, closeAllNewsPage, closeArticle, liveSearch, navFilter, openAllNewsPage, openAuthor, openById,
+  openContactModal, openSaved, _toggleSearch, _applyAdBanner,
+});

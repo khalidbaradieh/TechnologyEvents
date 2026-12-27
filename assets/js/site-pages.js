@@ -44,7 +44,7 @@ export async function openInfoPage(slug, opts = {}) {
   const text = _hasText(own) ? null : (await _load())[slug];
   openArticle({
     cat: '', title: item?.label?.trim() || SLUGS[slug], author: '', date: '', views: '٠', excerpt: '', thumbnail: '',
-    description: text?.description || '', commentsEnabled: item?.commentsEnabled === true, isFooterPage: true,
+    description: text?.description || '', isFooterPage: true,
     content: slug === 'site-map' ? _siteMapHtml() : text?.html || own || '<p>سيُضاف محتوى هذه الصفحة قريباً.</p>',
     path: isPageSlug(slug) ? `/${slug}` : `/page/${slug}`,
   }, opts);
@@ -52,7 +52,7 @@ export async function openInfoPage(slug, opts = {}) {
     const b = document.createElement('button');
     b.className = 'btn';
     b.textContent = 'اكتب رسالة';
-    b.onclick = () => window.openContactModal();
+    b.dataset.do = 'openContactModal';
     document.getElementById('article-body').append(b);
   }
   return true;

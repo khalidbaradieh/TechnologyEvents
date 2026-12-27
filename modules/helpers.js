@@ -54,18 +54,19 @@ export function parseCount(s) {
   return parseInt(toWesternDigits(s).replace(/[^\d]/g, '')) || 0;
 }
 
-/**
- * Estimate reading time in Arabic.
- * @param {string} text — raw text or HTML
- * @returns {string}  e.g. "٤ دقائق قراءة"
- */
-export function calcReadTime(text) {
-  const words = (text || '').replace(/<[^>]+>/g, '').split(/\s+/).length;
-  const mins  = Math.max(1, Math.ceil(words / 200));
-  if (mins === 1) return 'دقيقة قراءة';
+/** @param {number} mins — e.g. ٤ → "٤ دقائق قراءة" */
+export function readTime(mins) {
+  if (mins <= 1) return 'دقيقة قراءة';
   if (mins === 2) return 'دقيقتا قراءة';
   return toArabicDigits(mins) + (mins <= 10 ? ' دقائق قراءة' : ' دقيقة قراءة');
 }
+
+/**
+ * Text as the search compares it: without vowel marks, and with the letters
+ * people type in different ways (أ/ا، ة/ه، ى/ي) made equal.
+ */
+export const searchKey = text => toWesternDigits(text || ' ').toLowerCase()
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى|ئ/g, 'ي').replace(/ؤ/g, 'و').replace(/ة/g, 'ه').trim();
 
 /**
  * Debounce: returns a function that delays execution until after `delay` ms
@@ -135,4 +136,16 @@ export function lsRemove(key) {
  */
 export function jsonParse(str, fallback = null) {
   try { return str ? JSON.parse(str) : fallback; } catch (_) { return fallback; }
+}
+
+/**
+ * The day of a story as [year, month, day]: its written date (day first, or year
+ * first), else the moment in its id. Null if neither can be read.
+ */
+export function storyDate(n) {
+  const p = toWesternDigits(n.date || '').split(/[^0-9]+/).filter(Boolean).map(Number);
+  const [y, m, d] = p[0] > 999 ? p : [p[2], p[1], p[0]];
+  if (p.length >= 3 && y > 999 && m >= 1 && m <= 12 && d >= 1 && d <= 31) return [y, m, d];
+  const t = Number(n.id) > 1e12 ? new Date(Number(n.id)) : null;
+  return t && [t.getFullYear(), t.getMonth() + 1, t.getDate()];
 }

@@ -8,16 +8,17 @@ import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
 import { storyRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
 import { showHead }                 from '/assets/js/site-head.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
-import { calcReadTime, showToast, stripTags, lsGet, lsSet,
+import { readTime, showToast, stripTags, lsGet, lsSet,
          toArabicDigits,
          formatCount }              from '/modules/helpers.js';
 import { getBookmarks, saveBookmarks,
          getLikedByMe,  saveLikedByMe } from '/modules/storage.js';
 import { trackPage, trackRead, isCounted } from '/assets/js/site-stats.js';
-import { db }                       from '/modules/firebase.js';
+import { fire }                     from '/assets/js/site-db.js';
+import { loadStory }                from '/assets/js/site-data.js';
+import { showComments, resetComments } from '/assets/js/site-comments.js';
+import { stopListening }            from '/assets/js/site-listen.js';
 import { escHtml, cleanHtml }       from '/modules/sanitize.js';
-import { doc, getDoc, setDoc, increment, collection, getDocs, query, orderBy, limit }
-  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 // Session-level set of already-viewed article IDs (prevents double-counting per session)
 const _VIEWED_KEY = 'atq_viewed_articles';
@@ -44,11 +45,13 @@ export function _incrementArticleViews(article) {
     sessionStorage.setItem(_VIEWED_KEY, JSON.stringify(viewed));
   } catch (_) { /* silent */ }
 
-  const ref = doc(db, 'views', String(article.id)), counted = isCounted();
+  const counted = isCounted();
   if (counted) trackRead(article.id);
-  (counted ? setDoc(ref, { count: increment(1) }, { merge: true }) : Promise.resolve())
-    .then(() => getDoc(ref))
-    .then(snap => { (_fb.views ??= {})[article.id] = Number(snap.data()?.count) || 0; _showViews(article); })
+  fire().then(async ({ db, doc, getDoc, setDoc, increment }) => {
+    const ref = doc(db, 'views', String(article.id));
+    if (counted) await setDoc(ref, { count: increment(1) }, { merge: true });
+    return getDoc(ref);
+  }).then(snap => { (_fb.views ??= {})[article.id] = Number(snap.data()?.count) || 0; _showViews(article); })
     .catch(() => { /* reading matters more than counting */ });
 }
 
@@ -57,14 +60,6 @@ function _showViews(article) {
   if (!pill || window._currentArticle !== article) return;
   pill.hidden = !n;
   pill.textContent = n ? _viewsText(toArabicDigits(formatCount(n))) : '';
-}
-
-/** Read counts of the most read stories, for the home page. */
-export async function loadViews() {
-  try {
-    const snap = await getDocs(query(collection(db, 'views'), orderBy('count', 'desc'), limit(40)));
-    _fb.views = { ...Object.fromEntries(snap.docs.map(d => [d.id, Number(d.data().count) || 0])), ..._fb.views };
-  } catch (_) { /* the block stays hidden */ }
 }
 
 // ─── SEO / OPEN GRAPH META ────────────────────────────────────────
@@ -146,10 +141,60 @@ export function _applyInteractionToggles() {
   window._relatedCount   = Number((_fb && _fb.site && _fb.site.related_count)) || 8;
 }
 
-// ─── ARTICLE BODY BUILDER ─────────────────────────────────────────
-export function buildArticleBody(a) {
-  if (a.content && a.content.trim() && a.content.trim() !== '<br>') return cleanHtml(a.content);
-  return ''; // the summary above already says all there is; never pad a story with invented text
+// ─── ARTICLE BODY ─────────────────────────────────────────────────
+/** The list under a heading «المصادر» becomes a block of its own, with the site of each source. */
+function _showSources(body) {
+  const title = [...body.querySelectorAll('h2, h3')].findLast(h => /^(المصادر|المصدر)\s*:?$/.test(h.textContent.trim()));
+  const list  = title?.nextElementSibling;
+  if (!list?.matches('ul, ol')) return;
+  const box = document.createElement('section');
+  box.className = 'article-sources';
+  box.setAttribute('aria-labelledby', 'sources-title');
+  title.id = 'sources-title';
+  title.before(box);
+  box.append(title, list);
+  list.querySelectorAll('a[href^="http"]').forEach(a => {
+    const site = document.createElement('span');
+    site.dir = 'ltr';
+    site.textContent = new URL(a.href).hostname.replace(/^www\./, '');
+    a.target = '_blank'; a.rel = 'noopener';
+    a.append(site);
+  });
+}
+
+function _showBody(article) {
+  const body = document.getElementById('article-body');
+  body.classList.remove('is-loading');
+  body.innerHTML = cleanHtml(article.content || ''); // empty: the summary above already says all there is
+  _showSources(body);
+}
+
+/** The text and the comments come when the story is opened. */
+async function _loadBody(article) {
+  const body = document.getElementById('article-body');
+  if (article.content === undefined) { body.innerHTML = '<p></p><p></p><p></p>'; body.classList.add('is-loading'); }
+  else _showBody(article);
+  try {
+    const full = await loadStory(article.id);
+    if (window._currentArticle !== article) return;
+    if (article.content !== full.content) { article.content = full.content; _showBody(article); }
+    showComments(full.comments);
+  } catch (_) {
+    if (window._currentArticle !== article || article.content !== undefined) return;
+    body.classList.remove('is-loading');
+    body.innerHTML = '<p>تعذّر تحميل نص الخبر. تحقق من اتصالك ثم <a href="">أعد تحميل الصفحة</a>.</p>';
+  }
+}
+
+const _commentsOpen = article => !article.isFooterPage && _fb.site?.comments_enabled !== false && article.commentsEnabled !== false;
+
+/** Settings changed while a story is open. */
+export function refreshOpenArticle() {
+  const article = window._currentArticle;
+  if (!article || document.getElementById('article-page').style.display !== 'block') return;
+  _applyInteractionToggles();
+  document.getElementById('article-comments-section').hidden = !_commentsOpen(article);
+  if (!article.isFooterPage) renderSuggestedNews(article);
 }
 
 // ─── OPEN ARTICLE ─────────────────────────────────────────────────
@@ -193,34 +238,28 @@ export function openArticle(article, { fromHistory = false } = {}) {
     `${showAuthor ? `<a class="by" href="${escHtml(authorUrl(article.author))}" data-author="${escHtml(article.author)}">${escHtml(article.author)}</a>` : ''}
      ${day ? `<time datetime="${iso(day)}">${escHtml(fullDate(day))}</time>` : ''}
      ${updated ? `<span>آخر تحديث: <time datetime="${iso(updated)}">${escHtml(fullDate(updated))}</time></span>` : ''}
-     <span>${escHtml(calcReadTime((article.content || '') + (article.excerpt || '')))}</span>
+     ${article.minutes ? `<span>${escHtml(readTime(article.minutes))}</span>` : ''}
      ${article.showViews !== false ? '<span class="views-pill" hidden></span>' : ''}`;
 
   // Photo, or the section's picture
   const img = document.getElementById('article-hero-img');
   img.hidden = !!article.isFooterPage;
   img.innerHTML = article.isFooterPage ? ''
-    : photoImg(article, '') + (article.thumbnail && article.photoCaption ? `<p class="photo-note">${escHtml(article.photoCaption)}</p>` : '');
+    : photoImg(article, 'article') + (article.thumbnail && article.photoCaption ? `<p class="photo-note">${escHtml(article.photoCaption)}</p>` : '');
   if (article.thumbnail) img.querySelector('img')?.setAttribute('alt', article.photoCaption || article.title || '');
 
   const tags = document.getElementById('article-tags');
-  tags.innerHTML = (Array.isArray(article.tags) ? article.tags : []).map(t =>
-    `<a href="${escHtml(searchUrl(t))}" data-tag="${escHtml(t)}">${escHtml(t)}</a>`).join('');
+  const keywords = (Array.isArray(article.tags) ? article.tags : []).map(t =>
+    `<li><a href="${escHtml(searchUrl(t))}" data-tag="${escHtml(t)}">${escHtml(t)}</a></li>`).join('');
+  tags.innerHTML = keywords && `<h2>كلمات مفتاحية</h2><ul>${keywords}</ul>`;
 
-  document.getElementById('article-body').innerHTML = buildArticleBody(article);
-
-  // Comments section
-  const commSec = document.getElementById('article-comments-section');
-  if (commSec) {
-    const globalOn  = window._commentsEnabled !== false;
-    const articleOn = article.commentsEnabled !== false;
-    commSec.style.display = (globalOn && articleOn) ? 'block' : 'none';
-    const cList = document.getElementById('comments-list');
-    if (cList) cList.innerHTML = '';
-  }
+  stopListening();
+  resetComments();
+  document.getElementById('article-comments-section').hidden = !_commentsOpen(article);
 
   window._scrollPos     = window.scrollY;
   window._currentArticle = article;
+  if (article.isFooterPage) _showBody(article); else _loadBody(article);
 
   // Its own address, for sharing and for the back button
   const _url = article.path || articleUrl(article.id);
@@ -242,12 +281,12 @@ export function openArticle(article, { fromHistory = false } = {}) {
   page.addEventListener('scroll', _updateProgress, { passive: true });
 
   // Article inline ad
-  _applyAdBanner('article', (_fb.site && _fb.site.ad_article) || window._adArticleData);
+  _applyAdBanner('article', _fb.site?.ad_article);
 
   _updateBookmarkBtn(article);
 
-  // Fix 8: Load cumulative like count from Firebase for this article
-  loadLikeCountForArticle(article).catch(() => {});
+  // The cumulative like count from Firebase for this article
+  if (!article.isFooterPage) loadLikeCountForArticle(article).catch(() => {});
 
   // Footer pages: hide interactions + related news
   const interactBar   = document.getElementById('article-interactions');
@@ -268,6 +307,8 @@ export function closeArticle({ fromHistory = false } = {}) {
   const page = document.getElementById('article-page');
   if (!page || page.style.display !== 'block') return;
   page.style.display = 'none';
+  window._currentArticle = null;
+  stopListening();
   document.body.style.overflow = '';
   const prog = document.getElementById('reading-progress');
   if (prog) { prog.style.display = 'none'; prog.style.transform = 'scaleX(0)'; }
@@ -328,6 +369,7 @@ const _likesCache = {}; // in-memory { articleId: count }
 async function _loadLikeCount(id) {
   const key = String(id);
   try {
+    const { db, doc, getDoc } = await fire();
     const snap = await getDoc(doc(db, _LIKES_COL, key));
     const n = snap.exists() ? (Number(snap.data().count) || 0) : 0;
     _likesCache[key] = n;
@@ -371,6 +413,7 @@ export async function toggleArticleLike() {
 
   // Persist to Firebase
   try {
+    const { db, doc, setDoc, increment } = await fire();
     await setDoc(doc(db, _LIKES_COL, key), { count: increment(liked ? -1 : 1) }, { merge: true });
     // Sync actual count back
     const actual = await _loadLikeCount(key);
@@ -417,18 +460,6 @@ export function changeTextSize(step) {
   _applySize();
 }
 _applySize();
-
-// ─── COMMENTS ────────────────────────────────────────────────────
-export function submitComment() {
-  const inp  = document.getElementById('comment-input');
-  const list = document.getElementById('comments-list');
-  if (!inp || !list || !inp.value.trim()) return;
-  const div = document.createElement('div');
-  div.className = 'comment';
-  div.innerHTML = `<b>زائر</b><p>${escHtml(inp.value.trim())}</p>`;
-  list.prepend(div);
-  inp.value = '';
-}
 
 // ─── RELATED NEWS ─────────────────────────────────────────────────
 export function renderSuggestedNews(article) {

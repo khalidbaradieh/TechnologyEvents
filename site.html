@@ -44,28 +44,48 @@
 <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 
-<!-- Preconnect to Firebase and Google Fonts to eliminate cold-connection delay -->
-
-<!-- Styles -->
+<!-- Fonts, styles, then everything the first screen needs, asked for at once -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/main.css">
-<link rel="preconnect" href="https://firestore.googleapis.com">
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-
+<link rel="preload" href="/api/data" as="fetch" crossorigin>
+<link rel="modulepreload" href="/assets/js/main.js">
+<link rel="modulepreload" href="/assets/js/site-state.js">
+<link rel="modulepreload" href="/assets/js/site-data.js">
+<link rel="modulepreload" href="/assets/js/site-db.js">
+<link rel="modulepreload" href="/assets/js/site-cards.js">
+<link rel="modulepreload" href="/assets/js/site-head.js">
+<link rel="modulepreload" href="/assets/js/site-news-render.js">
+<link rel="modulepreload" href="/assets/js/site-article.js">
+<link rel="modulepreload" href="/assets/js/site-comments.js">
+<link rel="modulepreload" href="/assets/js/site-forms.js">
+<link rel="modulepreload" href="/assets/js/site-submit.js">
+<link rel="modulepreload" href="/assets/js/site-listen.js">
+<link rel="modulepreload" href="/assets/js/site-breaking.js">
+<link rel="modulepreload" href="/assets/js/site-ticker.js">
+<link rel="modulepreload" href="/assets/js/site-ads.js">
+<link rel="modulepreload" href="/assets/js/site-sections.js">
+<link rel="modulepreload" href="/assets/js/site-ui.js">
+<link rel="modulepreload" href="/assets/js/site-pages.js">
+<link rel="modulepreload" href="/assets/js/site-stats.js">
+<link rel="modulepreload" href="/modules/helpers.js">
+<link rel="modulepreload" href="/modules/sanitize.js">
+<link rel="modulepreload" href="/modules/storage.js">
+<link rel="modulepreload" href="/modules/photos.js">
+<link rel="modulepreload" href="/modules/side-lists.js">
+<link rel="modulepreload" href="/modules/stats.js">
 </head>
 <body class="light is-loading">
 <a class="skip" href="#home">انتقل إلى الأخبار</a>
 <div id="reading-progress"></div>
-<button id="scroll-top" onclick="scrollToTop()" aria-label="العودة للأعلى"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<button id="scroll-top" data-do="scrollToTop" aria-label="العودة للأعلى"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 
 <!-- ─── HEADER ─── -->
 <header class="site-head">
   <div class="head-row wrap">
-    <a class="nav-logo" href="/" onclick="clearCatFilter();window.scrollTo(0,0);return false">
+    <a class="nav-logo" href="/" data-do="clearCatFilter">
       <span class="nav-logo-icon" aria-hidden="true"><img src="/assets/img/logo.svg" alt=""></span>
       <span class="nav-logo-text">العلوم والتقنية</span>
     </a>
@@ -93,20 +113,19 @@
     </nav>
     <div class="nav-right">
       <button class="icon-btn" id="search-box" aria-label="ابحث في الأخبار" title="ابحث في الأخبار" aria-expanded="false" aria-controls="search-row"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
-      <button class="icon-btn" id="theme-btn" onclick="toggleTheme()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
-      <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Switch to English">EN</button>
-      <button class="btn btn-quiet" id="contact-btn" onclick="openContactModal()">تواصل معنا</button>
+      <button class="icon-btn" id="theme-btn" data-do="toggleTheme"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+      <button class="btn btn-quiet" id="contact-btn" data-do="openContactModal">تواصل معنا</button>
       <a class="btn btn-quiet" id="saved-btn" href="/saved" data-saved hidden>المفضلة</a>
-      <button class="btn-subscribe" id="subscribe-btn" onclick="goNewsletter()">النشرة البريدية</button>
+      <button class="btn-subscribe" id="subscribe-btn" data-do="goNewsletter">النشرة البريدية</button>
     </div>
   </div>
   <div class="search-row wrap" id="search-row" hidden>
-    <input type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار" oninput="liveSearch(this.value)">
+    <input type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار">
   </div>
 </header>
 
 <!-- ─── MOVING NEWS STRIP (texts from the control panel) ─── -->
-<section id="site-ticker" aria-label="أبرز العناوين" hidden>
+<section id="site-ticker" aria-label="أبرز العناوين">
   <span class="ticker-label">أبرز العناوين</span>
   <div class="ticker-track"><div class="ticker-run"></div></div>
   <button class="icon-btn" id="ticker-pause" aria-label="إيقاف الشريط"><svg class="on-pause" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><svg class="on-play" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 5 7 12l9 7Z"/></svg></button>
@@ -115,17 +134,18 @@
 <!-- ─── BREAKING BAR (يظهر عند وجود خبر عاجل) ─── -->
 <div id="breaking-bar" role="region" aria-label="أخبار عاجلة">
   <div id="breaking-text"></div>
-  <button class="icon-btn breaking-close" onclick="closeBreaking()" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <button class="icon-btn breaking-close" data-do="closeBreaking" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 
 <!-- ─── ARTICLE OVERLAY PAGE ─── -->
 <div id="article-page" tabindex="-1">
   <div class="article-topbar">
-    <button class="btn-back" onclick="closeArticle()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
+    <button class="btn-back" data-do="closeArticle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
     <div class="article-topbar-title" id="article-topbar-title"></div>
+    <button class="text-btn" id="listen-btn" data-do="toggleListen" aria-pressed="false" hidden>استمع</button>
     <div class="text-size" role="group" aria-label="حجم الخط">
-      <button class="icon-btn" onclick="changeTextSize(-1)" aria-label="تصغير الخط" title="تصغير الخط">أ−</button>
-      <button class="icon-btn" onclick="changeTextSize(1)" aria-label="تكبير الخط" title="تكبير الخط">أ+</button>
+      <button class="icon-btn" data-do="changeTextSize" data-arg="-1" aria-label="تصغير الخط" title="تصغير الخط">أ−</button>
+      <button class="icon-btn" data-do="changeTextSize" data-arg="1" aria-label="تكبير الخط" title="تكبير الخط">أ+</button>
     </div>
   </div>
   <div class="article-layout">
@@ -146,28 +166,34 @@
 
     <!-- INTERACTIONS BAR (share, reactions, bookmark — per-button toggles from admin) -->
     <div class="article-share" id="article-interactions">
-      <button class="share-btn like-btn" data-int="like" id="like-btn" onclick="toggleArticleLike()" aria-pressed="false">إعجاب <span id="like-count">٠</span></button>
-      <button class="share-btn" data-int="bookmark" id="bookmark-btn" onclick="toggleBookmark()">حفظ</button>
-      <button class="share-btn" data-int="share"    onclick="shareArticle('native')">مشاركة</button>
-      <button class="share-btn" data-int="whatsapp" onclick="shareArticle('whatsapp')">واتساب</button>
-      <button class="share-btn" data-int="twitter"  onclick="shareArticle('twitter')">X</button>
-      <button class="share-btn" data-int="facebook" onclick="shareArticle('facebook')">فيسبوك</button>
-      <button class="share-btn" data-int="copy"     onclick="shareArticle('copy')" id="copy-link-btn">نسخ الرابط</button>
-      <button class="share-btn" data-int="print"    onclick="window.print()">طباعة</button>
+      <button class="share-btn like-btn" data-int="like" id="like-btn" data-do="toggleArticleLike" aria-pressed="false">إعجاب <span id="like-count">٠</span></button>
+      <button class="share-btn" data-int="bookmark" id="bookmark-btn" data-do="toggleBookmark">حفظ</button>
+      <button class="share-btn" data-int="share"    data-do="shareArticle" data-arg="native">مشاركة</button>
+      <button class="share-btn" data-int="whatsapp" data-do="shareArticle" data-arg="whatsapp">واتساب</button>
+      <button class="share-btn" data-int="twitter"  data-do="shareArticle" data-arg="twitter">X</button>
+      <button class="share-btn" data-int="facebook" data-do="shareArticle" data-arg="facebook">فيسبوك</button>
+      <button class="share-btn" data-int="copy"     data-do="shareArticle" data-arg="copy" id="copy-link-btn">نسخ الرابط</button>
+      <button class="share-btn" data-int="print"    data-do="print">طباعة</button>
     </div>
 
-    <!-- COMMENTS SECTION -->
-    <section class="article-comments-section" id="article-comments-section" style="display:none">
-      <h2>التعليقات</h2>
-      <textarea id="comment-input" aria-label="تعليقك" placeholder="شارك رأيك في الخبر"></textarea>
-      <button class="btn" onclick="submitComment()">إرسال التعليق</button>
+    <!-- COMMENTS: a new one is shown after it is approved in the panel (site-comments.js) -->
+    <section class="article-comments-section" id="article-comments-section" aria-labelledby="comments-title" hidden>
+      <h2 id="comments-title">التعليقات</h2>
       <div id="comments-list"></div>
+      <form id="comment-form" novalidate>
+        <div class="contact-field"><label for="comment-name">اسمك</label><input id="comment-name" name="name" maxlength="60" autocomplete="name"></div>
+        <div class="contact-field"><label for="comment-text">تعليقك</label><textarea id="comment-text" name="text" rows="4" maxlength="1500"></textarea></div>
+        <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="form-note" role="status" hidden></p>
+        <button class="btn" type="submit">إرسال التعليق</button>
+        <p class="form-hint">يُراجَع كل تعليق قبل نشره. لا يظهر معه إلا الاسم الذي تكتبه.</p>
+      </form>
     </section>
   </div>
 
   <!-- RELATED NEWS: beside the article, below it on small screens -->
   <aside class="article-related" id="article-suggested" aria-labelledby="related-title">
-    <h2 class="day-title" id="related-title">أخبار ذات صلة</h2>
+    <h2 class="side-title" id="related-title">أخبار ذات صلة</h2>
     <div class="story-rows" id="suggested-scroll"></div>
   </aside>
   </div>
@@ -178,7 +204,7 @@
 <section class="wrap" id="cat-filter-section" hidden>
   <div class="results-head">
     <h1 class="day-title" id="cat-filter-title"></h1>
-    <button class="text-btn" onclick="clearCatFilter()">العودة للرئيسية</button>
+    <button class="text-btn" data-do="clearCatFilter">العودة للرئيسية</button>
   </div>
   <div class="story-grid" id="cat-filter-grid"></div>
   <p class="empty" id="cat-empty" hidden></p>
@@ -193,7 +219,7 @@
   <!-- ─── LATEST NEWS: the six stories after it ─── -->
   <div class="results-head latest-head">
     <h2 class="day-title">آخر الأخبار</h2>
-    <button class="text-btn" onclick="openAllNewsPage()">كل الأخبار</button>
+    <button class="text-btn" data-do="openAllNewsPage">كل الأخبار</button>
   </div>
   <section class="latest-list" id="site-latest" aria-label="آخر الأخبار"></section>
 
@@ -211,14 +237,15 @@
       <div>
         <h2 class="day-title more-title" id="section-title-el">المزيد من الأخبار</h2>
         <div class="story-rows" id="main-news-grid"></div>
+        <!-- In the list's own column, so on phones the side lists come after the buttons -->
+        <div class="more-row">
+          <span id="show-more-wrap" hidden><button class="btn" id="show-more-btn" data-do="showMoreNews">عرض المزيد</button></span>
+          <button class="btn btn-quiet" data-do="openAllNewsPage">كل الأخبار</button>
+        </div>
       </div>
       <aside class="home-side" id="home-side" hidden></aside>
     </div>
     <div class="ad-banner" id="ad-grid"><div class="ad-banner-inner" id="ad-grid-inner"></div></div>
-    <div class="more-row">
-      <span id="show-more-wrap" hidden><button class="btn" id="show-more-btn" onclick="showMoreNews()">عرض المزيد</button></span>
-      <button class="btn btn-quiet" onclick="openAllNewsPage()">كل الأخبار</button>
-    </div>
   </section>
 </div>
 </main>
@@ -226,14 +253,14 @@
 <!-- ─── ALL NEWS PAGE (overlay) ─── -->
 <div id="all-news-page" tabindex="-1" style="display:none">
   <div class="article-topbar">
-    <button class="btn-back" onclick="closeAllNewsPage()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
+    <button class="btn-back" data-do="closeAllNewsPage"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg> العودة</button>
   </div>
   <div class="wrap">
     <div class="results-head">
       <h1 class="day-title">كل الأخبار <span id="all-news-count"></span></h1>
       <div class="all-news-toolbar">
-        <select id="all-news-cat-filter" aria-label="القسم" onchange="renderAllNewsPage()"><option value="">كل الأقسام</option></select>
-        <input id="all-news-search" type="search" aria-label="ابحث في كل الأخبار" placeholder="ابحث" oninput="renderAllNewsPage()">
+        <select id="all-news-cat-filter" aria-label="القسم"><option value="">كل الأقسام</option></select>
+        <input id="all-news-search" type="search" aria-label="ابحث في كل الأخبار" placeholder="ابحث">
       </div>
     </div>
     <div class="ad-banner" id="ad-allnews"><div class="ad-banner-inner" id="ad-allnews-inner"></div></div>
@@ -243,44 +270,61 @@
 </div>
 
 <!-- ─── CONTACT US (floating button + modal) ─── -->
-<button id="contact-us-btn" onclick="openContactModal()" title="تواصل معنا" >
+<button id="contact-us-btn" data-do="openContactModal" title="تواصل معنا" >
   تواصل معنا
 </button>
-<div id="contact-modal" class="contact-modal-overlay" role="dialog" aria-modal="true" aria-label="تواصل معنا" style="display:none" onclick="if(event.target===this)closeContactModal()">
-  <div class="contact-modal">
-    <div class="contact-modal-head">
-      <div class="contact-modal-title">تواصل معنا</div>
-      <button class="contact-modal-close" onclick="closeContactModal()" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="contact-modal-body">
-      <div id="contact-success" role="status" style="display:none">
-        تم إرسال رسالتك بنجاح. سنتواصل معك قريباً.
-      </div>
-      <div id="contact-error" role="alert" style="display:none"></div>
+<dialog id="contact-modal" class="contact-modal" aria-labelledby="contact-title">
+  <div class="contact-modal-head">
+    <h2 class="contact-modal-title" id="contact-title">تواصل معنا</h2>
+    <button type="button" class="contact-modal-close" data-do="closeContactModal" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <form class="contact-modal-body" id="contact-form" novalidate>
       <div class="contact-field">
         <label for="cf-name">الاسم <span class="req">*</span></label>
-        <input type="text" id="cf-name" placeholder="اسمك الكامل">
+        <input id="cf-name" name="name" maxlength="100" autocomplete="name">
       </div>
       <div class="contact-field">
         <label for="cf-email">البريد الإلكتروني <span class="req">*</span></label>
-        <input type="email" id="cf-email" placeholder="you@example.com" dir="ltr">
+        <input id="cf-email" name="email" type="email" maxlength="150" autocomplete="email" placeholder="name@example.com" dir="ltr">
       </div>
       <div class="contact-field">
         <label for="cf-mobile">رقم الجوال (اختياري)</label>
-        <input type="tel" id="cf-mobile" placeholder="+965xxxxxxxx" dir="ltr">
+        <input id="cf-mobile" name="mobile" type="tel" maxlength="30" autocomplete="tel" dir="ltr">
       </div>
       <div class="contact-field">
         <label for="cf-subject">الموضوع (اختياري)</label>
-        <input type="text" id="cf-subject" placeholder="موضوع الرسالة">
+        <input id="cf-subject" name="subject" maxlength="150">
       </div>
       <div class="contact-field">
         <label for="cf-message">رسالتك <span class="req">*</span></label>
-        <textarea id="cf-message" rows="5" placeholder="اكتب رسالتك هنا..."></textarea>
+        <textarea id="cf-message" name="message" rows="5" maxlength="4000"></textarea>
       </div>
-      <button class="contact-submit-btn" onclick="submitContact()">إرسال الرسالة</button>
-    </div>
+      <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="form-note" role="status" hidden></p>
+      <button class="contact-submit-btn" type="submit">إرسال الرسالة</button>
+  </form>
+</dialog>
+
+<!-- ─── «شارك مقالتك» (site-submit.js) ─── -->
+<dialog id="submit-modal" class="contact-modal submit-modal" aria-labelledby="submit-title">
+  <div class="contact-modal-head">
+    <h2 class="contact-modal-title" id="submit-title">شارك مقالتك</h2>
+    <button type="button" class="contact-modal-close" data-do="closeSubmitModal" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-</div>
+  <form class="contact-modal-body" id="submit-form" novalidate>
+      <p class="form-hint">اكتب مقالة في العلوم أو التقنية. يراجعها فريق التحرير، ثم تُنشر باسمك في «مشاركات القراء».</p>
+      <div class="contact-field"><label for="sf-title">عنوان المقالة <span class="req">*</span></label><input id="sf-title" name="title" maxlength="160"></div>
+      <div class="contact-field"><label for="sf-cat">القسم <span class="req">*</span></label><select id="sf-cat" name="cat"></select></div>
+      <div class="contact-field"><label for="sf-text">نص المقالة <span class="req">*</span></label><textarea id="sf-text" name="text" rows="10" maxlength="20000" placeholder="افصل بين الفقرات بسطر جديد، واذكر مصادرك في النهاية"></textarea></div>
+      <div class="contact-field"><label for="sf-photo">صورة (اختياري)</label><input id="sf-photo" name="photo" type="file" accept="image/*"></div>
+      <div class="contact-field"><label for="sf-name">اسمك كما سيظهر <span class="req">*</span></label><input id="sf-name" name="name" maxlength="60" autocomplete="name"></div>
+      <div class="contact-field"><label for="sf-email">بريدك الإلكتروني، ولن يُنشر <span class="req">*</span></label><input id="sf-email" name="email" type="email" maxlength="150" autocomplete="email" placeholder="name@example.com" dir="ltr"></div>
+      <label class="submit-agree"><input type="checkbox" name="agree"> المقالة من كتابتي، ولي حق استخدام الصورة، وأوافق على نشرهما وتحريرهما.</label>
+      <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="form-note" role="status" hidden></p>
+      <button class="contact-submit-btn" type="submit">إرسال المقالة</button>
+  </form>
+</dialog>
 
 <!-- ─── MAINTENANCE OVERLAY ─── -->
 <div id="maintenance-overlay" style="display:none">
@@ -299,14 +343,16 @@
         <h2 id="newsletter-title-el">أهم أخبار العلوم والتقنية في رسالة واحدة كل أسبوع</h2>
         <p id="newsletter-sub-el"></p>
       </div>
-      <div class="newsletter-form">
-        <input type="email" id="nl-email-input" dir="auto" aria-label="بريدك الإلكتروني" placeholder="بريدك الإلكتروني" onkeydown="if(event.key==='Enter')subscribeNewsletter()">
-        <button class="btn-subscribe" onclick="subscribeNewsletter()" id="nl-submit-btn">اشترك الآن</button>
-      </div>
+      <form class="newsletter-form" id="newsletter-form" novalidate>
+        <input type="email" name="email" dir="auto" maxlength="150" autocomplete="email" aria-label="بريدك الإلكتروني" placeholder="بريدك الإلكتروني">
+        <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn-subscribe" type="submit">اشترك الآن</button>
+        <p class="form-note" role="status" hidden></p>
+      </form>
     </section>
     <div class="footer-top">
       <div class="footer-brand">
-        <a class="nav-logo" href="/" onclick="clearCatFilter();window.scrollTo(0,0);return false">
+        <a class="nav-logo" href="/" data-do="clearCatFilter">
           <span class="nav-logo-icon" aria-hidden="true"><img src="/assets/img/logo.svg" alt=""></span>
           <span class="nav-logo-text">العلوم والتقنية</span>
         </a>

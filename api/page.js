@@ -1,7 +1,7 @@
-// api/page.js — Sections, authors, the all-news page and the footer pages,
+// api/page.js — The home page, sections, authors, the all-news page and the footer pages,
 // each at its own address with its own title and description.
 
-const { listNews, getSettings, esc, text, siteUrl, sectionPath } = require('./_news.js');
+const { listNews, getSettings, esc, text, siteUrl, sectionPath, photoUrl, preloadPhoto } = require('./_news.js');
 const { render, notFound, plain, crumbs, pages } = require('./_page.js');
 
 const same = v => String(v || '').trim().replace(/[أإ]/g, 'ا');
@@ -18,6 +18,16 @@ module.exports = async function handler(req, res) {
   });
 
   try {
+    if (kind === 'home') {
+      const [{ items = [] }, news] = await Promise.all([getSettings('cats'), listNews()]);
+      const front = news.filter(n => !n.fromReader || n.pin);
+      const lead = front.find(n => n.pin === 'hero') || front.find(n => n.pin !== 'latest') || front[0]; // as in site-news-render.js
+      return render(res, {
+        title: 'العلوم والتقنية', fullTitle: true, url: `${site}/`, image, summary: '', data: [],
+        head: lead ? preloadPhoto(photoUrl(lead, site, items).replace(site, ''), '(max-width: 900px) 100vw, 60vw') : '',
+        body: `<h1>العلوم والتقنية</h1>${links(news.slice(0, 50))}`,
+      });
+    }
     if (kind === 'section') {
       const [{ items = [] }, news] = await Promise.all([getSettings('cats'), listNews()]);
       const cat = items.find(c => c.slug === id) || items.find(c => c.name === id);

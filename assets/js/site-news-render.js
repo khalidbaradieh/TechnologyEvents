@@ -6,7 +6,7 @@
 import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
 import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoImg, sectionUrl, sectionFromSlug,
          authorUrl, searchUrl, articleIdFromUrl, siteCats } from '/assets/js/site-cards.js';
-import { stripTags, lsGet, lsSet, jsonParse, showToast } from '/modules/helpers.js';
+import { stripTags, lsGet, lsSet, jsonParse, showToast, searchKey } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
 import { sideLists, listStories }        from '/modules/side-lists.js';
@@ -33,8 +33,10 @@ function _setHtml(el, html) {
 // ── LATEST NEWS ───────────────────────────────────────────────────
 // Newest first, unless the panel pins a story (field "pin"):
 // 'hero' puts it in the banner, 'latest' at the top of the latest news.
+// Readers' articles stay in «مشاركات القراء», their section and the search,
+// unless they are pinned.
 function _homeOrder() {
-  const pub    = published().sort(byNewest);
+  const pub    = published().filter(n => !n.fromReader || n.pin).sort(byNewest);
   const hero   = pub.find(n => n.pin === 'hero') || pub.find(n => n.pin !== 'latest') || pub[0];
   const rest   = pub.filter(n => n !== hero);
   return [hero, ...rest.filter(n => n.pin === 'latest'), ...rest.filter(n => n.pin !== 'latest')].filter(Boolean);
@@ -44,7 +46,7 @@ function _leadHtml(n) {
   _reg(n);
   const excerpt = stripTags(n.excerpt || '');
   return `<a class="lead" ${storyLink(n)}>
-    ${photoImg(n, 'fetchpriority="high"')}
+    ${photoImg(n, 'lead')}
     <div class="lead-text">
       ${latestMeta(n)}
       <h1>${escHtml(n.title)}</h1>
@@ -101,17 +103,19 @@ function _renderMore() {
     : (_topics.size ? '<p class="empty">لا توجد أخبار في المواضيع التي اخترتها. اختر موضوعاً آخر أو اضغط «الكل».</p>' : ''));
   $('section-title-el').hidden = !list.length && !_topics.size;
   $('show-more-wrap').hidden   = list.length <= _storiesWanted;
-  _renderSide(pub);
+  _renderSide(published().sort(byNewest));
 }
 
 // ── BESIDE THE LIST: the lists set up in the panel ────────────────
 function _renderSide(pub) {
   const html = sideLists(_fb.site).filter(l => l.active).map(l => {
     const stories = listStories(l, pub, _fb.views);
-    if (!stories.length) return '';
+    const invite = l.id === 'readers'; // readers can add to this one, so it is shown even when empty
+    if (!stories.length && !invite) return '';
     const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
-    return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2><ol>${
-      stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol></section>`;
+    return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2>${
+      stories.length ? `<ol>${stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol>` : '<p>اكتب في العلوم أو التقنية، وننشر مقالتك هنا باسمك بعد مراجعتها.</p>'}${
+      invite ? '<button class="btn side-btn" data-do="openSubmitModal">شارك مقالتك</button>' : ''}</section>`;
   }).join('');
   _setHtml($('home-side'), html);
   $('home-side').hidden = !html;
@@ -124,7 +128,7 @@ export function showMoreNews() {
   document.querySelectorAll('#main-news-grid .story')[before]?.querySelector('a')?.focus({ preventScroll: true });
 }
 
-// ── MAIN RENDER (called by Firebase onSnapshot) ───────────────────
+// ── MAIN RENDER (called by main.js) ───────────────────
 export function renderSite() {
   checkBreaking();
   const pub  = _homeOrder();
@@ -227,11 +231,14 @@ export function clearCatFilter(opts) {
   setBasePage('/', '', '', opts);
 }
 
-const _matches = (n, q) => [n.title, stripTags(n.excerpt || ''), n.cat, n.author, ...(Array.isArray(n.tags) ? n.tags : [])]
-  .some(v => String(v || '').toLowerCase().includes(q));
+/** Every word must be somewhere in the story's title, summary, section, author or keywords. */
+const _matches = (n, q) => {
+  const all = searchKey([n.title, stripTags(n.excerpt || ''), n.cat, n.author, ...(Array.isArray(n.tags) ? n.tags : [])].join(' '));
+  return searchKey(q).split(/\s+/).every(word => all.includes(word));
+};
 
 export function liveSearch(value, opts = {}) {
-  const q = value.trim().toLowerCase();
+  const q = value.trim();
   if (!q) { _setActiveNav(HOME); _showResults(false); setBasePage('/'); return; }
   _closeOverlays(); // the search box also works while an article is open
   _setActiveNav(null);
@@ -256,7 +263,7 @@ export function openAllNewsPage(opts) {
   document.body.style.overflow = 'hidden';
   _setActiveNav(ALL_NEWS);
   page.focus({ preventScroll: true });
-  const ad = _fb.site?.ad_allnews || window._adAllnewsData;
+  const ad = _fb.site?.ad_allnews;
   if (ad) window._applyAdBanner?.('allnews', ad);
 }
 
@@ -274,7 +281,7 @@ export function closeAllNewsPage() {
 }
 
 export function renderAllNewsPage() {
-  const q    = ($('all-news-search')?.value || '').toLowerCase().trim();
+  const q    = ($('all-news-search')?.value || '').trim();
   const cat  = $('all-news-cat-filter')?.value || '';
   const list = published().filter(n => (!cat || n.cat === cat) && (!q || _matches(n, q))).sort(byNewest);
   $('all-news-count').textContent = `(${list.length.toLocaleString('ar-EG')})`;
@@ -318,6 +325,8 @@ export function tryRoute(force = false) {
   if (_routed) return;
   const kind = location.pathname.split('/')[1];
   const ready = kind === 'section' ? _fb.news && siteCats().length : kind === 'page' || isPageSlug(kind) ? _fb.site : _fb.news;
-  if (ready || force) showRoute();
+  if (!ready && !force) return;
+  showRoute();
+  document.documentElement.classList.remove('arriving');
 }
 window.addEventListener('popstate', () => showRoute());

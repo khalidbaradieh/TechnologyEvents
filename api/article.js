@@ -1,7 +1,7 @@
 // api/article.js — /article/<id>: the site with this article's title, summary
 // and photo in the page head, so shared links and search engines show them.
 
-const { getArticle, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath } = require('./_news.js');
+const { getArticle, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath, preloadPhoto } = require('./_news.js');
 const { render, notFound, plain, crumbs } = require('./_page.js');
 
 module.exports = async function handler(req, res) {
@@ -28,6 +28,7 @@ module.exports = async function handler(req, res) {
 
   return render(res, {
     title, summary, url, image, type: 'article',
+    head: preloadPhoto(image.replace(site, ''), '(max-width: 900px) 100vw, 824px'),
     data: [{
       '@type': 'NewsArticle', headline: title, description: summary, image: [image], mainEntityOfPage: url, inLanguage: 'ar', isAccessibleForFree: true,
       ...(added && { datePublished: added.toISOString(), dateModified: updated.toISOString() }),

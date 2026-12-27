@@ -23,12 +23,13 @@ service cloud.firestore {
         ? m.customPerms
         : rbac().get('permsByRole', {}).get(m.roleId, []).concat(asList(m.get('addPerms', null)));
     }
-    function has(perm) {
-      return isManager()
-        || (isActive()
-            && !(perm in asList(me().get('denyPerms', null)))
-            && perm in granted(me()));
+    // Everything the signed-in member may do. Read once per check: rules stop
+    // after 1000 steps, so siteKeys() must not work this out for every name.
+    function myPerms() {
+      let m = me();
+      return granted(m).removeAll(asList(m.get('denyPerms', null)));
     }
+    function has(perm) { return isManager() || (isActive() && perm in myPerms()); }
 
     // ── Members ────────────────────────────────────────────────
     function validMember(d) {
@@ -74,7 +75,7 @@ service cloud.firestore {
     // (Scheduled ones stay readable because the site publishes them on time.)
     match /news/{id} {
       allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول'] || isActive();
-      allow create: if (has('add_articles') || has('ai_generate') || has('import_articles'))
+      allow create: if (has('add_articles') || has('import_articles'))
                     && statusAllowed(request.resource.data.get('status', ''));
       allow update: if (has('edit_any_article')
                         || (has('edit_articles') && ownsArticle(resource.data)
@@ -90,11 +91,31 @@ service cloud.firestore {
     match /settings/breaking        { allow read: if true; allow write: if has('manage_breaking'); }
     match /settings/cats            { allow read: if true; allow write: if has('manage_cats'); }
     match /settings/custom_sections { allow read: if true; allow write: if has('manage_sections'); }
+    // Each member can change only the settings of the pages they can open.
+    function siteKeys() {
+      let mine = myPerms();
+      return ('manage_homepage' in mine ? ['site_buttons', 'subscribe_text', 'section_title', 'newsletter_title',
+                'newsletter_sub', 'interactions', 'interaction_labels', 'related_count'] : [])
+        .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons', 'social_media',
+                'footer_desc', 'footer_copy', 'footer_company', 'footer_more'] : [])
+        .concat('manage_nav' in mine ? ['nav_menu'] : [])
+        .concat('manage_ads' in mine ? ['ad_top', 'ad_bottom', 'ad_grid', 'ad_article', 'ad_allnews', 'custom_banners'] : [])
+        .concat('manage_ticker' in mine ? ['ticker_visible', 'ticker_speed'] : [])
+        .concat('manage_breaking' in mine ? ['breaking_active', 'breaking_start', 'breaking_duration'] : [])
+        .concat('manage_sections' in mine ? ['side_lists'] : [])
+        .concat('manage_comments' in mine ? ['comments_enabled'] : [])
+        .concat('system_settings' in mine ? ['maintenance', 'login_screen'] : []);
+    }
     match /settings/site {
       allow read: if true;
-      allow write: if has('manage_homepage') || has('manage_identity') || has('manage_nav')
-                   || has('manage_ads') || has('manage_ticker') || has('manage_breaking')
-                   || has('manage_inbox') || has('system_settings');
+      allow create, delete: if isManager();
+      allow update: if isManager()
+                    || (isActive() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(siteKeys()));
+    }
+    // The moment of the last change. Open pages of the site watch only this.
+    match /settings/rev {
+      allow read: if true;
+      allow write: if isActive() && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
     }
     // Only the manager edits roles: anyone else could raise their own access.
     match /settings/rbac {
@@ -114,10 +135,11 @@ service cloud.firestore {
     function isEmail(v) {
       return v is string && v.size() < 255 && v.matches('[^@\\s<>"\'`]+@[^@\\s<>"\'`]+[.][^@\\s<>"\'`]+');
     }
+    function storyExists(id) { return exists(/databases/$(database)/documents/news/$(id)); }
     function autoId(id) { return id.matches('[A-Za-z0-9]{20}'); }
     match /likes/{id} {
       allow read: if true;
-      allow create: if id.matches('[A-Za-z0-9_-]{1,40}')
+      allow create: if id.matches('[0-9]{1,16}') && storyExists(id)
                     && request.resource.data.keys().hasOnly(['count'])
                     && request.resource.data.count == 1;
       allow update: if request.resource.data.keys().hasOnly(['count'])
@@ -127,7 +149,7 @@ service cloud.firestore {
     // Read counts: a number that only goes up, one at a time.
     match /views/{id} {
       allow read: if true;
-      allow create: if id.matches('[0-9]{1,16}')
+      allow create: if id.matches('[0-9]{1,16}') && storyExists(id)
                     && request.resource.data.keys().hasOnly(['count'])
                     && request.resource.data.count == 1;
       allow update: if request.resource.data.keys().hasOnly(['count'])
@@ -158,7 +180,8 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['day', 'count'])
                     && request.resource.data.day == int(id.split('_')[0])
                     && request.resource.data.count is int
-                    && request.resource.data.count == (resource == null ? 0 : resource.data.count) + 1;
+                    && request.resource.data.count == (resource == null ? 0 : resource.data.count) + 1
+                    && (resource != null || storyExists(id.split('_')[1]));
     }
     // One document per visit; old ones are cleared by the panel.
     match /online/{id} {
@@ -180,6 +203,43 @@ service cloud.firestore {
     }
     function shortText(k, max) {
       return request.resource.data.get(k, '') is string && request.resource.data.get(k, '').size() <= max;
+    }
+    // Readers' comments: shown on the site only after a member approves them.
+    match /comments/{id} {
+      function story() { return get(/databases/$(database)/documents/news/$(request.resource.data.article)).data; }
+      function open() {
+        return story().get('status', '') in ['منشور', 'مجدول - تم النشر'] && story().get('commentsEnabled', true) != false
+          && get(/databases/$(database)/documents/settings/site).data.get('comments_enabled', true) != false;
+      }
+      allow read: if resource.data.status == 'approved' || has('manage_comments');
+      allow create: if autoId(id)
+                    && request.resource.data.keys().hasOnly(['article', 'name', 'text', 'status', 'at'])
+                    && request.resource.data.status == 'pending' && request.resource.data.at == request.time
+                    && request.resource.data.article is string && request.resource.data.article.matches('[0-9]{1,16}')
+                    && shortText('name', 60) && request.resource.data.name.size() >= 2
+                    && shortText('text', 1500) && request.resource.data.text.size() >= 2
+                    && open();
+      allow update: if has('manage_comments')
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status in ['pending', 'approved'];
+      allow delete: if has('manage_comments');
+    }
+    // Articles readers send with «شارك مقالتك». They hold an email address,
+    // so only members who decide about articles can read them.
+    match /submissions/{id} {
+      function decides() { return has('approve_articles') || has('publish_articles'); }
+      allow read: if decides() || has('review_articles');
+      allow create: if autoId(id) && isEmail(request.resource.data.email)
+                    && request.resource.data.keys().hasOnly(['title', 'cat', 'text', 'name', 'email', 'photo', 'status', 'at'])
+                    && request.resource.data.status == 'pending' && request.resource.data.at == request.time
+                    && shortText('title', 160) && request.resource.data.title.size() >= 10
+                    && shortText('cat', 80) && shortText('name', 60) && request.resource.data.name.size() >= 2
+                    && shortText('text', 20000) && request.resource.data.text.size() >= 200
+                    && shortText('photo', 500000)
+                    && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      allow update: if decides() && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'story']);
+      allow delete: if decides();
     }
     match /contact_messages/{id} {
       allow create: if autoId(id) && isEmail(request.resource.data.email)

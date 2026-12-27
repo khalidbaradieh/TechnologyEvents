@@ -26,8 +26,7 @@ export const PERMISSIONS = [
   { id: 'approve_articles',  label: 'اعتماد المقالات',            group: 'محتوى',  icon: '✅' },
   { id: 'review_articles',   label: 'مراجعة المقالات',            group: 'محتوى',  icon: '🔍' },
   { id: 'schedule_articles', label: 'جدولة النشر',                group: 'محتوى',  icon: '🗓' },
-  { id: 'import_articles',   label: 'استيراد الأخبار',            group: 'محتوى',  icon: '📥' },
-  { id: 'ai_generate',       label: 'توليد بالذكاء الاصطناعي',    group: 'محتوى',  icon: '🤖' },
+  { id: 'import_articles',   label: 'البحث عن أخبار واستيرادها',           group: 'محتوى',  icon: '📥' },
   // ── إدارة الموقع ──────────────────────────────────────────────
   { id: 'manage_homepage',   label: 'الصفحة الرئيسية',           group: 'الموقع', icon: '🏠' },
   { id: 'manage_cats',       label: 'إدارة الأقسام',             group: 'الموقع', icon: '📂' },
@@ -36,23 +35,41 @@ export const PERMISSIONS = [
   { id: 'manage_ads',        label: 'إدارة الإعلانات',           group: 'الموقع', icon: '📣' },
   { id: 'manage_nav',        label: 'قوائم التنقل',              group: 'الموقع', icon: '🔗' },
   { id: 'manage_identity',   label: 'هوية الموقع',               group: 'الموقع', icon: '🎨' },
-  { id: 'manage_sections',   label: 'الأقسام المخصصة',           group: 'الموقع', icon: '📑' },
+  { id: 'manage_sections',   label: 'أقسام وقوائم الأخبار',      group: 'الموقع', icon: '📑' },
   // ── إدارة النظام ──────────────────────────────────────────────
   { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'النظام', icon: '👥' },
   { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'النظام', icon: '🔐' },
   { id: 'view_analytics',    label: 'التحليلات والإحصاءات',      group: 'النظام', icon: '📊' },
-  { id: 'view_reports',      label: 'التقارير',                  group: 'النظام', icon: '📈' },
-  { id: 'view_audit_log',    label: 'سجل المراجعة',              group: 'النظام', icon: '📋' },
+  { id: 'view_audit_log',    label: 'سجل تغييرات الأخبار',            group: 'النظام', icon: '📋' },
   { id: 'system_settings',   label: 'إعدادات النظام',            group: 'النظام', icon: '⚙️' },
   { id: 'manage_emails',     label: 'إدارة المشتركين',           group: 'النظام', icon: '📧' },
+  { id: 'manage_comments',   label: 'مراجعة التعليقات',          group: 'النظام', icon: '💬' },
   { id: 'manage_inbox',      label: 'صندوق الرسائل',             group: 'النظام', icon: '✉️' },
 ];
+
+// Raised when a permission is added or removed. The members page then brings
+// saved roles up to date once (upgradeRoles), so none is left behind.
+export const CATALOG_VERSION = 2;
+const ADDED = { 2: ['manage_comments'] };
+
+/** Saved roles without permissions that no longer exist, and with new ones where the built-in role has them. */
+export function upgradeRoles(roles, from = 1) {
+  const known = new Set(PERMISSIONS.map(p => p.id));
+  const fresh = Object.keys(ADDED).filter(v => v > from).flatMap(v => ADDED[v]);
+  return roles.map(r => {
+    if (r.perms?.includes('*')) return r;
+    const own = DEFAULT_ROLES.find(d => d.id === r.id)?.perms || [];
+    // «التقارير» was a second name for the statistics page
+    const perms = (r.perms || []).map(p => p === 'view_reports' ? 'view_analytics' : p).filter(p => known.has(p));
+    return { ...r, perms: [...new Set([...perms, ...fresh.filter(p => own.includes(p))])] };
+  });
+}
 
 // ── Default Role Definitions ─────────────────────────────────────
 // Canonical list. 6 roles, ordered by access level descending.
 export const DEFAULT_ROLES = [
   {
-    id: 'manager', name: 'مدير عام', icon: '👑', color: '#C9A84C',
+    id: 'manager', name: 'مدير عام', icon: '👑', color: '#0E5B60',
     level: 100, protected: true,
     desc: 'وصول كامل غير محدود لجميع أجزاء النظام',
     perms: ['*'],
@@ -64,12 +81,12 @@ export const DEFAULT_ROLES = [
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article', 'delete_articles',
       'publish_articles', 'approve_articles', 'review_articles', 'schedule_articles',
-      'import_articles', 'ai_generate',
+      'import_articles',
       'manage_homepage', 'manage_cats', 'manage_breaking', 'manage_ticker',
       'manage_ads', 'manage_nav', 'manage_identity', 'manage_sections',
       'manage_users',
-      'view_analytics', 'view_reports', 'view_audit_log',
-      'manage_emails', 'manage_inbox',
+      'view_analytics', 'view_audit_log',
+      'manage_emails', 'manage_comments', 'manage_inbox',
     ],
   },
   {
@@ -79,8 +96,8 @@ export const DEFAULT_ROLES = [
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article',
       'publish_articles', 'approve_articles', 'review_articles', 'schedule_articles',
-      'ai_generate',
-      'manage_homepage', 'manage_breaking', 'manage_ticker', 'manage_sections',
+      'import_articles',
+      'manage_homepage', 'manage_breaking', 'manage_ticker', 'manage_sections', 'manage_comments',
       'view_analytics', 'view_audit_log',
     ],
   },
@@ -90,7 +107,7 @@ export const DEFAULT_ROLES = [
     desc: 'مراجعة المقالات والإشراف على المحتوى',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article',
-      'review_articles', 'approve_articles',
+      'review_articles', 'approve_articles', 'manage_comments',
       'view_analytics',
     ],
   },
@@ -103,8 +120,8 @@ export const DEFAULT_ROLES = [
   {
     id: 'viewer', name: 'مراقب', icon: '📊', color: '#40C8F0',
     level: 20, protected: false,
-    desc: 'عرض الإحصائيات والتقارير فقط — لا يمكن التعديل',
-    perms: ['view_analytics', 'view_reports'],
+    desc: 'عرض الإحصائيات فقط — لا يمكن التعديل',
+    perms: ['view_analytics'],
   },
 ];
 
@@ -115,12 +132,11 @@ export const PERM_PAGE_MAP = {
   edit_articles:     ['news'],
   edit_any_article:  ['news'],
   delete_articles:   ['news'],
-  publish_articles:  ['news', 'custom-sections'],
+  publish_articles:  ['news', 'approval-queue'],
   approve_articles:  ['news', 'approval-queue'],
   review_articles:   ['news', 'approval-queue'],
   schedule_articles: ['news'],
   import_articles:   ['news'],
-  ai_generate:       ['news'],
   manage_homepage:   ['pagecontrols', 'general-settings'],
   manage_cats:       ['categories'],
   manage_breaking:   ['breaking'],
@@ -132,16 +148,15 @@ export const PERM_PAGE_MAP = {
   manage_users:      ['editors'],
   manage_roles:      ['editors'],
   view_analytics:    ['analytics'],
-  view_reports:      ['analytics'],
-  view_audit_log:    ['analytics'],
+  view_audit_log:    ['approval-queue'],
   system_settings:   ['settings'],
   manage_emails:     ['subscribers'],
+  manage_comments:   ['comments'],
   manage_inbox:      ['inbox'],
 };
 
 // ── News Sub-Tab Permissions ──────────────────────────────────────
 export const NEWS_SUBTAB_PERMS = {
-  'ai-news':    ['ai_generate'],
   'fetch-news': ['import_articles'],
 };
 
@@ -224,11 +239,11 @@ export function hasPerm(perm, session, roles) {
  * @returns {string[]|null}
  */
 export function getAllowedPages(session, roles) {
-  if (!session || !session.roleId) return ['overview']; // no session → no access
+  if (!session || !session.roleId) return ['overview', 'account']; // no session → no access
   const perms = getEffectivePerms(session, roles);
-  if (!perms.length) return ['overview'];
+  if (!perms.length) return ['overview', 'account'];
   if (perms.includes('*')) return null; // wildcard → full access
-  const pages = new Set(['overview']);
+  const pages = new Set(['overview', 'account']);
   perms.forEach(p => (PERM_PAGE_MAP[p] || []).forEach(pg => pages.add(pg)));
   return [...pages];
 }
@@ -236,7 +251,7 @@ export function getAllowedPages(session, roles) {
 /**
  * Check if a session can access a specific news sub-tab.
  *
- * @param {string} tabId    - 'ai-news' | 'fetch-news'
+ * @param {string} tabId    - 'fetch-news'
  * @param {object} session  - RBAC session
  * @param {object[]} roles  - loaded roles
  * @returns {boolean}
@@ -311,7 +326,7 @@ export function canAccessContent(contentType, contentMeta, session, roles) {
     const hasAnyContentPerm = perms.some(p =>
       ['add_articles','edit_articles','edit_any_article','delete_articles',
        'publish_articles','approve_articles','review_articles','schedule_articles',
-       'import_articles','ai_generate'].includes(p)
+       'import_articles'].includes(p)
     );
     if (!hasAnyContentPerm) return false;
     // Category scope restriction
@@ -345,9 +360,9 @@ export function getRoleName(session, roles) {
  * Get role display color for a session.
  */
 export function getRoleColor(session, roles) {
-  if (!session || !session.roleId) return '#C9A84C';
+  if (!session || !session.roleId) return '#0E5B60';
   const role = roles.find(r => r.id === session.roleId);
-  return role ? (role.color || '#C9A84C') : '#C9A84C';
+  return role ? (role.color || '#0E5B60') : '#0E5B60';
 }
 
 /**
