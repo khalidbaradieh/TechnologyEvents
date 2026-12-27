@@ -231,7 +231,8 @@ main ~ .custom-news-section { padding-inline: 32px; margin-bottom: 52px; }
 /* ─── OVERLAY PAGES: ARTICLE, ALL NEWS ─── */
 #article-page, #all-news-page { display: none; position: fixed; inset: 0; z-index: 100; overflow-y: auto; background: var(--dark); }
 .article-topbar { position: sticky; top: 0; margin-top: var(--head-h, 85px); transition: top .3s ease; z-index: 5; background: var(--dark); color: var(--brand); border-bottom: 1px solid var(--border-dim); display: flex; align-items: center; gap: 20px; padding: 8px 32px; }
-.btn-back { display: inline-flex; align-items: center; gap: 8px; height: 44px; border: 0; background: none; font-weight: 600; white-space: nowrap; }
+.btn-back { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding-inline: 14px 18px; border: 0; border-radius: var(--radius); background: var(--lead); color: var(--brand); font-weight: 600; white-space: nowrap; transition: background-color .25s ease; }
+.btn-back:hover { background: var(--dark-3); }
 .article-topbar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: 15px; }
 #all-news-page .wrap { padding-block: 40px 76px; }
 .all-news-toolbar { display: flex; gap: 10px; }
