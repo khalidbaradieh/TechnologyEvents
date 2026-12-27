@@ -12,10 +12,7 @@ import {
   getEffectivePerms as _engineGetEffectivePerms,
 } from '/assets/js/rbac-engine.js';
 import {
-  initAdminSections, addSection, updateSection, deleteSection,
-  toggleSectionActive, getSectionsCache,
-  getCheckedCustomSections, setCustomSectionCheckboxes, resetCustomSectionCheckboxes,
-  renderBuiltInSections,
+  initSections, initAdminSections, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
@@ -875,7 +872,7 @@ function showPage(id, el) {
   if (id === 'footer-control') { renderFooterColEditor('company'); renderFooterColEditor('more'); renderSocialMedia(); loadPageControls(); }
   if (id === 'ads-manager') { renderAdsManager(); renderCustomBanners(); }
   if (id === 'nav-links-manager') renderNavMenuEditor();
-  if (id === 'custom-sections') { if (typeof renderBuiltInSections === 'function') renderBuiltInSections(); renderSideLists(); if (typeof initAdminSections === 'function') initAdminSections(); }
+  if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
   if (id === 'general-settings') loadInteractionToggles();
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
   if (id === 'settings') { loadMaintenance(); loadLoginScreenControls(); }
@@ -933,7 +930,7 @@ function renderNewsTable(data) {
   const session      = _loadRbacSession();
   const canSeeAll    = !session || _hasPerm('edit_any_article') || _hasPerm('view_analytics');
   // Statuses that belong ONLY in قائمة الاعتماد, not إدارة الأخبار
-  const QUEUE_ONLY   = new Set(['مقدم','قيد المراجعة','يحتاج تعديل','معتمد','مرفوض','مؤرشف']);
+  const QUEUE_ONLY   = new Set(['مقدم','قيد المراجعة','يحتاج تعديل','مرفوض','مؤرشف']);
 
   const myName = _curUser ? _curUser.name : (session ? session.name : '');
   const myUser = _curUser ? _curUser.username : (session ? session.username : '');
@@ -942,6 +939,7 @@ function renderNewsTable(data) {
   const WRITER_FEEDBACK_VISIBLE = new Set(['مرفوض','يحتاج تعديل']);
 
   data = data.filter(n => {
+    if (n.fromReader && canSeeAll && n.status !== 'مؤرشف') return true; // a reviewed reader's article is always found here
     const isOwn = (n.author === myName || n.createdBy === myUser);
     // Fix 1: مرفوض / يحتاج تعديل → writer sees ONLY their own (for feedback)
     if (WRITER_FEEDBACK_VISIBLE.has(n.status)) {
@@ -1046,9 +1044,10 @@ function renderNewsTable(data) {
         : '';
 
       // ── Audit info ─────────────────────────────────────────
-      const auditInfo = n.publishedBy
-        ? `<div style="font-size:12px;color:var(--text-dim)">نشر: ${escHtml(n.publishedBy)}</div>`
-        : n.createdBy ? `<div style="font-size:12px;color:var(--text-dim)">أنشأ: ${escHtml(n.createdBy)}</div>` : '';
+      const people = [n.approvedBy && `اعتمد: ${n.approvedBy}`, n.publishedBy && n.publishedBy !== n.approvedBy && `نشر: ${n.publishedBy}`].filter(Boolean);
+      if (!people.length && n.createdBy) people.push(`أنشأ: ${n.createdBy}`);
+      if (n.status === 'مجدول' && n.scheduledAt) people.push(`الموعد: ${whenText(n.scheduledAt)}`);
+      const auditInfo = people.length ? `<div style="font-size:12px;color:var(--text-dim)">${escHtml(people.join('، '))}</div>` : '';
 
       const inLatest   = latestTitles.has(n.title);
       const inBreaking = breakingTitles.has(n.title);
@@ -1101,7 +1100,7 @@ function renderNewsTable(data) {
           ${auditInfo}
         </td>
         <td>${escHtml(n.cat)}</td>
-        <td style="font-size:12px">${escHtml(n.author)}</td>
+        <td style="font-size:12px">${escHtml(n.author)}${n.fromReader ? '<div style="color:var(--text-dim)">قارئ</div>' : ''}</td>
         <td dir="ltr" style="color:var(--text-dim);font-size:12px;text-align:right;white-space:nowrap">${listDate(n)}</td>
         <td style="font-size:12px">${toNum(readCount(n.id)).toLocaleString('en')}</td>
         <td>
@@ -1121,6 +1120,10 @@ function renderNewsTable(data) {
   // Update approval queue badge after rendering
   _updateApprovalBadge();
 }
+
+// «مجدول»: kept as an exact moment, because the server's clock is in another time zone than yours.
+const whenText  = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${[d.getDate(), d.getMonth() + 1, d.getFullYear()].map(x => String(x).padStart(2, '0')).join('/')} ${d.toTimeString().slice(0, 5)}`; };
+const whenField = iso => { const d = new Date(iso || NaN); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 
 /** 27/12/2026, for the list of stories. */
 const listDate = n => {
@@ -1547,6 +1550,7 @@ function showArticleHistory(id) {
 window.showArticleHistory = showArticleHistory;
 
 function resetNewsForm() {
+  _review = null;
   ['n-title','n-excerpt','n-content','n-thumbnail','n-photo-url'].forEach(id => {
     const el = document.getElementById(id); if(el) el.value='';
   });
@@ -1560,7 +1564,7 @@ function resetNewsForm() {
   });
   setStoryLists(null);
   // Reset custom section checkboxes
-  if (typeof resetCustomSectionCheckboxes === 'function') resetCustomSectionCheckboxes(getSectionsCache());
+  setStorySections(null);
   // Reset metadata-visibility toggles
   ['n-show-author','n-show-date','n-show-views'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = true;
@@ -1639,7 +1643,7 @@ function saveNews() {
   const requestedStatus = document.getElementById('n-status').value;
 
   // ── RBAC check 3: enforce status permissions ───────────────
-  const existingForStatus = eid ? newsData.find(n => n.id == eid) : null;
+  const existingForStatus = _review ? _review.story : eid ? newsData.find(n => n.id == eid) : null;
   const dummyArticle = existingForStatus || { author: _curUser ? _curUser.name : '' };
   if (!_canSetStatus(dummyArticle, requestedStatus)) {
     showToast('ليس لديك صلاحية تعيين هذه الحالة');
@@ -1654,6 +1658,12 @@ function saveNews() {
     showToast('لا يمكنك نشر أو اعتماد مقالك بنفسك');
     document.getElementById('n-status').value = 'مقدم';
     return;
+  }
+
+  // A scheduled story needs a time that has not passed, or it would never appear.
+  const when = document.getElementById('n-schedule-date'), time = new Date(when.value || NaN);
+  if (requestedStatus === 'مجدول' && (isNaN(time) || (time <= Date.now() && when.value !== whenField(existingForStatus?.scheduledAt)))) {
+    showToast(isNaN(time) ? 'اختر تاريخ النشر ووقته' : 'اختر موعداً لم يمضِ بعد'); when.focus(); return;
   }
 
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
@@ -1677,13 +1687,15 @@ function saveNews() {
     // Review note (supervisor feedback to writer)
     reviewNote: document.getElementById('n-review-note')?.value || '',
     // Scheduled date
-    scheduledAt:document.getElementById('n-schedule-date')?.value || '',
+    scheduledAt: isNaN(time) ? '' : time.toISOString(),
     // Custom sections: spread in the per-section flags (section_<id>: true/false)
-    ...getCheckedCustomSections(getSectionsCache()),
+    ...checkedSections(),
     showAuthor:   chk('n-show-author'),
     showDate:     chk('n-show-date'),
     showViews:    chk('n-show-views'),
   };
+
+  if (_review) { _saveReview(obj); return; }
 
   if (eid) {
     const idx = newsData.findIndex(n => n.id == eid);
@@ -1733,6 +1745,28 @@ function saveNews() {
   // Refresh approval queue if visible
   const aqPage = document.getElementById('page-approval-queue');
   if (aqPage && aqPage.classList.contains('active')) renderApprovalQueue();
+}
+
+/** The decision about a reader's article: it becomes a story in the news list, with this status. */
+async function _saveReview(obj) {
+  const { story, save } = _review, btn = document.getElementById('n-save-btn');
+  if (btn.disabled) return; // already being saved
+  const n = { ...story, ...obj, id: Date.now(), author: obj.author || story.author, date: story.date, audit: [...story.audit] };
+  const yes = ['منشور', 'مجدول', 'معتمد'].includes(n.status);
+  _auditStamp(n, yes ? 'approve' : n.status === 'مرفوض' ? 'reject' : 'edit');
+  if (n.status === 'منشور') _auditStamp(n, 'publish');
+  btn.disabled = true;
+  const saved = await save(n);
+  btn.disabled = false;
+  if (!saved) return;
+  _review = null;
+  _syncStrips(n.title, n);
+  if (!newsData.some(x => x.id === n.id)) newsData.unshift(n);
+  saveAll();
+  closeModal('news-modal');
+  if (_hasPerm('edit_any_article') || _hasPerm('view_analytics')) window.openPage('news');
+  renderNewsTable(newsData); renderApprovalQueue();
+  showToast({ 'منشور': 'اعتُمدت المقالة ونُشرت', 'مجدول': `اعتُمدت المقالة، وتُنشر في ${whenText(n.scheduledAt)}`, 'معتمد': 'اعتُمدت المقالة. انشرها من قائمة الأخبار متى شئت', 'مرفوض': 'رُفضت المقالة' }[n.status] || 'حُفظت المقالة في قائمة الأخبار');
 }
 
 /** Put a story's title in the two moving strips, or take it out, as ticked in the form. */
@@ -1792,7 +1826,15 @@ function editNews(id) {
     }
   }
 
-  document.getElementById('news-edit-id').value  = id;
+  _openEditor(n);
+}
+
+// A reader's article that is open for review: { story, save }. It becomes a story only when it is saved.
+let _review = null;
+
+function _openEditor(n, review = null) {
+  _review = review;
+  document.getElementById('news-edit-id').value  = n.id;
   document.getElementById('n-title').value       = n.title;
   const catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
   document.getElementById('n-author').value      = n.author;
@@ -1824,7 +1866,7 @@ function editNews(id) {
 
   // ── Load scheduled date ────────────────────────────────────
   const schedEl = document.getElementById('n-schedule-date');
-  if (schedEl) schedEl.value = n.scheduledAt || '';
+  if (schedEl) schedEl.value = whenField(n.scheduledAt);
 
   // Load "also in" flags
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
@@ -1834,7 +1876,7 @@ function editNews(id) {
   setChk('n-in-ticker', latestData.some(l => l.text === n.title));
   setChk('n-in-breaking', breakingData.some(b => b.text === n.title));
   // Load custom section state for this article
-  if (typeof setCustomSectionCheckboxes === 'function') setCustomSectionCheckboxes(n, getSectionsCache());
+  setStorySections(n);
   // Load metadata-visibility flags (undefined defaults to true = shown)
   setChk('n-show-author', n.showAuthor !== false);
   setChk('n-show-date',   n.showDate   !== false);
@@ -1844,7 +1886,7 @@ function editNews(id) {
   const auditInfo = n.audit && n.audit.length
     ? ` — آخر تعديل: ${n.audit[0].who}`
     : '';
-  document.getElementById('news-modal-title').textContent = 'تعديل الخبر' + auditInfo;
+  document.getElementById('news-modal-title').textContent = review ? `مراجعة مقالة من القارئ ${n.author}` : 'تعديل الخبر' + auditInfo;
 
   // ── Configure modal action buttons per role ─────────────────
   _setupNewsModalButtons(n);
@@ -1860,7 +1902,7 @@ function _populateStatusDropdown(existingArticle) {
   const current = existingArticle ? existingArticle.status : 'مسودة';
   // Always include current status even if not in allowed (can't change it, but can see it)
   const options = Object.entries(NEWS_WORKFLOW).filter(([s]) =>
-    allowed.includes(s) || s === current
+    (allowed.includes(s) || s === current) && !(_review && ['مقدم', 'يحتاج تعديل', 'مؤرشف'].includes(s))
   );
   sel.innerHTML = options.map(([s, def]) =>
     `<option value="${escHtml(s)}" ${escHtml(s === current ? 'selected' : '')} ${!allowed.includes(s) ? 'disabled style="color:var(--text-dim)"' : ''}>${escHtml(def.icon)} ${escHtml(def.label)}</option>`
@@ -1881,6 +1923,18 @@ function _toggleReviewNoteField(status) {
 }
 
 // ── Configure action buttons in modal footer based on role + article state ──
+/** What happens after saving with each status, shown under the choice. */
+const STATUS_NEXT = {
+  'منشور':        'يظهر على الموقع فور الحفظ، وفي القوائم التي تحددها أدناه.',
+  'مجدول':        'يظهر على الموقع وحده في الموعد الذي تحدده.',
+  'معتمد':        'لا يظهر على الموقع بعد. تجده في قائمة الأخبار، وتنشره بزر 🌐 متى شئت.',
+  'مسودة':        'لا يظهر على الموقع. تكمله لاحقاً من قائمة الأخبار.',
+  'مقدم':         'ينتظر المراجعة في قائمة الاعتماد.',
+  'قيد المراجعة': 'لا يظهر على الموقع. ينتظر القرار في قائمة الاعتماد.',
+  'يحتاج تعديل':  'يعود إلى الكاتب مع ملاحظاتك.',
+  'مرفوض':        'لا يُنشر، ويبقى في تبويب «مرفوض» في قائمة الاعتماد.',
+  'مؤرشف':        'يُخفى عن الموقع، ويبقى في تبويب «مؤرشف» في قائمة الاعتماد.',
+};
 function _setupNewsModalButtons(article) {
   // Change 4: modal footer simplified to Cancel + Save only.
   // Status workflow is controlled by الحاله dropdown.
@@ -1892,12 +1946,10 @@ function _setupNewsModalButtons(article) {
   if (statusSel) {
     statusSel.onchange = () => {
       _toggleReviewNoteField(statusSel.value);
-      const schedGrp = document.getElementById('n-schedule-group');
-      if (schedGrp) schedGrp.style.display = statusSel.value === 'مجدول' ? 'block' : 'none';
+      document.getElementById('n-schedule-group').style.display = statusSel.value === 'مجدول' ? 'block' : 'none';
+      document.getElementById('n-status-next').textContent = STATUS_NEXT[statusSel.value] || '';
     };
-    // Initial toggle
-    const schedGrp = document.getElementById('n-schedule-group');
-    if (schedGrp) schedGrp.style.display = status === 'مجدول' ? 'block' : 'none';
+    statusSel.onchange();
   }
 }
 
@@ -2474,7 +2526,7 @@ function refreshAuthorSelect() {
 
   // ── RBAC: writers can only assign their own name ──────────
   const isWriter = !_hasPerm('edit_any_article'); // writers & supervisors without this perm
-  if (isWriter && _curUser && _curUser.name) {
+  if (isWriter && !_review && _curUser && _curUser.name) {
     // Only show the current user's own name — no impersonation allowed
     sel.innerHTML = `<option value="${escHtml(_curUser.name)}">${escHtml(_curUser.name)}</option>`;
     sel.value = _curUser.name;
@@ -2486,7 +2538,7 @@ function refreshAuthorSelect() {
   // Editors, admins, managers: members, plus names already credited on articles
   // (editing an article whose author is missing here would blank its author)
   const memberNames = new Set(editorsData.map(e => e.name));
-  const otherNames  = [...new Set(newsData.map(n => n.author))].filter(a => a && !memberNames.has(a));
+  const otherNames  = [...new Set([_review?.story.author, ...newsData.map(n => n.author)])].filter(a => a && !memberNames.has(a));
   sel.disabled = false;
   sel.title = '';
   sel.innerHTML = '<option value="">اختر المحرر</option>' +
@@ -2578,13 +2630,13 @@ function savePageControl(key, value) {
 initComments({ story: id => newsData.find(n => String(n.id) === String(id)), toast: showToast, allowed: () => _hasPerm('manage_comments') });
 initSubmissions({
   can: _hasPerm, cats: _currentAllowedCats, toast: showToast,
-  newsRef: _newsDoc, edit: id => { window.openPage('news'); editNews(id); },
-  story: fields => {
-    const n = { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [] };
-    _auditStamp(n, 'create'); if (n.status === 'منشور') _auditStamp(n, 'publish');
-    return n;
+  newsRef: _newsDoc,
+  review: (fields, save) => {
+    const ts = fields.createdAt;
+    const story = { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [],
+      status: _getAllowedStatuses().includes('منشور') && _hasPerm('publish_articles') ? 'منشور' : 'معتمد', audit: [{ action: 'submit', who: fields.author, role: 'قارئ', ts }] };
+    _openEditor(story, { story, save });
   },
-  add: n => { if (!newsData.some(x => x.id === n.id)) newsData.unshift(n); saveAll(); renderNewsTable(newsData); renderApprovalQueue(); },
   changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); },
 });
 initImport({
@@ -2604,6 +2656,11 @@ initSideLists({
   save: list => _fbUpdateSite({ side_lists: list }),
   cats: () => catsData.map(c => c.name).filter(Boolean),
   news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
+  views: () => readCounts(),
+});
+initSections({
+  cats: () => catsData.map(c => c.name).filter(Boolean),
+  news: () => newsData.filter(n => n.status === 'منشور'),
   views: () => readCounts(),
 });
 

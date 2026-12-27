@@ -218,7 +218,9 @@ export function openArticle(article, { fromHistory = false } = {}) {
   const summEl = document.getElementById('article-summary');
   if (summEl) {
     const raw     = article.excerpt || '';
-    const hasText = raw.replace(/<[^>]*>/g, '').trim().length > 0;
+    const plain   = stripTags(raw).trim();
+    // A reader's article gets its first lines as a summary («…»); they would only repeat above the text.
+    const hasText = plain && !(article.fromReader && plain.endsWith('…'));
     if (hasText) {
       summEl.innerHTML   = cleanHtml(raw);
       summEl.style.display = '';

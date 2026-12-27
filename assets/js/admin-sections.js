@@ -1,103 +1,55 @@
 // ================================================================
-// assets/js/admin-sections.js — News Sections Management
-// Controls BOTH built-in sections (trending, featured, hero, etc.)
-// AND custom user-defined sections.
-//
-// Fix 1: Sections stored in settings/custom_sections (own Firestore doc)
-// Fix 2: Called on initDashboard so Add News form checkboxes always ready
-// Fix 3: Built-in sections shown at top of admin page for central control
+// assets/js/admin-sections.js — «أقسام الأخبار» in the panel: the fixed
+// blocks of the home page, the sections you make («الأقسام المخصصة»),
+// and the tick boxes for them in the story form.
+// A field is saved when you leave it, never while you are typing.
 // ================================================================
 
-import { db }                          from '/modules/firebase.js';
-import { siteChanged } from '/modules/rev.js';
-import { doc, setDoc, getDoc, onSnapshot }
-  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { DB }                          from '/config.js';
-import { escHtml, escJs }              from '/modules/sanitize.js';
+import { db }              from '/modules/firebase.js';
+import { siteChanged }     from '/modules/rev.js';
+import { doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { DB }              from '/config.js';
+import { escHtml, escJs }  from '/modules/sanitize.js';
+import { customSections, sectionStories, inSection, SECTION_SOURCES, SECTION_MAX } from '/modules/sections.js';
 
-const SECTIONS_DOC = 'custom_sections';
-
-export const SECTION_LAYOUTS = [
-  { value: 'scroll',   label: '↔ تمرير أفقي' },
-  { value: 'grid',     label: '⊞ شبكة بطاقات' },
-  { value: 'list',     label: '≡ قائمة عمودية' },
+const LAYOUTS = [
+  { value: 'scroll',   label: 'تمرير أفقي' },
+  { value: 'grid',     label: 'شبكة بطاقات' },
+  { value: 'list',     label: 'قائمة عمودية' },
   { value: 'featured', label: 'خبر كبير مع أخبار جانبية' },
 ];
-export const SECTION_LOCATIONS = [
+const LOCATIONS = [
   { value: 'after-hero',     label: 'بعد الخبر الرئيسي' },
   { value: 'after-trending', label: 'بعد آخر الأخبار' },
   { value: 'after-grid',     label: 'بعد المزيد من الأخبار' },
   { value: 'before-footer',  label: 'قبل التذييل' },
 ];
-export const SECTION_SORTS = [
+const SORTS = [
   { value: 'newest', label: 'الأحدث أولاً' },
   { value: 'views',  label: 'الأكثر قراءة' },
-  { value: 'manual', label: 'ترتيب يدوي' },
 ];
 
-let _sectionsCache = [];
-let _listenerStarted = false;
+const $ = id => document.getElementById(id);
+const REF = () => doc(db, DB.SETTINGS, 'custom_sections');
+let _host = { cats: () => [], news: () => [], views: () => ({}) };
+let _saved = [], _loaded = false, _stop = null;
 
-// ─────────────────────────────────────────────────────────────────
-// Firebase helpers
-// ─────────────────────────────────────────────────────────────────
-async function _readSections() {
-  try {
-    const snap = await getDoc(doc(db, DB.SETTINGS, SECTIONS_DOC));
-    return snap.exists() ? (snap.data().items || []) : [];
-  } catch (e) { console.warn('[Sections] read:', e); return []; }
-}
-async function _writeSections(list) {
-  try {
-    await setDoc(doc(db, DB.SETTINGS, SECTIONS_DOC), { items: list });
-    siteChanged();
-    _sectionsCache = list;
-  } catch (e) { console.warn('[Sections] write:', e); window.showToast?.('خطأ في حفظ الأقسام'); }
-}
-export function startSectionsListener(onChange) {
-  return onSnapshot(doc(db, DB.SETTINGS, SECTIONS_DOC), snap => {
-    _sectionsCache = snap.exists() ? (snap.data().items || []) : [];
-    if (typeof onChange === 'function') onChange(_sectionsCache);
-  }, err => console.warn('[Sections] listener:', err));
-}
-export function getSectionsCache() { return _sectionsCache; }
+export function initSections(host) { _host = host; }
+const _sections = () => customSections(_saved, _host.news());
 
-// ─────────────────────────────────────────────────────────────────
-// CRUD — custom sections
-// ─────────────────────────────────────────────────────────────────
-export async function addSection() {
-  const list = await _readSections();
-  const id   = 'section_' + Date.now();
-  list.push({ id, name: 'قسم جديد', icon: '📋', description: '',
-    layout: 'scroll', location: 'after-trending', sort: 'newest',
-    maxItems: 8, color: '#0E5B60', active: false, showTitle: true,
-    newsFlag: id, createdAt: new Date().toISOString() });
-  await _writeSections(list);
-  _afterChange(list);
-  window.showToast?.('تم إضافة قسم جديد');
-}
-export async function updateSection(id, field, val) {
-  const list = await _readSections();
-  const s    = list.find(x => x.id === id); if (!s) return;
-  s[field] = val; await _writeSections(list);
-  if (['active','layout','location','sort'].includes(field)) { _afterChange(list); window.showToast?.('تم الحفظ'); }
-  else { clearTimeout(window._sectSaveTimer); window._sectSaveTimer = setTimeout(() => { _afterChange(list); window.showToast?.('تم الحفظ'); }, 700); }
-}
-export async function deleteSection(id) {
-  if (!confirm('هل تريد حذف هذا القسم؟')) return;
-  const list = (await _readSections()).filter(s => s.id !== id);
-  await _writeSections(list); _afterChange(list); window.showToast?.('تم الحذف');
-}
-export async function toggleSectionActive(id) {
-  const list = await _readSections();
-  const s    = list.find(x => x.id === id); if (!s) return;
-  s.active = !s.active; await _writeSections(list); _afterChange(list);
-  window.showToast?.(s.active ? 'القسم مفعّل على الموقع' : 'القسم موقوف');
+async function _save(list) {
+  const before = _saved;
+  _saved = list;
+  try { await setDoc(REF(), { items: list }); siteChanged(); return true; }
+  catch (e) {
+    console.warn('[Sections]', e);
+    _saved = before; _render();
+    window.showToast?.('لم يُحفظ التغيير. تحقق من صلاحيتك ومن الاتصال');
+    return false;
+  }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Fix 3: Render built-in sections at top of page
-// ─────────────────────────────────────────────────────────────────
+// ── THE FIXED BLOCKS ──────────────────────────────────────────────
 export function renderBuiltInSections() {
   const cont = document.getElementById('builtin-sections-list');
   if (!cont) return;
@@ -128,132 +80,128 @@ export function renderBuiltInSections() {
   }).join('');
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Fix 2: Render custom sections admin list
-// ─────────────────────────────────────────────────────────────────
-export function renderSectionsAdmin(list) {
-  const cont = document.getElementById('custom-sections-list');
-  if (!cont) return;
-  if (!list || !list.length) {
-    cont.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:13px">لا توجد أقسام مخصصة بعد. اضغط «إضافة قسم جديد» للإنشاء.</div>';
+// ── YOUR SECTIONS ─────────────────────────────────────────────────
+const _count = s => s.active ? sectionStories(s, _host.news(), _host.views()).length : 0;
+const _state = s => !s.active ? 'off' : _count(s) ? 'on' : 'empty';
+
+/** What visitors see of this section now, and what to do when they see nothing. */
+function _hint(s) {
+  if (!s.active) return 'مخفي عن الزوار';
+  const n = _count(s);
+  if (n) return `ظاهر في الصفحة الرئيسية ${(LOCATIONS.find(l => l.value === s.location) || LOCATIONS[2]).label}، عدد أخباره: ${n}`;
+  if (s.source === 'cat') return s.cat ? 'لا يظهر على الموقع لأن هذا القسم بلا أخبار منشورة' : 'لا يظهر على الموقع حتى تختار القسم';
+  return `لا يظهر على الموقع لأنه بلا أخبار. افتح خبراً منشوراً للتعديل وحدد خانة «${s.name}»، أو غيّر «أخبار القسم»`;
+}
+const _colors = s => s.color ? `--title-bg:${s.color};--title-text:${window.siteTheme.textOn(s.color)}` : '';
+
+function _render() {
+  _syncForm();
+  const box = $('custom-sections-list');
+  if (!box) return;
+  const list = _sections(), brand = getComputedStyle(document.body).getPropertyValue('--brand').trim();
+  if (!list.length) {
+    box.innerHTML = '<p class="stats-empty">لا توجد أقسام مخصصة بعد. اضغط «إضافة قسم جديد» للإنشاء.</p>';
     return;
   }
-  cont.innerHTML = list.map(s => {
-    const color = s.color || '#0E5B60';
-    const lo = SECTION_LAYOUTS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.layout===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
-    const po = SECTION_LOCATIONS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.location===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
-    const so = SECTION_SORTS.map(l => `<option value="${escHtml(l.value)}" ${escHtml(s.sort===l.value?'selected':'')}>${escHtml(l.label)}</option>`).join('');
-    return `<div class="card" style="border:2px solid ${escHtml(s.active?color+'88':'var(--border-dim)')};margin-bottom:16px;transition:.2s">
-      <div style="padding:14px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border-dim);flex-wrap:wrap">
-        <label style="position:relative;display:inline-block;width:44px;height:22px;cursor:pointer;flex-shrink:0">
-          <input type="checkbox" ${escHtml(s.active?'checked':'')} onchange="toggleSectionActive('${escJs(s.id)}')" style="opacity:0;width:0;height:0">
-          <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(s.active?color:'var(--dark-4)')};border-radius:22px;transition:.3s">
-            <span style="position:absolute;height:16px;width:16px;right:${escHtml(s.active?'24px':'3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
-          </span>
-        </label>
-        <span style="font-size:22px">${escHtml(s.icon||'📋')}</span>
-        <div style="flex:1">
-          <div style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(s.name)}</div>
-          <div style="font-size:12px;color:var(--text-dim);margin-top:2px">
-            ${escHtml(SECTION_LAYOUTS.find(l=>l.value===s.layout)?.label||s.layout)} · ${escHtml(SECTION_LOCATIONS.find(l=>l.value===s.location)?.label||s.location)}
-            ${s.active?`<span style="color:${escHtml(color)};font-weight:700"> · نشط</span>`:''}
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <code style="background:var(--dark-4);padding:2px 8px;border-radius:4px;font-size:12px;color:var(--text-dim)">${escHtml(s.newsFlag||s.id)}</code>
-          <button onclick="deleteSection('${escJs(s.id)}')" style="background:none;border:1px solid color-mix(in srgb,var(--red) 30%,transparent);color:var(--red);padding:4px 10px;border-radius:var(--radius);cursor:pointer;font-size:12px">حذف</button>
-        </div>
+  const option = (o, now) => `<option value="${escHtml(o.value)}"${o.value === now ? ' selected' : ''}>${escHtml(o.label)}</option>`;
+  box.innerHTML = list.map(s => {
+    const id = escJs(s.id), set = (field, value = 'this.value') => `onchange="updateSection('${id}','${field}',${value})"`;
+    const field = (label, control) => `<label class="form-group"><span class="form-label">${label}</span>${control}</label>`;
+    const select = (name, options, now) => `<select class="form-select" ${set(name)}>${options.map(o => option(o, now)).join('')}</select>`;
+    const cats = [...new Set([s.cat, ..._host.cats()])].filter(Boolean).map(c => ({ value: c, label: c }));
+    return `<section class="side-list-row" data-section="${escHtml(s.id)}">
+      <header>
+        <label class="switch"><input type="checkbox" role="switch" aria-label="إظهار «${escHtml(s.name)}»" ${s.active ? 'checked' : ''} ${set('active', 'this.checked')}><span></span></label>
+        <span class="title-sample" style="${_colors(s)}">${escHtml(s.name)}</span>
+        <span class="hint" data-state="${_state(s)}">${escHtml(_hint(s))}</span>
+        <button class="btn-secondary small" onclick="deleteSection('${id}')" style="color:var(--red)">حذف</button>
+      </header>
+      <div class="fields">
+        ${field('اسم القسم', `<input class="form-input" data-field="name" maxlength="60" value="${escHtml(s.name)}" ${set('name')}>`)}
+        ${field('أخبار القسم', select('source', SECTION_SOURCES, s.source))}
+        ${s.source === 'cat' ? field('القسم', select('cat', [{ value: '', label: 'اختر القسم' }, ...cats], s.cat)) : ''}
+        ${field('موقع الظهور', select('location', LOCATIONS, s.location))}
+        ${field('طريقة العرض', select('layout', LAYOUTS, s.layout))}
+        ${field('ترتيب الأخبار', select('sort', SORTS, s.sort))}
+        ${field('عدد الأخبار', `<input class="form-input" data-field="maxItems" type="number" min="1" max="${SECTION_MAX}" value="${s.maxItems}" ${set('maxItems')}>`)}
+        ${field('وصف (اختياري)', `<input class="form-input" data-field="description" maxlength="200" value="${escHtml(s.description || '')}" placeholder="يظهر تحت اسم القسم" ${set('description')}>`)}
+        <div class="form-group"><span class="form-label">لون خلفية العنوان</span><div style="display:flex;align-items:center;gap:8px">
+          <input type="color" aria-label="لون خلفية عنوان «${escHtml(s.name)}»" value="${escHtml(s.color || brand)}" ${set('color')} style="width:44px;height:36px;border:none;cursor:pointer;background:none">
+          ${s.color ? `<button class="btn-secondary small" onclick="updateSection('${id}','color','')">بلا لون</button>` : '<span style="font-size:12px;color:var(--text-dim)">بلا لون</span>'}
+        </div></div>
       </div>
-      <div style="padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="form-group" style="margin:0"><label class="form-label">اسم القسم</label>
-          <input class="form-input" value="${escHtml(s.name||'')}" oninput="updateSection('${escJs(s.id)}','name',this.value)"></div>
-        <div class="form-group" style="margin:0"><label class="form-label">أيقونة</label>
-          <input class="form-input" value="${escHtml(s.icon||'📋')}" maxlength="4" oninput="updateSection('${escJs(s.id)}','icon',this.value)" style="font-size:20px;text-align:center"></div>
-        <div class="form-group" style="margin:0"><label class="form-label">طريقة العرض</label>
-          <select class="form-select" onchange="updateSection('${escJs(s.id)}','layout',this.value)">${lo}</select></div>
-        <div class="form-group" style="margin:0"><label class="form-label">موقع الظهور</label>
-          <select class="form-select" onchange="updateSection('${escJs(s.id)}','location',this.value)">${po}</select></div>
-        <div class="form-group" style="margin:0"><label class="form-label">ترتيب الأخبار</label>
-          <select class="form-select" onchange="updateSection('${escJs(s.id)}','sort',this.value)">${so}</select></div>
-        <div class="form-group" style="margin:0"><label class="form-label">عدد الأخبار</label>
-          <input class="form-input" type="number" min="1" max="20" value="${escHtml(s.maxItems||8)}" oninput="updateSection('${escJs(s.id)}','maxItems',parseInt(this.value)||8)"></div>
-        <div class="form-group" style="margin:0"><label class="form-label">اللون</label>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input type="color" value="${escHtml(s.color||'#0E5B60')}" onchange="updateSection('${escJs(s.id)}','color',this.value)" style="width:44px;height:36px;border:none;cursor:pointer;background:none">
-            <input class="form-input" value="${escHtml(s.color||'#0E5B60')}" oninput="updateSection('${escJs(s.id)}','color',this.value)" style="font-family:monospace;font-size:12px">
-          </div></div>
-        <div class="form-group" style="margin:0"><label class="form-label">وصف (اختياري)</label>
-          <input class="form-input" value="${escHtml(s.description||'')}" placeholder="يظهر تحت اسم القسم" oninput="updateSection('${escJs(s.id)}','description',this.value)"></div>
-      </div>
-    </div>`;
+    </section>`;
   }).join('');
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Sync into Add News form (checkboxes + priority dropdown)
-// ─────────────────────────────────────────────────────────────────
-export function syncSectionCheckboxesToNewsForm(list) {
-  const wrap = document.getElementById('n-custom-sections-wrap');
-  if (!wrap) return;
-  const active = (list || []).filter(s => s.active);
-  if (!active.length) { wrap.style.display = 'none'; return; }
-  wrap.style.display = '';
-  wrap.innerHTML = `<label class="form-label">إظهار في الأقسام المخصصة</label>
-    <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      ${active.map(s => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-        <input type="checkbox" id="n-section-${escHtml(s.id)}" style="width:14px;height:14px">
-        <span>${escHtml(s.icon)} <strong style="color:${escHtml(s.color||'var(--brand)')}">${escHtml(s.name)}</strong></span>
-      </label>`).join('')}
-    </div>`;
+export async function addSection() {
+  if (!_loaded) return;
+  const id = 'section_' + Date.now();
+  const saved = _save([..._saved, { id, newsFlag: id, name: 'قسم جديد', description: '', source: 'newest', cat: '', layout: 'scroll',
+    location: 'after-trending', sort: 'newest', maxItems: 8, color: '', active: false, showTitle: true, createdAt: new Date().toISOString() }]);
+  _render();
+  document.querySelector(`[data-section="${id}"] [data-field=name]`)?.select();
+  if (await saved) window.showToast?.('أُضيف القسم. اكتب اسمه، واختر أخباره، ثم فعّله');
 }
-
-export function getCheckedCustomSections(all) {
-  const res = {};
-  (all || _sectionsCache).filter(s => s.active).forEach(s => {
-    const el = document.getElementById('n-section-' + s.id);
-    res[s.newsFlag || s.id] = !!(el && el.checked);
-  });
-  return res;
-}
-export function setCustomSectionCheckboxes(article, all) {
-  (all || _sectionsCache).filter(s => s.active).forEach(s => {
-    const el = document.getElementById('n-section-' + s.id);
-    if (el) el.checked = !!(article && article[s.newsFlag || s.id]);
-  });
-}
-export function resetCustomSectionCheckboxes(all) {
-  (all || _sectionsCache).filter(s => s.active).forEach(s => {
-    const el = document.getElementById('n-section-' + s.id);
-    if (el) el.checked = false;
-  });
-}
-
-function _afterChange(list) {
-  renderBuiltInSections();
-  renderSectionsAdmin(list);
-  syncSectionCheckboxesToNewsForm(list);
-}
-
-// ─────────────────────────────────────────────────────────────────
-// Init — called from initDashboard and when navigating to page
-// ─────────────────────────────────────────────────────────────────
-export async function initAdminSections() {
-  const list = await _readSections();
-  _sectionsCache = list;
-  renderBuiltInSections();
-  renderSectionsAdmin(list);
-  syncSectionCheckboxesToNewsForm(list);
-  if (!_listenerStarted) {
-    _listenerStarted = true;
-    startSectionsListener(updated => _afterChange(updated));
+export async function updateSection(id, field, value) {
+  const now = _sections().find(s => s.id === id);
+  if (!now) return;
+  // The source is written with every change, so ticking a story later does not change it by itself.
+  const saved = _save(_saved.map(s => s.id === id ? { ...s, source: now.source, color: now.color, [field]: field === 'maxItems' ? Number(value) : value } : s));
+  const s = _sections().find(x => x.id === id), row = document.querySelector(`[data-section="${CSS.escape(id)}"]`);
+  if (field === 'source' || field === 'color') _render();
+  else if (row) {
+    // Only this row changes: drawing the page again would lose what you type in the next field.
+    row.querySelector('.title-sample').textContent = s.name;
+    row.querySelector('.hint').textContent = _hint(s);
+    row.querySelector('.hint').dataset.state = _state(s);
+    row.querySelector('[data-field=name]').value = field === 'name' ? s.name : row.querySelector('[data-field=name]').value;
+    if (field === 'maxItems') row.querySelector('[data-field=maxItems]').value = s.maxItems;
+    _syncForm();
   }
+  if (await saved) window.showToast?.(_state(s) === 'empty' ? `تم الحفظ. لن يظهر «${s.name}» على الموقع حتى تكون فيه أخبار`
+    : field === 'active' ? (s.active ? `«${s.name}» ظاهر الآن على الموقع` : `أُخفي «${s.name}» عن الموقع`) : 'تم الحفظ');
+}
+export async function deleteSection(id) {
+  const s = _sections().find(x => x.id === id);
+  if (!s || !confirm(`هل تريد حذف قسم «${s.name}»؟ لن تُحذف أخباره.`)) return;
+  const saved = _save(_saved.filter(x => x.id !== id));
+  _render();
+  if (await saved) window.showToast?.('حُذف القسم');
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Window exposures
-// ─────────────────────────────────────────────────────────────────
-window.addSection            = addSection;
-window.updateSection         = updateSection;
-window.deleteSection         = deleteSection;
-window.toggleSectionActive   = toggleSectionActive;
-window.renderBuiltInSections = renderBuiltInSections;
+// ── THE STORY FORM ────────────────────────────────────────────────
+const _boxes = () => [...document.querySelectorAll('#n-custom-sections-wrap input')];
+
+/** One tick box for each visible section filled by hand. */
+function _syncForm() {
+  const wrap = $('n-custom-sections-wrap');
+  if (!wrap) return;
+  const list = _sections().filter(s => s.active && s.source === 'marked'), on = new Set(_boxes().filter(b => b.checked).map(b => b.value));
+  wrap.style.display = list.length ? '' : 'none';
+  wrap.innerHTML = list.length ? `<label class="form-label">إظهار في الأقسام المخصصة</label>
+    <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      ${list.map(s => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
+        <input type="checkbox" value="${escHtml(s.id)}" style="width:14px;height:14px"${on.has(s.id) ? ' checked' : ''}><span>${escHtml(s.name)}</span></label>`).join('')}
+    </div>` : '';
+}
+/** { section: true|false } for the boxes in the form; other sections of the story stay as they are. */
+export const checkedSections = () => Object.fromEntries(_boxes().map(b => [_saved.find(s => s.id === b.value)?.newsFlag || b.value, b.checked]));
+export function setStorySections(story) {
+  _syncForm();
+  _boxes().forEach(b => { b.checked = !!story && inSection(story, _saved.find(s => s.id === b.value) || { id: b.value }); });
+}
+
+export function initAdminSections() {
+  renderBuiltInSections();
+  _render();
+  _stop ??= onSnapshot(REF(), snap => {
+    if (snap.metadata.hasPendingWrites) return; // our own change, already on the page
+    _saved = snap.data()?.items || []; _loaded = true;
+    if (!$('custom-sections-list')?.contains(document.activeElement)) _render(); else _syncForm();
+  }, e => { console.warn('[Sections]', e); _stop = null; });
+}
+
+window.addSection = addSection;
+window.updateSection = updateSection;
+window.deleteSection = deleteSection;

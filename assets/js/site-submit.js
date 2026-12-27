@@ -9,7 +9,7 @@ import { siteCats } from '/assets/js/site-cards.js';
 import { isRobot, startClock, tell, busy } from '/assets/js/site-forms.js';
 import { escHtml } from '/modules/sanitize.js';
 
-const dialog = document.getElementById('submit-modal'), form = document.getElementById('submit-form');
+const dialog = document.getElementById('submit-modal'), sent = document.getElementById('sent-modal'), form = document.getElementById('submit-form');
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, MIN_TEXT = 200, MAX_PHOTO = 500_000; // the same limits as firestore.rules
 
 export function openSubmitModal() {
@@ -22,7 +22,8 @@ export function openSubmitModal() {
   dialog.showModal();
   form.elements.title.focus();
 }
-export const closeSubmitModal = () => dialog.close();
+export const closeSubmitModal = () => { sent.close(); dialog.close(); };
+sent.addEventListener('close', () => dialog.close()); // also when it is closed with Esc
 
 /** The photo as a small JPEG. Drawing it again also drops the place and device a phone hides in it. */
 async function _photo(file) {
@@ -57,7 +58,8 @@ form.addEventListener('submit', async e => {
       await addDoc(collection(db, 'submissions'), { title, cat, text, name, email, photo, status: 'pending', at: serverTimestamp() });
     }
     form.reset();
-    tell(form, 'وصلت مقالتك. تظهر في «مشاركات القراء» بعد أن يراجعها فريق التحرير.');
+    tell(form, '');
+    sent.showModal();
   } catch (err) {
     console.warn('[Submit]', err);
     tell(form, 'لم تُرسل المقالة. تحقق من اتصالك ثم حاول مرة أخرى.', true);

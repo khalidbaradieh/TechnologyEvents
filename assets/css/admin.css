@@ -1001,3 +1001,5 @@ body:not(.light) .login-logo-icon img { content: url(/assets/img/logo-dark.svg);
 .submission details { margin: 8px 0 12px; }
 .submission summary { cursor: pointer; font-weight: 600; }
 .submission footer { clear: both; }
+.decided { margin-top: 20px; }
+.decided > summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }

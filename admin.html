@@ -439,9 +439,9 @@
             <span style="font-size:20px;flex-shrink:0">ℹ️</span>
             <div>
               <strong style="color:var(--text)">كيف تعمل أقسام الأخبار المخصصة؟</strong><br>
-              أنشئ قسماً وخصّص اسمه وطريقة عرضه وموقعه على الصفحة.
-              بعد التفعيل، ستظهر القسم تلقائياً في نافذة «إضافة خبر» ضمن «إظهار في أقسام إضافية».
-              اختر الأخبار التي تريد عرضها في كل قسم عند إضافة أو تعديل الخبر.
+              أنشئ قسماً، واختر اسمه وأخباره وموقعه، ثم فعّله ليظهر في الصفحة الرئيسية.
+              يعرض القسم أحدث الأخبار، أو أخبار قسم معين، أو أخباراً تختارها بنفسك من نافذة الخبر.
+              يُحفظ كل حقل عندما تنتهي منه وتنتقل إلى غيره.
             </div>
           </div>
 
@@ -476,7 +476,7 @@
           </div>
 
           <!-- Custom sections list — rendered by admin-sections.js -->
-          <div id="custom-sections-list"></div>
+          <div id="custom-sections-list" style="display:flex;flex-direction:column;gap:10px"></div>
         </div><!-- /page-custom-sections -->
 
                 <div id="page-approval-queue" class="page">
@@ -1473,6 +1473,7 @@
             <option value="مرفوض">مرفوض</option>
             <option value="مؤرشف">مؤرشف</option>
           </select>
+          <div id="n-status-next" role="status" style="font-size:12px;color:var(--text-dim);margin-top:4px"></div>
           <!-- Shown to writers who cannot publish directly -->
           <div id="n-status-writer-note" style="display:none;font-size:12px;color:var(--orange);margin-top:4px">
             ليس لديك صلاحية النشر المباشر — قدّم للمراجعة وسيوافق عليها المحرر

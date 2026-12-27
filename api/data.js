@@ -7,7 +7,7 @@
 
 const { listAll, getArticle, getSettings, getComments, topViews, text } = require('./_news.js');
 
-const HIDDEN = ['content', 'audit', 'reviewNote', 'createdBy', 'publishedBy', 'submittedAt', 'imported'];
+const HIDDEN = ['content', 'audit', 'reviewNote', 'createdBy', 'publishedBy', 'approvedBy', 'editedBy', 'rejectedBy', 'submittedBy', 'submittedAt', 'imported'];
 const EVERY  = 900;  // seconds the answer may be reused when nothing changes
 let last = null;     // the last answer, shared by the requests this server gets
 
