@@ -172,7 +172,7 @@
         </div>
         <div class="topbar-actions">
           <button class="btn-secondary" id="admin-theme-btn" onclick="toggleAdminTheme()" style="padding:6px 12px;font-size:12px">فاتح</button>
-          <button class="btn-secondary" data-perm="add_articles" onclick="showPage('news', document.querySelector('.nav-item[data-page=news]'))">
+          <button class="btn-secondary" data-perm="add_articles" onclick="openPage('news');resetNewsForm();openModal('news-modal')">
             ＋ خبر جديد
           </button>
           <button class="btn-primary" data-perm="add_articles" onclick="resetNewsForm();openModal('news-modal')">
@@ -1377,16 +1377,16 @@
       <input type="hidden" id="news-edit-id">
       <div class="flow-said" id="n-review-said" hidden><strong></strong><p></p></div>
       <div class="form-group">
-        <label class="form-label">عنوان الخبر *</label>
+        <label class="form-label" for="n-title">عنوان الخبر *</label>
         <input class="form-input" id="n-title" placeholder="أدخل عنوان الخبر...">
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">القسم *</label>
+          <label class="form-label" for="n-cat">القسم *</label>
           <select class="form-select" id="n-cat" onchange="showDefaultThumb()"><option value="">اختر القسم</option></select>
         </div>
         <div class="form-group">
-          <label class="form-label">الكاتب *</label>
+          <label class="form-label" for="n-author">الكاتب *</label>
           <select class="form-select" id="n-author">
           </select>
         </div>
@@ -1398,15 +1398,15 @@
           <div style="flex:1">
             <input type="file" id="n-photo-file" accept="image/*" style="display:none" onchange="previewNewsThumb(this)">
             <button type="button" class="btn-secondary" onclick="document.getElementById('n-photo-file').click()" style="width:100%;margin-bottom:8px">اختر صورة من الجهاز</button>
-            <input class="form-input" id="n-photo-url" placeholder="أو أدخل رابط URL للصورة..." oninput="previewNewsThumbUrl(this.value)" style="font-size:12px">
+            <input class="form-input" id="n-photo-url" aria-label="رابط صورة الخبر" placeholder="أو أدخل رابط URL للصورة..." oninput="previewNewsThumbUrl(this.value)" style="font-size:12px">
           </div>
         </div>
         <input type="hidden" id="n-thumbnail">
         <div id="n-thumb-note" style="font-size:12px;color:var(--text-dim);margin-top:6px">إذا لم تختر صورة ظهرت الصورة الافتراضية للقسم.</div>
-        <input class="form-input" id="n-photo-caption" placeholder="وصف الصورة ومصدرها (اختياري)" style="font-size:12px;margin-top:8px">
+        <input class="form-input" id="n-photo-caption" aria-label="وصف الصورة ومصدرها" placeholder="وصف الصورة ومصدرها (اختياري)" style="font-size:12px;margin-top:8px">
       </div>
       <div class="form-group">
-        <label class="form-label">ملخص الخبر</label>
+        <label class="form-label" id="n-excerpt-label">ملخص الخبر</label>
         <div id="excerpt-rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
           <button type="button" class="rte-btn" onclick="excerptRteCmd('bold')" title="عريض"><b>B</b></button>
           <button type="button" class="rte-btn" onclick="excerptRteCmd('italic')" title="مائل"><i>I</i></button>
@@ -1430,13 +1430,13 @@
           <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
           <button type="button" class="rte-btn" onclick="excerptRteCmd('removeFormat')" title="مسح التنسيق">✕</button>
         </div>
-        <div id="n-excerpt-editor" contenteditable="true"
+        <div id="n-excerpt-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-excerpt-label"
              style="min-height:70px;max-height:180px;overflow:auto;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:12px 14px;font-family:inherit;font-size:13px;line-height:1.6;color:var(--text);outline:none;direction:rtl"
              data-placeholder="اكتب ملخصاً مختصراً للخبر..."></div>
         <input type="hidden" id="n-excerpt">
       </div>
       <div class="form-group">
-        <label class="form-label">محتوى الخبر</label>
+        <label class="form-label" id="n-content-label">محتوى الخبر</label>
         <!-- Rich Text Toolbar -->
         <div id="rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:8px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
           <button type="button" class="rte-btn" onclick="rteCmd('bold')" title="عريض"><b>B</b></button>
@@ -1478,7 +1478,7 @@
           <div style="margin-right:auto"></div>
           <button type="button" class="rte-btn" onclick="document.getElementById('rte-editor').innerHTML=''" title="مسح الكل" style="color:var(--red)">✕</button>
         </div>
-        <div id="rte-editor" contenteditable="true"
+        <div id="rte-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-content-label"
           style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:14px 16px;min-height:180px;color:var(--text);font-family:inherit;font-size:14px;line-height:1.8;outline:none;direction:rtl;text-align:right"
           placeholder="اكتب تفاصيل الخبر كاملة هنا..."></div>
         <!-- hidden file input for images -->
@@ -1496,7 +1496,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">مكان الخبر في الصفحة الرئيسية</label>
+          <label class="form-label" for="n-pin">مكان الخبر في الصفحة الرئيسية</label>
           <select class="form-select" id="n-pin">
             <option value="">حسب الوقت: الأحدث أولاً</option>
             <option value="hero">تثبيت في الخبر الرئيسي (البانر)</option>
@@ -1514,7 +1514,7 @@
 
       <!-- Scheduled publish date — shown when status is مجدول -->
       <div class="form-group" id="n-schedule-group" style="display:none" data-perm="schedule_articles">
-        <label class="form-label">تاريخ ووقت النشر المجدول</label>
+        <label class="form-label" for="n-schedule-date">تاريخ ووقت النشر المجدول</label>
         <input class="form-input" id="n-schedule-date" type="datetime-local">
       </div>
 
@@ -1544,7 +1544,7 @@
       </div>
 
       <div class="form-group">
-        <label class="form-label">الوسوم</label>
+        <label class="form-label" for="n-tags">الوسوم</label>
         <input class="form-input" id="n-tags" placeholder="مثال: آبل، آيفون، معالجات">
         <div style="font-size:12px;color:var(--text-dim);margin-top:4px">افصل بينها بفاصلة. تظهر أسفل الخبر وتساعد القارئ على إيجاد أخبار مشابهة.</div>
       </div>
