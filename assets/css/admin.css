@@ -35,6 +35,11 @@
     overflow: hidden;
   }
 
+  #login-screen[hidden] { display: none; }
+  #panel-wait { position: fixed; inset: 0; --dark: var(--brand); } /* the moving dots, in the theme colour */
+  /* Hides an API key on screen without being a password field */
+  .masked { -webkit-text-security: disc; }
+
   .login-box {
     background: var(--dark-2);
     border: 1px solid var(--border);
@@ -148,6 +153,7 @@
   .login-forgot {
     display: block;
     margin: 16px auto 0;
+    text-align: center;
     background: none;
     border: 0;
     font: inherit;

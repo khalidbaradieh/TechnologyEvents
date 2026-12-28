@@ -18,35 +18,9 @@
 <!-- ★ Early theme — runs synchronously before first paint to prevent dark flash ★ -->
 <script>(function(){try{if(localStorage.getItem('atq_admin_theme')!=='dark')document.body.classList.add('light');}catch(e){}}());</script>
 
-<!-- ══════════════════════════════
-     LOGIN SCREEN
-══════════════════════════════ -->
-<div id="login-screen">
-  <div class="login-box">
-    <div class="login-logo">
-      <div class="login-logo-icon" id="login-logo-icon"><img src="/assets/img/logo.svg" alt=""></div>
-      <span class="login-logo-text" id="login-logo-text">العلوم والتقنية</span>
-    </div>
-    <p class="login-title" id="login-title-text">تسجيل الدخول إلى لوحة التحكم</p>
-
-    <div class="login-error" id="login-error">البريد الإلكتروني أو كلمة المرور غير صحيحة</div>
-
-    <div class="form-group">
-      <label class="form-label" id="login-user-label">البريد الإلكتروني</label>
-      <input class="form-input" type="email" id="login-user" placeholder="name@example.com" autocomplete="username" dir="ltr">
-    </div>
-
-    <div class="form-group">
-      <label class="form-label" id="login-pass-label">كلمة المرور</label>
-      <input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور" autocomplete="current-password">
-    </div>
-
-    <button class="btn-login" id="login-button-text" onclick="doLogin()">دخول إلى لوحة التحكم</button>
-    <button type="button" class="login-forgot" id="login-forgot" onclick="forgotPassword()">نسيت كلمة المرور؟</button>
-
-    <p class="login-hint" id="login-hint-text" style="display:none"></p>
-  </div>
-</div>
+<!-- Shown while the session is checked. Signing in happens in login.html,
+     changing the password in password.html: keep password fields out of this page. -->
+<div id="panel-wait" class="is-loading" role="status" aria-label="جارٍ فتح لوحة التحكم"></div>
 
 <!-- ══════════════════════════════
      DASHBOARD
@@ -1305,26 +1279,9 @@
             <dl class="account-facts" id="account-facts"></dl>
           </div>
           <div class="card" style="max-width:640px;margin-top:0">
-            <div class="card-head"><div class="card-head-title">تغيير كلمة المرور</div></div>
+            <div class="card-head"><div class="card-head-title">كلمة المرور</div></div>
             <div class="modal-body">
-              <div id="pw-change-error" style="display:none;background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:14px"></div>
-              <div id="pw-change-success" style="display:none;background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 20%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--green);margin-bottom:14px"></div>
-              <div class="form-group">
-                <label class="form-label">كلمة المرور الحالية</label>
-                <input class="form-input" type="password" autocomplete="current-password" id="pw-current" placeholder="••••••••">
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">كلمة المرور الجديدة</label>
-                  <input class="form-input" type="password" autocomplete="new-password" placeholder="••••••••" id="pw-new" oninput="checkPw(this.value)">
-                  <div class="pw-strength" id="pw-bar"></div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">تأكيد كلمة المرور</label>
-                  <input class="form-input" type="password" autocomplete="new-password" placeholder="••••••••" id="pw-confirm">
-                </div>
-              </div>
-              <button class="btn-primary" onclick="changeAdminPassword()">تحديث كلمة المرور</button>
+              <a class="btn-secondary" href="/password.html" style="display:inline-block;text-decoration:none">تغيير كلمة المرور</a>
             </div>
           </div>
         </div>

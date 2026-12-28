@@ -12,6 +12,7 @@ Plain HTML, CSS and JavaScript. Nothing to install or build. Vercel publishes th
 |---|---|
 | `site.html` | The public page: home, stories and sections |
 | `admin.html` | The panel, لوحة التحكم |
+| `login.html`, `password.html` | Signing in, changing the password. Apart from the panel, so it has no password field |
 | `rbac.html` | Members, roles and permissions |
 | `404.html` | Address not found |
 | `config.js` | Names of the site, database and stored keys |

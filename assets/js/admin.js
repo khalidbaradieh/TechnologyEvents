@@ -23,10 +23,9 @@ import { initImport, renderImport } from '/assets/js/admin-import.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import { defaultPhoto } from '/modules/photos.js';
-import {
-  signInMember, currentMember, listMembers, buildSession, watchMembership, watchSignOut,
-  signOutMember, changeOwnPassword, requestReset, authMessage, isBadCredentials, MIN_PASSWORD,
-} from '/modules/auth.js';
+import { listMembers, buildSession, watchMembership, watchSignOut, signOutMember } from '/modules/auth.js';
+import { openSession, isSessionValid, goToLogin } from '/modules/session.js';
+import { LOGIN_DEFAULTS, cleanLoginText } from '/modules/login-text.js';
 import { siteChanged } from '/modules/rev.js';
 import { storyDate } from '/modules/helpers.js';
 import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer, writeBatch, where }
@@ -105,24 +104,7 @@ async function _fbGetSetting(key) {
   } catch(e) { console.warn('[FB] getSetting', key, e); return null; }
 }
 
-// Early load of the login-screen customization (so placeholder text on the
-// login screen reflects the admin's saved content even before they log in).
 let _siteSettingsCache = {};
-(async () => {
-  try {
-    const site = await _fbGetSetting(DB.S.SITE);
-    if (site && site.login_screen) {
-      _siteSettingsCache = _siteSettingsCache || {};
-      _siteSettingsCache.login_screen = site.login_screen;
-      // Apply after DOM is ready
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => applyLoginScreenFromCache());
-      } else {
-        applyLoginScreenFromCache();
-      }
-    }
-  } catch(_) { /* silent — login screen just uses defaults */ }
-})();
 
 // Save the site settings doc (site_buttons, ticker, etc.)
 // Writes only the changed settings, so a second open panel cannot undo them
@@ -316,46 +298,6 @@ function _syncSiteSettingsToFirestore() {
 // ─── LOGIN ────────────────────────────────────────────────────
 const _LEGACY_ROLE = { manager:'مدير', admin:'مسؤول', supervisor:'مشرف', editor:'محرر', writer:'كاتب', viewer:'مراقب' };
 
-function _showLoginError(msg) {
-  const el = document.getElementById('login-error');
-  if (msg) el.textContent = msg;
-  el.style.display = msg ? 'block' : 'none';
-  el.classList.remove('ok');
-}
-
-async function forgotPassword() {
-  const btn = document.getElementById('login-forgot');
-  btn.disabled = true;
-  const { ok, message } = await requestReset(document.getElementById('login-user').value.trim());
-  _showLoginError(message);
-  document.getElementById('login-error').classList.toggle('ok', ok);
-  btn.disabled = false;
-}
-window.forgotPassword = forgotPassword;
-
-let _loginBusy = false;
-async function doLogin() {
-  if (_loginBusy) return;
-  const email = document.getElementById('login-user').value.trim();
-  const pass  = document.getElementById('login-pass').value;
-  if (!email || !pass) { _showLoginError('⚠️ أدخل البريد الإلكتروني وكلمة المرور'); return; }
-  const btn = document.getElementById('login-button-text');
-  _loginBusy = true; btn.disabled = true; _showLoginError('');
-  btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true');
-  try {
-    const member = await signInMember(email, pass);
-    await _enterDashboard(member);
-  } catch(e) {
-    // Bad credentials use the wording set in the login-screen editor.
-    const custom = _siteSettingsCache?.login_screen?.error;
-    _showLoginError(isBadCredentials(e) && custom && custom !== _OLD_LOGIN_TEXT.error ? custom : authMessage(e));
-  } finally {
-    document.getElementById('login-pass').value = '';
-    _loginBusy = false; btn.disabled = false;
-    btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy');
-  }
-}
-
 // Open the dashboard for a member Firebase has already signed in.
 async function _enterDashboard(member, previousSession) {
   const session = buildSession(member, previousSession);
@@ -369,7 +311,7 @@ async function _enterDashboard(member, previousSession) {
     name: session.name, avatar: session.name[0].toUpperCase(),
     role: legacyRole, roleId: member.roleId, username: session.username,
   };
-  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('panel-wait').remove();
   document.getElementById('dashboard').style.display    = 'block';
   document.getElementById('sidebar-name').textContent   = _curUser.name;
   document.getElementById('sidebar-avatar').textContent = _curUser.avatar;
@@ -380,7 +322,7 @@ async function _enterDashboard(member, previousSession) {
   applyRolePermissions();
   _startActivityTracker();
   _watchAccess(member);
-  watchSignOut(() => location.reload());
+  watchSignOut(() => goToLogin());
   // Re-apply after async Firestore data loads
   const _refreshScope = () => {
     applyRolePermissions();
@@ -391,8 +333,6 @@ async function _enterDashboard(member, previousSession) {
   setTimeout(_refreshScope, 600);
   setTimeout(_refreshScope, 1900);
 }
-document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
-document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 
 /** Changes made in the members page apply here at once, on any device. */
 function _watchAccess(member) {
@@ -435,12 +375,12 @@ function _watchAccess(member) {
 async function doLogout() {
   try { localStorage.removeItem('atq_rbac_user'); } catch(_) {}
   try { await signOutMember(); } catch(_) {}
-  // Reload so no data or listeners from this session stay on the page
-  location.reload();
+  // Leave the page, so no data or listeners from this session stay on it
+  goToLogin();
 }
 
 // ─── ROLE-BASED PERMISSIONS ───────────────────────────────────────
-// Single source of truth: RBAC session from atq_rbac_user (set by rbac.html + doLogin).
+// Single source of truth: RBAC session from atq_rbac_user (set by login.html and rbac.html).
 // Legacy Arabic roles are mapped to RBAC roleIds on login for backward compat.
 
 // Built-in role defaults — imported from rbac-engine.js (single source of truth)
@@ -2407,51 +2347,27 @@ function loadPageControls() {
 }
 
 // ─── LOGIN SCREEN CUSTOMIZATION ───────────────────────────────────
-const _LOGIN_DEFAULTS = {
-  brand:      'العلوم والتقنية',
-  title:      'تسجيل الدخول إلى لوحة التحكم',
-  userLabel:  'البريد الإلكتروني',
-  passLabel:  'كلمة المرور',
-  button:     'دخول إلى لوحة التحكم',
-  error:      'البريد الإلكتروني أو كلمة المرور غير صحيحة',
-  hint:       ''
-};
-
-// Wording saved before sign-in moved to email. Swapped for the new defaults,
-// and any saved hint that shows a login is dropped.
-const _OLD_LOGIN_TEXT = {
-  userLabel: 'اسم المستخدم',
-  error:     'اسم المستخدم أو كلمة المرور غير صحيحة',
-};
-function _cleanLoginScreen(saved) {
-  const s = { ...(saved || {}) };
-  if (s.userLabel === _OLD_LOGIN_TEXT.userLabel) s.userLabel = _LOGIN_DEFAULTS.userLabel;
-  if (s.error === _OLD_LOGIN_TEXT.error)         s.error     = _LOGIN_DEFAULTS.error;
-  if (/admin\s*\/\s*\S+/i.test(s.hint || ''))    s.hint      = '';
-  return s;
-}
-
 function loadLoginScreenControls() {
-  const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
+  const s = cleanLoginText(_siteSettingsCache?.login_screen);
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-  set('ctrl-login-brand',      s.brand      || _LOGIN_DEFAULTS.brand);
-  set('ctrl-login-title',      s.title      || _LOGIN_DEFAULTS.title);
-  set('ctrl-login-user-label', s.userLabel  || _LOGIN_DEFAULTS.userLabel);
-  set('ctrl-login-pass-label', s.passLabel  || _LOGIN_DEFAULTS.passLabel);
-  set('ctrl-login-button',     s.button     || _LOGIN_DEFAULTS.button);
-  set('ctrl-login-error',      s.error      || _LOGIN_DEFAULTS.error);
-  set('ctrl-login-hint',       s.hint !== undefined ? s.hint : _LOGIN_DEFAULTS.hint);
+  set('ctrl-login-brand',      s.brand      || LOGIN_DEFAULTS.brand);
+  set('ctrl-login-title',      s.title      || LOGIN_DEFAULTS.title);
+  set('ctrl-login-user-label', s.userLabel  || LOGIN_DEFAULTS.userLabel);
+  set('ctrl-login-pass-label', s.passLabel  || LOGIN_DEFAULTS.passLabel);
+  set('ctrl-login-button',     s.button     || LOGIN_DEFAULTS.button);
+  set('ctrl-login-error',      s.error      || LOGIN_DEFAULTS.error);
+  set('ctrl-login-hint',       s.hint !== undefined ? s.hint : LOGIN_DEFAULTS.hint);
 }
 
 function saveLoginScreen() {
   const get = id => (document.getElementById(id)?.value || '');
   const payload = {
-    brand:     get('ctrl-login-brand')      || _LOGIN_DEFAULTS.brand,
-    title:     get('ctrl-login-title')      || _LOGIN_DEFAULTS.title,
-    userLabel: get('ctrl-login-user-label') || _LOGIN_DEFAULTS.userLabel,
-    passLabel: get('ctrl-login-pass-label') || _LOGIN_DEFAULTS.passLabel,
-    button:    get('ctrl-login-button')     || _LOGIN_DEFAULTS.button,
-    error:     get('ctrl-login-error')      || _LOGIN_DEFAULTS.error,
+    brand:     get('ctrl-login-brand')      || LOGIN_DEFAULTS.brand,
+    title:     get('ctrl-login-title')      || LOGIN_DEFAULTS.title,
+    userLabel: get('ctrl-login-user-label') || LOGIN_DEFAULTS.userLabel,
+    passLabel: get('ctrl-login-pass-label') || LOGIN_DEFAULTS.passLabel,
+    button:    get('ctrl-login-button')     || LOGIN_DEFAULTS.button,
+    error:     get('ctrl-login-error')      || LOGIN_DEFAULTS.error,
     hint:      get('ctrl-login-hint'),  // empty allowed → hides hint
   };
   if (!_siteSettingsCache) _siteSettingsCache = {};
@@ -2461,23 +2377,6 @@ function saveLoginScreen() {
   if (!window._loginScrToast) window._loginScrToast = null;
   clearTimeout(window._loginScrToast);
   window._loginScrToast = setTimeout(() => showToast('تم حفظ شاشة تسجيل الدخول'), 900);
-}
-
-// Apply the stored login-screen content BEFORE any login attempt
-// (runs at startup when _siteSettingsCache is first populated by Firebase).
-function applyLoginScreenFromCache() {
-  const s = _cleanLoginScreen(_siteSettingsCache?.login_screen);
-  const setText = (id, txt) => { const el = document.getElementById(id); if (el && txt) el.textContent = txt; };
-  setText('login-logo-text',   s.brand);
-  setText('login-title-text',  s.title);
-  setText('login-user-label',  s.userLabel);
-  setText('login-pass-label',  s.passLabel);
-  setText('login-button-text', s.button);
-  const hintEl = document.getElementById('login-hint-text');
-  if (hintEl) {
-    if (!s.hint) { hintEl.style.display = 'none'; }
-    else { hintEl.textContent = s.hint; hintEl.style.display = ''; }
-  }
 }
 
 function saveFooterSettings() {
@@ -2519,7 +2418,7 @@ function renderApiKeysList() {
     <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:10px 12px">
       <div style="flex:1">
         <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">${escHtml(k.label || 'Anthropic API')} ${k.active?'<span style=color:var(--green)>● نشط</span>':''}</div>
-        <input type="password" value="${escHtml(k.key)}" onchange="updateApiKey(${toNum(i)},'key',this.value)"
+        <input type="text" class="masked" autocomplete="off" spellcheck="false" aria-label="المفتاح" value="${escHtml(k.key)}" onchange="updateApiKey(${toNum(i)},'key',this.value)"
           style="background:none;border:none;outline:none;color:var(--text);font-family:monospace;font-size:12px;width:100%;border-bottom:1px solid var(--border-dim);padding-bottom:2px">
       </div>
       <input type="text" value="${escHtml(k.label||'')}" placeholder="اسم المفتاح" onchange="updateApiKey(${toNum(i)},'label',this.value)"
@@ -3870,48 +3769,6 @@ function buildChart() {
 }
 
 // ─── PASSWORD STRENGTH ────────────────────────────────────────
-function checkPw(v) {
-  const bar = document.getElementById('pw-bar'); if(!bar) return;
-  const s = v.length>10&&/[A-Z]/.test(v)&&/[0-9]/.test(v)?3:v.length>6?2:v.length>0?1:0;
-  bar.style.background = ['transparent','var(--red)','var(--orange)','var(--green)'][s];
-  bar.style.width      = ['0%','33%','66%','100%'][s];
-  bar.style.height     = v.length > 0 ? '4px' : '0';
-  bar.style.borderRadius = '2px';
-  bar.style.marginTop  = '6px';
-  bar.style.transition = 'all 0.3s';
-}
-
-// ─── CHANGE ADMIN PASSWORD ────────────────────────────────────
-async function changeAdminPassword() {
-  const errEl  = document.getElementById('pw-change-error');
-  const okEl   = document.getElementById('pw-change-success');
-  const hide   = el => { if(el) el.style.display='none'; };
-  const show   = (el, msg) => { if(el){ el.textContent=msg; el.style.display='block'; } };
-
-  hide(errEl); hide(okEl);
-
-  const current = document.getElementById('pw-current')?.value || '';
-  const newPw   = document.getElementById('pw-new')?.value || '';
-  const confirm = document.getElementById('pw-confirm')?.value || '';
-
-  if (!current) { show(errEl, '⚠️ أدخل كلمة المرور الحالية'); return; }
-  if (newPw.length < MIN_PASSWORD) { show(errEl, `⚠️ كلمة المرور الجديدة يجب أن تكون ${MIN_PASSWORD} أحرف على الأقل`); return; }
-  if (newPw !== confirm) { show(errEl, 'كلمة المرور الجديدة غير متطابقة'); return; }
-
-  try { await changeOwnPassword(current, newPw); }
-  catch(e) { show(errEl, isBadCredentials(e) ? 'كلمة المرور الحالية غير صحيحة' : authMessage(e)); return; }
-
-  // Clear fields
-  ['pw-current','pw-new','pw-confirm'].forEach(id => {
-    const el = document.getElementById(id); if(el) el.value = '';
-  });
-  const bar = document.getElementById('pw-bar');
-  if (bar) { bar.style.width='0'; bar.style.height='0'; }
-
-  show(okEl, 'تم تحديث كلمة المرور بنجاح! استخدمها في تسجيل الدخول القادم.');
-  showToast('تم تحديث كلمة المرور');
-}
-
 // ─── RICH TEXT EDITOR ─────────────────────────────────────────
 function rteCmd(cmd, val) {
   document.getElementById('rte-editor').focus();
@@ -3960,7 +3817,6 @@ function rteInsertDivider() {
 // ================================================================
 // EXPOSE FUNCTIONS TO GLOBAL SCOPE (required for type="module")
 // ================================================================
-window.changeAdminPassword   = changeAdminPassword;
 window.saveCommentsControl   = saveCommentsControl;
 window.saveAdBanner          = saveAdBanner;
 window.toggleApiKeysPanel    = toggleApiKeysPanel;
@@ -4008,10 +3864,8 @@ window.addNewsToLatest = addNewsToLatest;
 window.addToBreakingById = addToBreakingById;
 window.addToLatestById = addToLatestById;
 window.askDelete = askDelete;
-window.checkPw = checkPw;
 window.closeModal = closeModal;
 window.confirmDelete = confirmDelete;
-window.doLogin = doLogin;
 window.doLogout = doLogout;
 window.editBreaking = editBreaking;
 window.editCat = editCat;
@@ -4073,7 +3927,6 @@ window._setupNewsModalButtons = _setupNewsModalButtons;
 // Login-screen customization (called from oninput handlers in page controls)
 window.saveLoginScreen            = saveLoginScreen;
 window.loadLoginScreenControls    = loadLoginScreenControls;
-window.applyLoginScreenFromCache  = applyLoginScreenFromCache;
 // Identity & Layout page (الهوية والتخطيط)
 window.loadIdentitySettings    = loadIdentitySettings;
 window.saveIdentitySettings    = saveIdentitySettings;
@@ -4124,29 +3977,14 @@ function _checkScheduledArticles() {
 // Restores session on page reload if still within 30-minute window.
 // Resets activity timer on every user interaction.
 // ================================================================
-const _SESSION_DURATION_MS = 30 * 60 * 1000; // 30 minutes
-
-function _isSessionValid(session) {
-  if (!session || !session.loginAt) return false;
-  const lastAct = session.lastActivity || session.loginAt;
-  return (Date.now() - lastAct) < _SESSION_DURATION_MS;
-}
-
 async function _restoreSessionOnLoad() {
   try {
-    let session = null;
-    try { session = JSON.parse(localStorage.getItem('atq_rbac_user') || 'null'); } catch(_) {}
-    // Firebase decides who is signed in; the stored session only tracks idle time.
-    const member = await currentMember();
-    if (_loginBusy || _curUser) return;
-    if (!member || !_isSessionValid(session) || session.uid !== member.uid) {
-      localStorage.removeItem('atq_rbac_user');
-      await signOutMember();
-      return;
-    }
-    await _enterDashboard(member, session);
+    const open = await openSession();
+    if (!open) return goToLogin();
+    await _enterDashboard(open.member, open.session);
   } catch(e) {
-    console.warn('[Session] Restore error:', e.message);
+    console.warn('[Session] Restore error:', e);
+    if (!_curUser) goToLogin('retry');
   }
 }
 
@@ -4175,7 +4013,7 @@ function _startActivityTracker() {
       const stored = localStorage.getItem('atq_rbac_user');
       if (!stored) return;
       const sess = JSON.parse(stored);
-      if (!_isSessionValid(sess)) {
+      if (!isSessionValid(sess)) {
         showToast('انتهت جلسة العمل — سيتم تسجيل الخروج');
         setTimeout(doLogout, 2000);
       }
@@ -4183,13 +4021,8 @@ function _startActivityTracker() {
   }, 2 * 60 * 1000);
 }
 
-// ── Auto-restore session on page load (Change 6) ──
-(function() {
-  // Only restore if dashboard not already visible
-  const dash = document.getElementById('dashboard');
-  if (dash && dash.style.display === 'block') return;
-  _restoreSessionOnLoad();
-})();
+// ── Open the panel, or go to login.html ──
+_restoreSessionOnLoad();
 
 // ── Start scheduled article checker (Change 2) ──
 // Runs once on load (after data loads) + every 60s
@@ -4197,5 +4030,4 @@ setTimeout(_checkScheduledArticles, 2000);
 setInterval(_checkScheduledArticles, 60 * 1000);
 
 window._checkScheduledArticles = _checkScheduledArticles;
-window._restoreSessionOnLoad   = _restoreSessionOnLoad;
 window._startActivityTracker   = _startActivityTracker;

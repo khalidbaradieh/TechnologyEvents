@@ -16,7 +16,7 @@ const scripts = ['config.js', ...list('assets/js', '.js'), ...list('modules', '.
 check('scripts parse', scripts.filter(f => { try { execFileSync(process.execPath, ['--check', path.join(root, f)], { stdio: 'pipe' }); } catch { return true; } }));
 check('imported files exist', scripts.flatMap(f => all(read(f), /from '(\/[^']+)'|import\('(\/[^']+)'\)/g).filter(x => x && !fs.existsSync(path.join(root, x))).map(x => `${f}: ${x}`)));
 
-const pages = ['site.html', 'admin.html', 'rbac.html', '404.html'];
+const pages = ['site.html', 'admin.html', 'login.html', 'password.html', 'rbac.html', '404.html'];
 check('files named in the pages exist', pages.flatMap(f => all(read(f), /(?:src|href)="(\/(?:assets|modules)\/[^"]+)"/g).filter(x => !fs.existsSync(path.join(root, x))).map(x => `${f}: ${x}`)));
 check('no id is used twice', pages.flatMap(f => { const ids = all(read(f), /\sid="([^"$]+)"/g); return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))].map(x => `${f}: ${x}`); }));
 
@@ -44,7 +44,8 @@ const missing = (html, code) => [...new Set(all(html, /\son[a-z]+="(?:if\([^)]*\
 check('panel buttons work', missing(admin + panel, panel));
 check('members page buttons work', missing(read('rbac.html') + read('assets/js/rbac.js'), read('assets/js/rbac.js')));
 check('site buttons work', all(read('site.html') + read('assets/js/site-ads.js'), /data-do="([^"]+)"/g).filter(f => !new RegExp(`\\b${f}\\b`).test(read('assets/js/main.js').split('const ACTIONS')[1].split('};')[0])));
-check('no inline scripts on the site', all(read('site.html'), /(\son[a-z]+=)"/g));
+check('no inline scripts on the site', ['site.html', 'login.html', 'password.html'].flatMap(f => all(read(f), /(\son[a-z]+=)"/g)));
+check('no password field in the panel', all(admin + panel, /(type=["']?password|(?:current|new)-password)/g));
 
 console.log(bad ? `\n${bad} checks failed` : '\nAll checks passed');
 process.exit(bad ? 1 : 0);

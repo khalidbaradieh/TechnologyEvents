@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تسجيل الدخول — العلوم والتقنية</title>
+
+<link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/tokens.css">
+<script src="/assets/js/theme.js"></script>
+<link rel="stylesheet" href="/assets/css/admin.css">
+
+</head>
+<body>
+<script src="/assets/js/panel-theme.js"></script>
+
+<main id="login-screen">
+  <form class="login-box" id="login-form" novalidate>
+    <div class="login-logo">
+      <div class="login-logo-icon"><img src="/assets/img/logo.svg" alt=""></div>
+      <span class="login-logo-text" id="login-logo-text">العلوم والتقنية</span>
+    </div>
+    <h1 class="login-title" id="login-title-text">تسجيل الدخول إلى لوحة التحكم</h1>
+
+    <div class="login-error" id="login-error" role="status"></div>
+
+    <div class="form-group">
+      <label class="form-label" id="login-user-label" for="login-user">البريد الإلكتروني</label>
+      <input class="form-input" type="email" id="login-user" placeholder="name@example.com" autocomplete="username" dir="ltr">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" id="login-pass-label" for="login-pass">كلمة المرور</label>
+      <input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور" autocomplete="current-password">
+    </div>
+
+    <button class="btn-login" id="login-button-text">دخول إلى لوحة التحكم</button>
+    <button type="button" class="login-forgot" id="login-forgot">نسيت كلمة المرور؟</button>
+
+    <p class="login-hint" id="login-hint-text" hidden></p>
+  </form>
+</main>
+
+<script type="module" src="/assets/js/login.js"></script>
+</body>
+</html>

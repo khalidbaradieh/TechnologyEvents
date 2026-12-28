@@ -310,11 +310,6 @@ body:not(.head-hidden) .article-topbar { top: var(--head-h, 85px); }
   .article-layout:not(:has(> .article-related[style*="none"])) .article-wrap { max-width: none; width: 100%; margin: 0; padding-inline: 0; }
   .article-layout:not(:has(> .article-related[style*="none"])) .article-hero-img { margin-inline: 0; }
   .article-related { margin: 0; padding: 58px 0 80px; }
-  .article-related .story-rows { gap: 22px; }
-  .article-related .story-row a { --row-h: 94px; grid-template-columns: 124px 1fr; gap: 14px; }
-  .article-related .row-tile { font-size: 15px; padding: 8px; }
-  .article-related .story-row h3 { font-size: 17px; }
-  .article-related .story-date { font-size: 14px; }
 }
 
 /* ─── ADS ─── */
@@ -527,3 +522,11 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .site-head .nav-logo-icon img { max-width: 100px; }
   .site-head .nav-logo-icon:has(img) { height: 24px; }
 }
+
+/* Related news inside a story: a compact list at every width. */
+.article-related .story-rows { gap: 12px; }
+.article-related .story-row a { --row-h: 64px; grid-template-columns: 88px 1fr; gap: 14px; }
+.article-related .story-row .story-text { padding-block: 0 2px; }
+.article-related .row-tile { font-size: 12px; padding: 6px; }
+.article-related .story-row h3 { font-size: 14px; line-height: 1.65; margin-top: 0; }
+.article-related .story-row .story-date { font-size: 12px; }
