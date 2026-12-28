@@ -17,7 +17,6 @@ import { trackPage, trackRead, isCounted } from '/assets/js/site-stats.js';
 import { fire }                     from '/assets/js/site-db.js';
 import { loadStory }                from '/assets/js/site-data.js';
 import { showComments, resetComments } from '/assets/js/site-comments.js';
-import { stopListening }            from '/assets/js/site-listen.js';
 import { escHtml, cleanHtml }       from '/modules/sanitize.js';
 
 // Session-level set of already-viewed article IDs (prevents double-counting per session)
@@ -255,7 +254,6 @@ export function openArticle(article, { fromHistory = false } = {}) {
     `<li><a href="${escHtml(searchUrl(t))}" data-tag="${escHtml(t)}">${escHtml(t)}</a></li>`).join('');
   tags.innerHTML = keywords && `<h2>كلمات مفتاحية</h2><ul>${keywords}</ul>`;
 
-  stopListening();
   resetComments();
   document.getElementById('article-comments-section').hidden = !_commentsOpen(article);
 
@@ -310,7 +308,6 @@ export function closeArticle({ fromHistory = false } = {}) {
   if (!page || page.style.display !== 'block') return;
   page.style.display = 'none';
   window._currentArticle = null;
-  stopListening();
   document.body.style.overflow = '';
   const prog = document.getElementById('reading-progress');
   if (prog) { prog.style.display = 'none'; prog.style.transform = 'scaleX(0)'; }

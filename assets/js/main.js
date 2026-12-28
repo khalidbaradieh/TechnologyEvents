@@ -14,7 +14,6 @@ import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage, navFi
 import { closeArticle, openById, shareArticle, toggleArticleLike, toggleBookmark, changeTextSize, refreshOpenArticle } from '/assets/js/site-article.js';
 import '/assets/js/site-comments.js';
 import { openSubmitModal, closeSubmitModal } from '/assets/js/site-submit.js';
-import { toggleListen }                     from '/assets/js/site-listen.js';
 import { checkBreaking, closeBreaking }     from '/assets/js/site-breaking.js';
 import { renderTicker }                     from '/assets/js/site-ticker.js';
 import { _applyAdBanner, _applyCustomBanners } from '/assets/js/site-ads.js';
@@ -116,7 +115,7 @@ setInterval(checkBreaking, 10_000);
 const ACTIONS = {
   changeTextSize: arg => changeTextSize(Number(arg)), clearCatFilter: () => { clearCatFilter(); window.scrollTo(0, 0); },
   closeAllNewsPage, closeArticle, closeBreaking, closeContactModal, closeSubmitModal, goNewsletter, openAllNewsPage, openContactModal, openSubmitModal,
-  print: () => window.print(), scrollToTop, shareArticle, showMoreNews, toggleArticleLike, toggleBookmark, toggleListen, toggleTheme,
+  print: () => window.print(), scrollToTop, shareArticle, showMoreNews, toggleArticleLike, toggleBookmark, toggleTheme,
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-do]');
