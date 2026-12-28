@@ -194,12 +194,13 @@
   }
 
   .sidebar-header {
-    padding: 20px 20px 16px;
+    padding: 20px 12px 12px;
     border-bottom: 1px solid var(--border-dim);
   }
 
   .sidebar-logo {
     display: flex; align-items: center; gap: 10px;
+    padding-inline: 8px;
   }
 
   .sidebar-logo-icon {
@@ -269,15 +270,11 @@
 
   .nav-badge-green { background: var(--green); color: var(--dark); }
 
-  .sidebar-footer {
-    padding: 12px;
-    border-top: 1px solid var(--border-dim);
-  }
-
   .user-card {
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-top: 16px;
     padding: 10px 12px;
     border-radius:var(--radius);
     background: var(--dark-3);
@@ -979,7 +976,7 @@
 .login-logo-icon:has(img), .sidebar-logo-icon:has(img) { width: auto; background: none; border-radius: 0; }
 .login-logo-icon img, .sidebar-logo-icon img { display: block; height: 100%; }
 body:not(.light) .login-logo-icon img { content: url(/assets/img/logo-dark.svg); }
-.sidebar-logo:has(img) + .sidebar-subtitle { padding-inline-start: 0; margin-inline-start: 0; padding-right: 64px; margin-right: 0; }
+.sidebar-logo:has(img) + .sidebar-subtitle { padding-inline-start: 0; margin-inline-start: 0; padding-right: 72px; margin-right: 0; }
 
 /* ── ACCOUNT, SETTINGS LINKS ─────────────────────────── */
 .user-link { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }

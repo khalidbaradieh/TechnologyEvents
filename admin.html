@@ -36,6 +36,16 @@
           <span class="sidebar-logo-text">العلوم والتقنية</span>
         </div>
         <div class="sidebar-subtitle">لوحة الإدارة</div>
+        <div class="user-card">
+          <button class="user-link" onclick="openPage('account')" title="حسابي وكلمة المرور">
+          <span class="user-avatar" id="sidebar-avatar">أ</span>
+          <span>
+            <span class="user-name" id="sidebar-name"></span>
+            <span class="user-role" id="sidebar-role"></span>
+          </span>
+          </button>
+          <button class="btn-logout" onclick="doLogout()" title="تسجيل الخروج" aria-label="تسجيل الخروج">⏻</button>
+        </div>
       </div>
 
       <nav class="sidebar-nav">
@@ -120,19 +130,6 @@
           معاينة الموقع
         </a>
       </nav>
-
-      <div class="sidebar-footer">
-        <div class="user-card">
-          <button class="user-link" onclick="openPage('account')" title="حسابي وكلمة المرور">
-          <span class="user-avatar" id="sidebar-avatar">أ</span>
-          <span>
-            <span class="user-name" id="sidebar-name"></span>
-            <span class="user-role" id="sidebar-role"></span>
-          </span>
-          </button>
-          <button class="btn-logout" onclick="doLogout()" title="تسجيل الخروج" aria-label="تسجيل الخروج">⏻</button>
-        </div>
-      </div>
     </aside>
 
     <!-- MAIN -->
