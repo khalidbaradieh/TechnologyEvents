@@ -9,7 +9,7 @@ import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoIm
 import { stripTags, lsGet, lsSet, jsonParse, showToast, searchKey } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
-import { sideLists, listStories }        from '/modules/side-lists.js';
+import { sideLists, listStories, listEvents, dayBox, eventDays } from '/modules/side-lists.js';
 import { setBasePage, openArticle }      from '/assets/js/site-article.js';
 import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
@@ -107,12 +107,20 @@ function _renderMore() {
 }
 
 // ── BESIDE THE LIST: the lists set up in the panel ────────────────
+function _eventRow(e) {
+  const [day, month] = dayBox(e.date), out = /^https:/.test(e.url);
+  const inside = `<time datetime="${e.date}"><b>${day}</b>${month}</time><span>${escHtml(e.title)}<small>${escHtml([eventDays(e), e.place].filter(Boolean).join('، '))}</small></span>`;
+  return `<li>${e.url ? `<a href="${escHtml(e.url)}"${out ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inside}</a>` : `<div>${inside}</div>`}</li>`;
+}
+
 function _renderSide(pub) {
   const html = sideLists(_fb.site).filter(l => l.active).map(l => {
     const stories = listStories(l, pub, _fb.views);
+    const events = listEvents(l);
     const invite = l.id === 'readers'; // readers can add to this one, so it is shown even when empty
-    if (!stories.length && !invite) return '';
+    if (!stories.length && !events.length && !invite) return '';
     const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
+    if (events.length) return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2><ul class="side-events">${events.map(_eventRow).join('')}</ul></section>`;
     return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2>${
       invite ? '<button class="side-btn" data-do="openSubmitModal">شارك مقالتك</button>' : ''}${
       stories.length ? `<ol>${stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol>` : '<p>اكتب في العلوم أو التقنية، وننشر مقالتك هنا باسمك بعد مراجعتها.</p>'}</section>`;
