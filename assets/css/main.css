@@ -78,7 +78,16 @@ body.nav-compact .phone-only { display: block; }
 body.nav-compact .phone-only.first { border-top: 1px solid var(--border-dim); margin-top: 8px; padding-top: 8px; }
 
 /* Phones and small tablets: every section is in the menu */
-@media (max-width: 900px) { .nav-links { overflow: hidden; } } /* no wide page before the script moves them */
+/* The same width as _fitNav uses, so the first paint already has the phone header,
+   before the script runs: no menu links squeezed against the logo for a moment. */
+@media (max-width: 900px) {
+  .nav-links { overflow: hidden; }
+  .nav-bar { flex: none; order: -1; position: static; margin-inline-start: -11px; }
+  .nav-links, .nav-more span, .nav-more .on-bar { display: none; }
+  .nav-more, .nav-more[hidden] { display: flex !important; width: 44px; justify-content: center; color: var(--text); box-shadow: none; }
+  .nav-more .on-phone { display: block; }
+  .nav-right { margin-inline-start: auto; }
+}
 body.nav-compact .nav-bar { flex: none; order: -1; position: static; margin-inline-start: -11px; }
 body.nav-compact .nav-links, body.nav-compact .nav-more span, body.nav-compact .nav-more .on-bar { display: none; }
 body.nav-compact .nav-more { width: 44px; justify-content: center; color: var(--text); box-shadow: none; }
