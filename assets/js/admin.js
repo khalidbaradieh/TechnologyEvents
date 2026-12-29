@@ -69,6 +69,7 @@ function _readStory(d) {
   if (!Number(n.id)) n.id = Number(d.id) || Date.parse(n.date) || Date.now();
   while (_newsDocs.has(Number(n.id)) && _newsDocs.get(Number(n.id)) !== d.id) n.id = Number(n.id) + 1;
   n.id = Number(n.id);
+  if (!Array.isArray(n.lists)) n.lists = []; // some saved stories hold {} here
   _newsDocs.set(n.id, d.id);
   return n;
 }
@@ -1153,7 +1154,7 @@ function resetNewsForm() {
 function saveNewsAs(targetStatus) {
   const statusEl = document.getElementById('n-status');
   if (statusEl) statusEl.value = targetStatus;
-  saveNews();
+  window.saveNews();
 }
 window.saveNewsAs = saveNewsAs;
 
@@ -3890,7 +3891,8 @@ window.saveBreaking = saveBreaking;
 window.saveCat = saveCat;
 window.saveDuration = saveDuration;
 window.saveLatest = saveLatest;
-window.saveNews = saveNews;
+// Whatever goes wrong, the member is told: a save must never stop without a word.
+window.saveNews = later => saveNews(later).catch(e => { console.error('[Admin] saveNews', e); showToast('لم يُحفظ الخبر بسبب خطأ في الصفحة. أعد تحميلها ثم حاول من جديد'); });
 window.savePageControl = savePageControl;
 window.saveSiteAppearance = saveSiteAppearance;
 window.selectColor = selectColor;
