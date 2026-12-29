@@ -18,7 +18,7 @@ import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
-import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
+import { initSubmissions, watchSubmissions, waitingSubmissions, pendingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
 import { initComments, watchComments, renderComments } from '/assets/js/admin-comments.js';
 import { initImport, renderImport } from '/assets/js/admin-import.js';
 import { db as _db } from '/modules/firebase.js';
@@ -65,6 +65,8 @@ const _newsDocs = new Map();
 const _newsDoc  = id => doc(_db, DB.NEWS, _newsDocs.get(Number(id)) || String(id));
 
 /** A story as the panel needs it: always with a number and the basic fields. */
+let _inboxUnread = []; // unread inbox messages, for the bell (set up before the inbox code below)
+
 function _readStory(d) {
   const n = { cat: '', author: '', date: '', status: 'مسودة', ...d.data() };
   if (!Number(n.id)) n.id = Number(d.id) || Date.parse(n.date) || Date.now();
@@ -259,6 +261,7 @@ async function _loadAllFromFirestore() {
     refreshAuthorSelect(); loadAnalytics(); loadPageControls();
     // Update approval queue badge with fresh data
     _updateApprovalBadge();
+    _watchWorkflow();
     // Re-apply sidebar user display now that editorsData is authoritative
     if (_curUser && _curUser.username && !_isFullAccess()) {
       const _fbEd = editorsData.find(e => e.user === _curUser.username);
@@ -1008,6 +1011,36 @@ function _leaveStrips(n, from) {
   if (from !== 'منشور' || n.status === 'منشور') return;
   if (_hasPerm('manage_ticker'))   { latestData   = latestData.filter(l => l.text !== n.title);   renderLatest(); }
   if (_hasPerm('manage_breaking')) { breakingData = breakingData.filter(b => b.text !== n.title); renderBreaking(); }
+}
+
+// ── Stories in the workflow, live ─────────────────────────────
+// Other members send, return and approve stories while this panel is open.
+// Watching only these statuses keeps it small; a story that leaves them
+// (published, say) is read once more so its new status is known here too.
+const _LIVE = ['مقدم', 'قيد المراجعة', 'تمت المراجعة', 'يحتاج تعديل', 'معتمد'];
+let _workflowStop = null;
+function _watchWorkflow() {
+  if (_workflowStop) return;
+  const put = n => {
+    const i = newsData.findIndex(x => x.id === n.id);
+    if (i < 0) newsData.unshift(n); else newsData[i] = n;
+  };
+  _workflowStop = onSnapshot(query(collection(_db, DB.NEWS), where('status', 'in', _LIVE)), async snap => {
+    const changes = snap.docChanges();
+    if (!changes.length) return;
+    for (const c of changes) {
+      if (c.type !== 'removed') { if (c.doc.data()?.title) put(_readStory(c.doc)); continue; }
+      const id = [..._newsDocs].find(([, docId]) => docId === c.doc.id)?.[0];
+      try {
+        const d = await getDoc(doc(_db, DB.NEWS, c.doc.id));
+        if (d.exists()) put(_readStory(d)); else if (id) newsData = newsData.filter(n => n.id !== id);
+      } catch (_) { /* seen at the next reload */ }
+    }
+    filterNews();
+    _updateApprovalBadge();
+    if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue();
+    renderNotices();
+  }, err => { console.warn('[FB] workflow listener:', err); _workflowStop = null; });
 }
 
 // ── Update approval queue badge count ─────────────────────────
@@ -2172,7 +2205,7 @@ initSubmissions({
     saveAll(); filterNews(); aqSetTab('pending');
     showToast(`أُسندت المقالة إلى ${choice.name}`);
   },
-  changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); },
+  changed: () => { _updateApprovalBadge(); if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue(); renderNotices(); },
 });
 initImport({
   apiKey: () => _getActiveApiKey() || '', toast: showToast,
@@ -2226,7 +2259,13 @@ initSideLists({
   news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
   views: () => readCounts(),
 });
-initNotices(() => _siteSettingsCache);
+initNotices({
+  site: () => _siteSettingsCache, can: _hasPerm, stories: () => newsData, cats: _currentAllowedCats,
+  submissions: () => pendingSubmissions(),
+  inbox: () => _hasPerm('manage_inbox') ? _inboxUnread : [],
+  openStory: id => newsData.some(n => n.id === id) ? editNews(id) : openPage('approval-queue'),
+  openPage: id => openPage(id), queueTab: tab => aqSetTab(tab),
+});
 initSections({
   cats: () => catsData.map(c => c.name).filter(Boolean),
   news: () => newsData.filter(n => n.status === 'منشور'),
@@ -2890,8 +2929,9 @@ function _startInboxListener() {
   if (_inboxUnsub || !_hasPerm('manage_inbox')) return;
   try {
     _inboxUnsub = onSnapshot(collection(_db, 'contact_messages'), snap => {
-      let unread = 0;
-      snap.forEach(d => { if (d.data().read === false) unread++; });
+      _inboxUnread = snap.docs.filter(d => d.data().read === false).map(d => ({ id: d.id, ...d.data() }));
+      const unread = _inboxUnread.length;
+      renderNotices();
       const badge = document.getElementById('inbox-unread-badge');
       if (badge) {
         if (unread > 0) {

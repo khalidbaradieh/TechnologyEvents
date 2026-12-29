@@ -20,7 +20,8 @@ let _host = null, _all = [], _stop = null;
 export function initSubmissions(host) { _host = host; }
 
 const _mine = () => { const cats = _host.cats(); return _all.filter(s => !cats || cats.includes(s.cat)); };
-export const waitingSubmissions = () => _mine().filter(s => s.status === 'pending').length;
+export const pendingSubmissions = () => _mine().filter(s => s.status === 'pending');
+export const waitingSubmissions = () => pendingSubmissions().length;
 
 export function watchSubmissions() {
   if (_stop || !['approve_articles', 'publish_articles', 'review_articles'].some(_host.can)) return;

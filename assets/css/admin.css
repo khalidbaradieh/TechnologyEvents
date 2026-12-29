@@ -950,9 +950,9 @@
 #notices li { padding: 12px 0; border-top: 1px solid var(--border-dim); font-size: 13px; line-height: 1.8; }
 #notices li.is-new { padding-inline-start: 12px; border-inline-start: 3px solid var(--brand); }
 #notices li strong { display: block; font-weight: 600; }
+#notices li button { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#notices li button:hover strong, #notices li button:focus-visible strong { text-decoration: underline; }
 #notices li span { color: var(--text-dim); font-size: 12px; }
-#notices button { width: 100%; margin-top: 8px; justify-content: center; text-align: center; }
-#notices button[hidden] { display: none; }
 
 /* Statistics */
 .stats-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 14px; }
