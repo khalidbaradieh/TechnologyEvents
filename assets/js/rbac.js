@@ -94,6 +94,9 @@ function _sanitizePerms(perms) {
   return perms.filter(p => p !== 'manage_roles');
 }
 
+/** Only the manager grants permissions they do not hold; the database refuses it too. */
+const _mayGrant = permId => _isManager() || (permId !== 'manage_roles' && hasPerm(permId));
+
 // ─── FIREBASE ─────────────────────────────────────────────────
 async function loadData() {
   // Load roles
@@ -155,11 +158,14 @@ async function logActivity(action, details) {
     action,
     details,
   };
-  activityLog.unshift(entry);
-  if (activityLog.length > 200) activityLog = activityLog.slice(0, 200);
+  // Add to the log as it is now: the database accepts only one new entry on top.
   try {
+    const snap = await getDoc(doc(_db, DB.SETTINGS, 'activity_log'));
+    activityLog = [entry, ...(snap.exists() ? snap.data().entries || [] : [])].slice(0, 200);
     await setDoc(doc(_db, DB.SETTINGS, 'activity_log'), { entries: activityLog });
-  } catch {}
+  } catch {
+    activityLog = [entry, ...activityLog].slice(0, 200);
+  }
   renderLog();
 }
 
@@ -457,9 +463,9 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
 
   // Helper: render one permission row with optional manage_roles lock
   function _permRow(p, cbClass, isChecked, isEnabled, accentColor) {
-    const isProtected = p.id === 'manage_roles' && !_isManager();
+    const isProtected = !_mayGrant(p.id);
     const disabled    = isProtected || !isEnabled;
-    return `<label class="check-row" ${isProtected ? 'title="فقط المدير العام يمكنه منح هذه الصلاحية"' : ''} style="${escHtml(isProtected ? 'opacity:0.45;cursor:not-allowed' : '')}">
+    return `<label class="check-row" ${isProtected ? `title="${p.id === 'manage_roles' ? 'فقط المدير العام يمكنه منح هذه الصلاحية' : 'لا يمكنك منح صلاحية لا تملكها'}"` : ''} style="${escHtml(isProtected ? 'opacity:0.45;cursor:not-allowed' : '')}">
       <input type="checkbox" class="${escHtml(cbClass)}" value="${escHtml(p.id)}" ${escHtml(isChecked ? 'checked' : '')} ${escHtml(disabled ? 'disabled' : '')} style="accent-color:${escHtml(accentColor)}">
       <span style="font-size:12px">${escHtml(p.icon)} ${escHtml(p.label)}${escHtml(isProtected ? ' 🔒' : '')}</span>
     </label>`;
@@ -570,6 +576,10 @@ async function saveUser() {
   // Security: strip manage_roles from any perm list if editor is not manager
   if (customPerms) customPerms = _sanitizePerms(customPerms);
   addPerms = _sanitizePerms(addPerms);
+  if (![...(customPerms || []), ...addPerms].every(_mayGrant)) {
+    toast('لهذا العضو صلاحيات لا تملكها أنت، فيعدّله المدير العام');
+    return;
+  }
 
   const colors = ['#C9A84C','#4A9EFF','#A078FF','#3DDC84','#FF5252','#FF9A3C','#40C8F0'];
 
@@ -808,6 +818,7 @@ window.filterLog   = renderLog;
 
 // ─── LOG ACTIONS ──────────────────────────────────────────────
 window.clearLog = async function() {
+  if (!_isManager()) { toast('مسح السجل للمدير العام فقط'); return; }
   if (!confirm('هل تريد مسح سجل النشاط بالكامل؟')) return;
   activityLog = [];
   await setDoc(doc(_db, DB.SETTINGS, 'activity_log'), { entries: [] });

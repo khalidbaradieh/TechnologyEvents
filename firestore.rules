@@ -44,11 +44,16 @@ service cloud.firestore {
     function belowMe(d) {
       return d.roleId != 'manager' && level(d.roleId) < level(me().roleId) && !reserved(d);
     }
+    // A member who is not the manager can grant only permissions they hold.
+    function grantsOnlyMine(d) {
+      let mine = myPerms();
+      return asList(d.get('customPerms', null)).hasOnly(mine) && asList(d.get('addPerms', null)).hasOnly(mine);
+    }
     match /members/{uid} {
       allow get:    if (request.auth != null && request.auth.uid == uid) || isActive();
       allow list:   if isActive();
       allow create: if validMember(request.resource.data) && request.auth.uid != uid
-                    && (isManager() || (has('manage_users') && belowMe(request.resource.data)));
+                    && (isManager() || (has('manage_users') && belowMe(request.resource.data) && grantsOnlyMine(request.resource.data)));
       allow update: if validMember(request.resource.data)
                     && ((isManager()
                           // a manager cannot lock themselves out by accident
@@ -56,7 +61,8 @@ service cloud.firestore {
                               || (request.resource.data.roleId == 'manager'
                                   && request.resource.data.active == true)))
                         || (request.auth.uid != uid && has('manage_users')
-                            && belowMe(resource.data) && belowMe(request.resource.data)));
+                            && belowMe(resource.data) && belowMe(request.resource.data)
+                            && grantsOnlyMine(request.resource.data)));
       allow delete: if isManager() && request.auth.uid != uid;
     }
 
@@ -189,8 +195,20 @@ service cloud.firestore {
       allow read: if isActive();
       allow write: if isManager();
     }
+    // The members page's log. Members can only add one entry at the top (the
+    // oldest falls off after 200); only the manager can clear or change it.
     match /settings/activity_log {
-      allow read, write: if has('manage_users') || has('manage_roles') || has('view_audit_log');
+      function logReader() { return has('manage_users') || has('manage_roles') || has('view_audit_log'); }
+      function appended() {
+        let before = resource == null ? [] : resource.data.get('entries', []);
+        let after = request.resource.data.get('entries', null);
+        return request.resource.data.keys().hasOnly(['entries']) && after is list
+          && after.size() == (before.size() < 200 ? before.size() + 1 : 200)
+          && after[1:after.size()] == before[0:after.size() - 1];
+      }
+      allow read: if logReader();
+      allow create, update: if isManager() || (logReader() && appended());
+      allow delete: if isManager();
     }
     // Holds the staff forwarding address, so it is kept out of settings/site.
     match /settings/inbox { allow read, write: if has('manage_inbox'); }
