@@ -213,6 +213,27 @@ service cloud.firestore {
     }
     // Holds the staff forwarding address, so it is kept out of settings/site.
     match /settings/inbox { allow read, write: if has('manage_inbox'); }
+
+    // Readers who turned on breaking-news alerts (assets/js/site-push.js). The id is the
+    // SHA-256 of the browser's push address, so only that browser can name its own entry.
+    // api/push.js reads them with the token of a member who manages the breaking news.
+    match /push_subs/{id} {
+      allow create, update: if id.matches('[0-9a-f]{64}')
+                    && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'at'])
+                    && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000
+                    && request.resource.data.endpoint.matches('https://.+')
+                    && request.resource.data.p256dh is string && request.resource.data.p256dh.size() < 200
+                    && request.resource.data.auth is string && request.resource.data.auth.size() < 100
+                    && request.resource.data.at == request.time;
+      allow delete: if true;
+      allow read: if has('manage_breaking');
+    }
+    // One entry a story sent as a notification, so it is never sent twice.
+    match /push_log/{id} {
+      allow read: if has('manage_breaking');
+      allow create: if has('manage_breaking') && request.resource.data.keys().hasOnly(['at', 'count']);
+      allow delete: if isManager();
+    }
     // Old member list that contained passwords. Readable by nobody but the
     // manager, who should delete it.
     match /settings/editors { allow read, delete: if isManager(); }
@@ -335,7 +356,9 @@ service cloud.firestore {
                     && shortText('subject', 300) && shortText('message', 10000) && shortText('userAgent', 1000)
                     && request.resource.data.read == false
                     && request.resource.data.createdAt == request.time;
-      allow read, update, delete: if has('manage_inbox');
+      allow read: if has('manage_inbox') || has('reply_inbox') || has('delete_inbox');
+      allow update: if (has('manage_inbox') || has('reply_inbox')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if has('delete_inbox');
     }
     // Anything not listed above is denied.
   }

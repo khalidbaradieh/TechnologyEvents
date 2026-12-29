@@ -19,6 +19,7 @@ import { renderTicker }                     from '/assets/js/site-ticker.js';
 import { _applyAdBanner, _applyCustomBanners } from '/assets/js/site-ads.js';
 import { renderCustomSections }             from '/assets/js/site-sections.js';
 import { applyPopup }                       from '/assets/js/site-popup.js';
+import { applyPushButton }                  from '/assets/js/site-push.js';
 import { toggleTheme, syncThemeBtn, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
          openContactModal, closeContactModal, _applySocialMedia, _applyFooterCol,
          _applyLayoutSettings, _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
@@ -36,6 +37,7 @@ function _thisYear(text) {
 function _applySite(s) {
   window.siteTheme.apply(s.theme_color); // before the logo, which uses it
   applySiteButtons(s.site_buttons || {});
+  applyPushButton(s.site_buttons || {});
   _text('subscribe-btn', s.subscribe_text);
   _text('footer-desc', s.footer_desc);
   if (s.footer_copy) _text('footer-copy', _thisYear(s.footer_copy));

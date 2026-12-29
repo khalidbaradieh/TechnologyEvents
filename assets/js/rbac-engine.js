@@ -45,13 +45,16 @@ export const PERMISSIONS = [
   { id: 'system_settings',   label: 'إعدادات النظام',            group: 'النظام', icon: '⚙️' },
   { id: 'manage_emails',     label: 'إدارة المشتركين',           group: 'النظام', icon: '📧' },
   { id: 'manage_comments',   label: 'مراجعة التعليقات',          group: 'النظام', icon: '💬' },
-  { id: 'manage_inbox',      label: 'صندوق الرسائل',             group: 'النظام', icon: '✉️' },
+  { id: 'manage_inbox',      label: 'قراءة صندوق الرسائل',       group: 'النظام', icon: '✉️' },
+  { id: 'reply_inbox',       label: 'الرد على الرسائل وتحويلها',  group: 'النظام', icon: '↩️' },
+  { id: 'delete_inbox',      label: 'حذف الرسائل',                group: 'النظام', icon: '🗑' },
+  { id: 'view_notices',      label: 'جرس الإشعارات في اللوحة',    group: 'النظام', icon: '🔔' },
 ];
 
 // Raised when a permission is added or removed. The members page then brings
 // saved roles up to date once (upgradeRoles), so none is left behind.
-export const CATALOG_VERSION = 3;
-const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'] };
+export const CATALOG_VERSION = 4;
+const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'], 4: ['reply_inbox', 'delete_inbox', 'view_notices'] };
 
 /** Saved roles without permissions that no longer exist, and with new ones where the built-in role has them. */
 export function upgradeRoles(roles, from = 1) {
@@ -87,7 +90,7 @@ export const DEFAULT_ROLES = [
       'manage_ads', 'manage_nav', 'manage_identity', 'manage_sections',
       'manage_users',
       'view_analytics', 'view_audit_log',
-      'manage_emails', 'manage_comments', 'manage_inbox',
+      'manage_emails', 'manage_comments', 'manage_inbox', 'reply_inbox', 'view_notices',
     ],
   },
   {
@@ -155,6 +158,9 @@ export const PERM_PAGE_MAP = {
   manage_emails:     ['subscribers'],
   manage_comments:   ['comments'],
   manage_inbox:      ['inbox'],
+  reply_inbox:       ['inbox'],
+  delete_inbox:      ['inbox'],
+  view_notices:      [], // the bell at the top of the panel, on every page
 };
 
 // ── News Sub-Tab Permissions ──────────────────────────────────────

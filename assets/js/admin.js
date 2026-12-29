@@ -24,7 +24,7 @@ import { initImport, renderImport } from '/assets/js/admin-import.js';
 import { db as _db } from '/modules/firebase.js';
 import { escHtml, escJs, toNum, cleanHtml } from '/modules/sanitize.js';
 import { defaultPhoto } from '/modules/photos.js';
-import { listMembers, buildSession, watchMembership, watchSignOut, signOutMember } from '/modules/auth.js';
+import { auth, listMembers, buildSession, watchMembership, watchSignOut, signOutMember } from '/modules/auth.js';
 import { openSession, isSessionValid, goToLogin } from '/modules/session.js';
 import { LOGIN_DEFAULTS, cleanLoginText } from '/modules/login-text.js';
 import { siteChanged } from '/modules/rev.js';
@@ -82,6 +82,7 @@ function _readStory(d) {
 // written in its own tab («فتح في تبويب جديد») shows here as soon as it is saved.
 const _newsChannel   = 'BroadcastChannel' in window ? new BroadcastChannel('atq-news') : null;
 const _pendingWrites = new Set(); // story writes still on their way to the database
+let _lastNewsWriteOk = true;
 _newsChannel?.addEventListener('message', async ({ data }) => {
   const id = Number(data?.id);
   if (!id) return;
@@ -109,10 +110,11 @@ async function _fbSetNews(item) {
     const write = setDoc(_newsDoc(d.id), d);
     _pendingWrites.add(write);
     await write.finally(() => _pendingWrites.delete(write));
+    _lastNewsWriteOk = true;
     siteChanged();
     _newsChannel?.postMessage({ id: Number(d.id) });
     return true;
-  } catch(e) { _fbWriteFailed('setNews', e); return false; }
+  } catch(e) { _lastNewsWriteOk = false; _fbWriteFailed('setNews', e); return false; }
 }
 
 // Delete one news article doc: news/{id}
@@ -780,6 +782,7 @@ function showPage(id, el) {
   if (id === 'footer-control') { renderFooterColEditor('company'); renderFooterColEditor('more'); renderSocialMedia(); loadPageControls(); }
   if (id === 'ads-manager') { renderAdsManager(); renderCustomBanners(); }
   if (id === 'nav-links-manager') renderNavMenuEditor();
+  if (id === 'breaking') _showPushCount();
   if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
   if (id === 'general-settings') loadInteractionToggles();
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
@@ -1179,7 +1182,7 @@ function resetNewsForm() {
   showDefaultThumb();
   const ncEl2 = document.getElementById('n-nav-cat'); if(ncEl2) ncEl2.value='';
   ['n-pin','n-tags','n-photo-caption'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  ['n-urgent','n-picked','n-in-ticker','n-in-breaking'].forEach(id => {
+  ['n-urgent','n-picked','n-in-ticker','n-in-breaking','n-push'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = false;
   });
   setStoryLists(null);
@@ -1251,6 +1254,7 @@ async function saveNews(later = false) {
   }
 
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+  const pushNow = chk('n-push') && _hasPerm('manage_breaking');
   const obj = {
     title, cat,
     author:     existing && !_hasPerm('edit_any_article') ? existing.author : document.getElementById('n-author').value,
@@ -1330,6 +1334,8 @@ async function saveNews(later = false) {
   }
   filterNews();
   saveAll();
+  if (pushNow) _pushStory(existing ? existing.id : obj.id);
+  _draftClear(); // saved: the copy kept in the browser is no longer needed
   closeModal('news-modal');
   // Refresh approval queue if visible
   const aqPage = document.getElementById('page-approval-queue');
@@ -1458,6 +1464,7 @@ function _openEditor(n, review = null) {
   // Load "also in" flags
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
   setChk('n-urgent', n.priority === 'عاجل');
+  setChk('n-push', false); // a notification is a choice made at each save
   setChk('n-picked', n.picked);
   setStoryLists(n);
   setChk('n-in-ticker', latestData.some(l => l.text === n.title));
@@ -2181,6 +2188,7 @@ function savePageControl(key, value) {
   const idMap = {
     'search':      'search-box',
     'theme':       'theme-btn',
+    'push':        'push-btn',
     'subscribe':   'subscribe-btn',
     'newsletter':  'site-newsletter',
     'hero':        'site-hero',
@@ -2289,7 +2297,7 @@ initSideLists({
 initNotices({
   site: () => _siteSettingsCache, can: _hasPerm, stories: () => newsData, cats: _currentAllowedCats,
   submissions: () => pendingSubmissions(),
-  inbox: () => _hasPerm('manage_inbox') ? _inboxUnread : [],
+  inbox: () => _canInbox() ? _inboxUnread : [],
   openStory: id => newsData.some(n => n.id === id) ? editNews(id) : openPage('approval-queue'),
   openPage: id => openPage(id), queueTab: tab => aqSetTab(tab),
 });
@@ -2368,6 +2376,7 @@ function loadPageControls() {
   const map = {
     'ctrl-search':    'search-box',
     'ctrl-theme':     'theme-btn',
+    'ctrl-push':      'push-btn',
     'ctrl-subscribe': 'subscribe-btn',
     'ctrl-newsletter':'site-newsletter',
     'ctrl-hero':      'site-hero',
@@ -3040,12 +3049,14 @@ async function loadSubscribers() {
 }
 
 // ─── INBOX (Contact Us messages) ────────────────────────────────
+// Reading needs any of the three inbox permissions; replying and deleting their own.
+function _canInbox() { return ['manage_inbox', 'reply_inbox', 'delete_inbox'].some(p => _hasPerm(p)); }
 let _inboxData = [];
 let _inboxUnsub = null;
 
 // Start a snapshot listener for live unread-count badge (called once at init)
 function _startInboxListener() {
-  if (_inboxUnsub || !_hasPerm('manage_inbox')) return;
+  if (_inboxUnsub || !_canInbox()) return;
   try {
     _inboxUnsub = onSnapshot(collection(_db, 'contact_messages'), snap => {
       _inboxUnread = snap.docs.filter(d => d.data().read === false).map(d => ({ id: d.id, ...d.data() }));
@@ -3142,6 +3153,7 @@ function _renderInbox() {
     return;
   }
   let group = '';
+  const canReply = _hasPerm('reply_inbox'), canDelete = _hasPerm('delete_inbox');
   host.innerHTML = list.map(m => {
     const g = _ibxGroup(m.createdAt), head = g !== group ? `<div class="ibx-day">${escHtml(g)}</div>` : '';
     group = g;
@@ -3167,11 +3179,11 @@ function _renderInbox() {
         </div>
         <div class="ibx-text">${escHtml(m.message)}</div>
         <div class="ibx-acts">
-          <a class="btn-primary" href="${escHtml(_replyHref(m))}">رد بالبريد</a>
+          ${canReply ? `<a class="btn-primary" href="${escHtml(_replyHref(m))}">رد بالبريد</a>` : ''}
           <button type="button" class="btn-secondary" data-ibx-act="copy">نسخ البريد</button>
-          ${_inboxForward.email ? '<button type="button" class="btn-secondary" data-ibx-act="forward">↗ تحويل</button>' : ''}
+          ${canReply && _inboxForward.email ? '<button type="button" class="btn-secondary" data-ibx-act="forward">↗ تحويل</button>' : ''}
           <button type="button" class="btn-secondary" data-ibx-act="unread">وسم كغير مقروءة</button>
-          <button type="button" class="btn-secondary ibx-del" data-ibx-act="delete">حذف</button>
+          ${canDelete ? '<button type="button" class="btn-secondary ibx-del" data-ibx-act="delete">حذف</button>' : ''}
         </div>
       </div>` : ''}
     </article>`;
@@ -3198,8 +3210,8 @@ function _ibxSetup() {
     if (act === 'select') { if (e.target.checked) _ibxSel.add(id); else _ibxSel.delete(id); _ibxFocus = id; _renderInbox(); }
     else if (act === 'toggle') _ibxToggle(id);
     else if (act === 'unread') { _ibxOpen = ''; markMessageRead(id, false); }
-    else if (act === 'delete') deleteInboxMessage(id);
-    else if (act === 'forward') forwardInboxMessage(id);
+    else if (act === 'delete' && _hasPerm('delete_inbox')) deleteInboxMessage(id);
+    else if (act === 'forward' && _hasPerm('reply_inbox')) forwardInboxMessage(id);
     else if (act === 'copy' && m) navigator.clipboard?.writeText(m.email).then(() => showToast('نُسخ البريد'), () => showToast(m.email));
   });
   // ↑ ↓ to move, Enter to open, R to reply, Esc to close
@@ -3215,7 +3227,7 @@ function _ibxSetup() {
       if (_ibxSel.has(_ibxFocus)) _ibxSel.delete(_ibxFocus); else _ibxSel.add(_ibxFocus);
       go(_ibxFocus);
     }
-    else if ((e.key === 'r' || e.key === 'R' || e.key === 'ق') && _ibxFocus) {
+    else if ((e.key === 'r' || e.key === 'R' || e.key === 'ق') && _ibxFocus && _hasPerm('reply_inbox')) {
       const m = _inboxData.find(x => x.id === _ibxFocus); if (m) location.href = _replyHref(m);
     }
   });
@@ -3233,6 +3245,7 @@ function _ibxSetup() {
 async function _ibxBulk(act) {
   const picked = _inboxData.filter(m => _ibxSel.has(m.id));
   if (act === 'clear' || !picked.length) { _ibxSel.clear(); _renderInbox(); return; }
+  if (act === 'delete' && !_hasPerm('delete_inbox')) { showToast('ليس لديك صلاحية حذف الرسائل'); return; }
   if (act === 'delete' && !confirm(`حذف ${picked.length} رسالة نهائياً؟`)) return;
   try {
     const batch = writeBatch(_db);
@@ -3271,6 +3284,7 @@ async function markMessageRead(id, read, { quiet = false } = {}) {
 }
 
 async function deleteInboxMessage(id) {
+  if (!_hasPerm('delete_inbox')) { showToast('ليس لديك صلاحية حذف الرسائل'); return; }
   if (!confirm('هل تريد حذف هذه الرسالة نهائياً؟')) return;
   try {
     await deleteDoc(doc(_db, 'contact_messages', id));
@@ -4005,11 +4019,153 @@ function toggleAdminTheme() {
 }
 
 // ─── MODALS ───────────────────────────────────────────────────
-function openModal(id)  { const el=document.getElementById(id); if(el) el.classList.add('open'); }
+function openModal(id)  {
+  const el=document.getElementById(id); if(el) el.classList.add('open');
+  if (id === 'news-modal') setTimeout(_draftStart, 0); // after the form has been filled
+}
 function closeModal(id) {
   const el=document.getElementById(id); if(el) el.classList.remove('open');
+  if (id === 'news-modal') _draftStop();
   if (id === 'news-modal' && document.body.classList.contains('compose-tab')) _leaveCompose();
 }
+
+// ── Notifications to readers' phones (api/push.js, assets/js/site-push.js) ──
+/** Send a saved story to every subscribed reader, once the save has reached the database. */
+function _pushStory(id) {
+  const before = [..._pendingWrites]; // taken now, so this send does not wait for itself
+  const job = (async () => {
+    await Promise.allSettled(before);
+    const s = newsData.find(n => n.id === Number(id));
+    if (!s || !['منشور', 'مجدول - تم النشر'].includes(s.status)) { showToast('لم يُرسل التنبيه: يُرسل عندما تكون حالة الخبر «منشور»'); return; }
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ story: String(s.id) }) });
+      const r = await res.json().catch(() => ({}));
+      if (res.ok) showToast(r.total ? `أُرسل التنبيه إلى ${r.sent} من ${r.total} مشترك` : 'لا يوجد قراء مشتركون في التنبيهات بعد');
+      else showToast({ 409: 'أُرسل تنبيه هذا الخبر من قبل', 403: 'ليس لديك صلاحية إرسال التنبيهات', 404: 'لم يُرسل: الخبر غير منشور بعد',
+        503: 'التنبيهات غير مهيأة على الخادم بعد (VAPID_PRIVATE_KEY في Vercel)' }[res.status] || 'تعذّر إرسال التنبيه');
+    } catch (e) { console.warn('[Push]', e); showToast('تعذّر إرسال التنبيه'); }
+  })();
+  _pendingWrites.add(job); // a tab opened for writing waits for it before closing
+  job.finally(() => _pendingWrites.delete(job));
+}
+
+async function _showPushCount() {
+  const el = document.getElementById('push-count');
+  if (!el || !_hasPerm('manage_breaking')) return;
+  try { el.textContent = String((await getCountFromServer(collection(_db, 'push_subs'))).data().count); }
+  catch (_) { el.textContent = '—'; }
+}
+
+// ── Auto-save of the story being written ────────────────────────
+// While the story form is open, what is typed is kept in this browser every
+// moment (localStorage, per member and per story). If the tab closes, the
+// browser crashes or the save fails, the form offers it back the next time
+// the same story (or a new story) is opened. A successful save removes it.
+const _DRAFT_PREFIX = 'atq_draft_';
+let _draftKey = '', _draftBase = '', _draftTimer = 0, _draftFound = null;
+
+const _draftSnap = () => ({
+  title:   document.getElementById('n-title').value,
+  excerpt: excerptGetContent(),
+  content: rteGetContent(),
+  cat:     document.getElementById('n-cat')?.value || '',
+  tags:    document.getElementById('n-tags')?.value || '',
+  caption: document.getElementById('n-photo-caption')?.value || '',
+});
+/** What counts as the text of the story, for comparing two copies. */
+const _draftText = d => JSON.stringify([d.title, d.excerpt, d.content, d.cat, d.tags, d.caption].map(v => String(v || '').trim()));
+const _draftPlain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+const _draftEmpty = d => !String(d.title).trim() && !_draftPlain(d.excerpt) && !_draftPlain(d.content);
+
+function _draftSave(key = _draftKey) {
+  if (!key) return;
+  const d = _draftSnap();
+  if (_draftText(d) === _draftBase || _draftEmpty(d)) { localStorage.removeItem(key); return; }
+  try { localStorage.setItem(key, JSON.stringify({ ...d, at: Date.now() })); }
+  catch (_) { /* browser storage full: the story can still be saved normally */ }
+}
+const _draftSoon = () => { clearTimeout(_draftTimer); _draftTimer = setTimeout(_draftSave, 700); };
+
+/** The form has just opened: start keeping copies, and offer one left from before. */
+function _draftStart() {
+  const modal = document.getElementById('news-modal');
+  if (!modal.classList.contains('open') || _review) { _draftKey = ''; return; } // a reader's article is reviewed, not written
+  const uid = _loadRbacSession()?.uid || 'me';
+  _draftKey  = `${_DRAFT_PREFIX}${uid}_${document.getElementById('news-edit-id').value || 'new'}`;
+  _draftBase = _draftText(_draftSnap());
+  let d = null; try { d = JSON.parse(localStorage.getItem(_draftKey) || 'null'); } catch (_) { /* damaged copy */ }
+  _draftFound = d && _draftText(d) !== _draftBase && !_draftEmpty(d) ? d : null;
+  const bar = document.getElementById('n-draft-bar');
+  if (_draftFound) {
+    const t = new Date(_draftFound.at), p = n => String(n).padStart(2, '0');
+    document.getElementById('n-draft-text').innerHTML =
+      `<strong>لديك نص لم يُحفظ</strong> من <bdi dir="ltr">${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}</bdi>` +
+      (_draftFound.title ? `<span>«${escHtml(_draftFound.title.slice(0, 60))}»</span>` : '');
+  }
+  bar.hidden = !_draftFound;
+  if (!modal.dataset.draftWatch) {
+    modal.dataset.draftWatch = '1';
+    modal.addEventListener('input', _draftSoon);
+    modal.addEventListener('change', _draftSoon);
+  }
+}
+
+function _draftStop() {
+  clearTimeout(_draftTimer);
+  if (_draftKey && !_draftFound) _draftSave(); // the last words typed; nothing if unchanged
+  const kept = _draftKey && localStorage.getItem(_draftKey) && !_draftFound;
+  _draftKey = ''; _draftFound = null;
+  document.getElementById('n-draft-bar').hidden = true;
+  if (kept) showToast('لم يُحفظ الخبر؛ نصه محفوظ في هذا المتصفح ويُعرض عليك عند فتحه مرة أخرى');
+}
+
+/** Saved: the browser copy goes once the story has reached the database, and stays if it did not. */
+function _draftClear() {
+  clearTimeout(_draftTimer);
+  const key = _draftKey;
+  _draftKey = ''; _draftFound = null;
+  if (!key) return;
+  _draftSave.call(null, key);
+  Promise.allSettled([..._pendingWrites]).then(() => { if (_lastNewsWriteOk) localStorage.removeItem(key); });
+}
+
+function restoreStoryDraft() {
+  const d = _draftFound;
+  if (!d) return;
+  document.getElementById('n-title').value = d.title || '';
+  excerptSetContent(d.excerpt || '');
+  rteSetContent(d.content || '');
+  const cat = document.getElementById('n-cat'); if (cat && d.cat && [...cat.options].some(o => o.value === d.cat)) cat.value = d.cat;
+  const tags = document.getElementById('n-tags'); if (tags) tags.value = d.tags || '';
+  const cap = document.getElementById('n-photo-caption'); if (cap) cap.value = d.caption || '';
+  _draftFound = null;
+  document.getElementById('n-draft-bar').hidden = true;
+  showToast('استُعيد النص. احفظ الخبر ليصل إلى لوحة التحكم');
+}
+
+function dropStoryDraft() {
+  if (!confirm('تجاهل النص غير المحفوظ وحذفه من هذا المتصفح؟')) return;
+  if (_draftKey) localStorage.removeItem(_draftKey);
+  _draftFound = null;
+  document.getElementById('n-draft-bar').hidden = true;
+}
+window.restoreStoryDraft = restoreStoryDraft;
+window.dropStoryDraft    = dropStoryDraft;
+
+// Closing the tab with unsaved typing: the browser asks first (the text is kept either way)
+addEventListener('beforeunload', e => {
+  if (!_draftKey || !document.getElementById('news-modal').classList.contains('open')) return;
+  _draftSave();
+  if (_draftText(_draftSnap()) !== _draftBase) e.preventDefault();
+});
+// Copies older than a month are removed
+try {
+  Object.keys(localStorage).filter(k => k.startsWith(_DRAFT_PREFIX)).forEach(k => {
+    const at = JSON.parse(localStorage.getItem(k) || '{}')?.at || 0;
+    if (Date.now() - at > 30 * 864e5) localStorage.removeItem(k);
+  });
+} catch (_) { /* nothing to tidy */ }
 
 // ── Writing a story in its own tab ──────────────────────────────
 // «فتح في تبويب جديد» opens the panel at ?compose=new (or ?compose=<story id>) with the
@@ -4024,7 +4180,7 @@ function popOutStory(link) {
     localStorage.setItem(key, JSON.stringify({ title: document.getElementById('n-title').value, excerpt: excerptGetContent(), content: rteGetContent() }));
   } catch (_) { /* the new tab opens with the saved text only */ }
   link.href = `/admin.html?compose=${encodeURIComponent(id)}&h=${key}`;
-  setTimeout(() => closeModal('news-modal'), 0); // after the link has opened the tab; the story is written there now
+  setTimeout(() => { _draftKey = ''; closeModal('news-modal'); }, 0); // after the link has opened the tab; the story is written there now
   return true;
 }
 window.popOutStory = popOutStory;

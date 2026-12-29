@@ -570,3 +570,7 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
 }
 @media (prefers-reduced-motion: reduce) { .site-popup, .site-popup::backdrop { animation: none !important; } }
 @media print { .site-popup { display: none !important; } }
+
+/* ── Breaking-news alerts bell (site-push.js) ── */
+.push-btn.is-on { color: var(--brand); }
+.push-btn.is-on svg path:first-child { fill: currentColor; }
