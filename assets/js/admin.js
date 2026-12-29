@@ -15,6 +15,7 @@ import {
   initSections, initAdminSections, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
 import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
+import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
@@ -240,6 +241,7 @@ async function _loadAllFromFirestore() {
       window.siteTheme.apply(fbSite.theme_color);
       renderThemeColors();
       renderSideLists();
+      renderNotices();
       // Re-apply site settings to admin UI
       if (fbSite.site_buttons) localStorage.setItem('atq_site_buttons', JSON.stringify(fbSite.site_buttons));
       if (fbSite.ticker_speed) localStorage.setItem('atq_ticker_speed', String(fbSite.ticker_speed));
@@ -2215,11 +2217,12 @@ initWorkflow({
 });
 initSideLists({
   read: () => _siteSettingsCache,
-  save: list => _fbUpdateSite({ side_lists: list }),
+  save: list => { _fbUpdateSite({ side_lists: list }); renderNotices(); },
   cats: () => catsData.map(c => c.name).filter(Boolean),
   news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
   views: () => readCounts(),
 });
+initNotices(() => _siteSettingsCache);
 initSections({
   cats: () => catsData.map(c => c.name).filter(Boolean),
   news: () => newsData.filter(n => n.status === 'منشور'),
