@@ -95,6 +95,11 @@ body.nav-compact .nav-bar { flex: none; order: -1; position: static; margin-inli
 body.nav-compact .nav-links, body.nav-compact .nav-more span, body.nav-compact .nav-more .on-bar { display: none; }
 body.nav-compact .nav-more { width: 44px; justify-content: center; color: var(--text); box-shadow: none; }
 body.nav-compact .nav-more .on-phone { display: block; }
+/* The three lines fold into an X while the menu is open. */
+.nav-more .on-phone path { transform-box: view-box; transform-origin: center; transition: transform .25s ease, opacity .15s ease; }
+.nav-more[aria-expanded="true"] .on-phone path:first-child { transform: rotate(45deg) translateY(5px); }
+.nav-more[aria-expanded="true"] .on-phone path:nth-child(2) { opacity: 0; }
+.nav-more[aria-expanded="true"] .on-phone path:last-child { transform: rotate(-45deg) translateY(-5px); }
 body.nav-compact .nav-menu { inset-inline: 0; font-size: 18px; box-shadow: none; border-width: 1px 0; }
 body.nav-compact .nav-menu a { padding: 11px 32px; }
 body.nav-compact .nav-right { margin-inline-start: auto; }
