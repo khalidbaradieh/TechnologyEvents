@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/rbac.css">
+<link rel="stylesheet" href="/assets/css/password-eye.css">
 </head>
 <body>
 
@@ -22,8 +23,8 @@
     <p>هذه الصفحة مقيّدة للمدراء فقط. يرجى تسجيل الدخول للمتابعة.</p>
     <input class="form-input" id="rl-user" type="email" dir="ltr" placeholder="البريد الإلكتروني" autocomplete="username"
            onkeydown="if(event.key==='Enter')document.getElementById('rl-pass').focus()">
-    <input class="form-input" id="rl-pass" type="password" placeholder="كلمة المرور" autocomplete="current-password"
-           onkeydown="if(event.key==='Enter')rbacStandaloneLogin()">
+    <div class="pw-box"><input class="form-input" id="rl-pass" type="password" placeholder="كلمة المرور" autocomplete="current-password"
+           onkeydown="if(event.key==='Enter')rbacStandaloneLogin()"></div>
     <button class="btn-primary" id="rl-btn" onclick="rbacStandaloneLogin()">دخول</button>
     <div id="login-error-msg" role="status"></div>
     <button type="button" class="login-forgot" id="rl-forgot" onclick="rbacForgotPassword()">نسيت كلمة المرور؟</button>
@@ -179,7 +180,7 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">كلمة المرور</label>
-          <input class="form-input" id="u-pass" type="password" placeholder="اتركه فارغاً للإبقاء">
+          <div class="pw-box"><input class="form-input" id="u-pass" type="password" placeholder="اتركه فارغاً للإبقاء"></div>
         </div>
         <div class="form-group">
           <label class="form-label">الحالة</label>
@@ -290,6 +291,7 @@
 <!-- ── TOAST ───────────────────────────────────────────── -->
 <div id="rbac-toast"></div>
 
+<script type="module" src="/assets/js/password-eye.js"></script>
 <script type="module" src="/assets/js/rbac.js"></script>
 </body>
 </html>

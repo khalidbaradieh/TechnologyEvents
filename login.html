@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/admin.css">
+<link rel="stylesheet" href="/assets/css/password-eye.css">
 
 </head>
 <body>
@@ -34,7 +35,7 @@
 
     <div class="form-group">
       <label class="form-label" id="login-pass-label" for="login-pass">كلمة المرور</label>
-      <input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور" autocomplete="current-password">
+      <div class="pw-box"><input class="form-input" type="password" id="login-pass" placeholder="أدخل كلمة المرور" autocomplete="current-password"></div>
     </div>
 
     <button class="btn-login" id="login-button-text">دخول إلى لوحة التحكم</button>
@@ -44,6 +45,7 @@
   </form>
 </main>
 
+<script type="module" src="/assets/js/password-eye.js"></script>
 <script type="module" src="/assets/js/login.js"></script>
 </body>
 </html>
