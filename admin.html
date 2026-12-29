@@ -769,7 +769,8 @@
         <div id="page-breaking" class="page">
           <div class="card push-card" data-perm="manage_breaking">
             <div><strong>تنبيهات الأخبار العاجلة على الهواتف</strong>
-              <span>القراء الذين ضغطوا الجرس 🔔 في أعلى الموقع: <b id="push-count">—</b>. لإرسال خبر، افتحه وفعّل «إرسال تنبيه إلى هواتف القراء» ثم احفظه.</span></div>
+              <span>القراء الذين ضغطوا الجرس 🔔 في أعلى الموقع: <b id="push-count">—</b>. لإرسال خبر، افتحه وفعّل «إرسال تنبيه إلى هواتف القراء» ثم احفظه.</span>
+              <span id="push-off-note" class="push-off" hidden>التنبيهات متوقفة الآن: الجرس مخفي عن القراء ولا يُرسل أي تنبيه. شغّلها من «تحكم في الصفحة» ← «تنبيهات الأخبار العاجلة».</span></div>
           </div>
 
           <!-- STATUS CARD -->
@@ -970,8 +971,8 @@
             <div class="card">
               <div style="padding:16px;display:flex;align-items:center;gap:12px">
                 <div style="flex:1">
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">جرس التنبيهات</div>
-                  <div style="font-size:12px;color:var(--text-dim)">تنبيهات الأخبار العاجلة للقراء</div>
+                  <div style="font-size:13px;font-weight:600;color:var(--text)">تنبيهات الأخبار العاجلة</div>
+                  <div style="font-size:12px;color:var(--text-dim)">جرس 🔔 للقراء، وإرسال التنبيهات إلى هواتفهم</div>
                 </div>
                 <label class="toggle-switch"><input type="checkbox" id="ctrl-push" checked onchange="savePageControl('push',this.checked)"><span class="toggle-slider"></span></label>
               </div>
@@ -1635,7 +1636,7 @@
           </label>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;grid-column:1/-1" data-perm="manage_breaking">
             <input type="checkbox" id="n-push" style="width:14px;height:14px">
-            <span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <span style="color:var(--text-dim)">(مرة واحدة لكل خبر، والخبر منشور)</span></span>
+            <span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <span style="color:var(--text-dim)" id="n-push-note">(مرة واحدة لكل خبر، والخبر منشور)</span></span>
           </label>
         </div>
         <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يُضاف العنوان إلى الشريطين عندما تكون حالة الخبر «منشور».</div>

@@ -1185,6 +1185,7 @@ function resetNewsForm() {
   ['n-urgent','n-picked','n-in-ticker','n-in-breaking','n-push'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = false;
   });
+  _syncPushOption();
   setStoryLists(null);
   // Reset custom section checkboxes
   setStorySections(null);
@@ -1254,7 +1255,7 @@ async function saveNews(later = false) {
   }
 
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
-  const pushNow = chk('n-push') && _hasPerm('manage_breaking');
+  const pushNow = chk('n-push') && _hasPerm('manage_breaking') && _pushOn();
   const obj = {
     title, cat,
     author:     existing && !_hasPerm('edit_any_article') ? existing.author : document.getElementById('n-author').value,
@@ -1465,6 +1466,7 @@ function _openEditor(n, review = null) {
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
   setChk('n-urgent', n.priority === 'عاجل');
   setChk('n-push', false); // a notification is a choice made at each save
+  _syncPushOption();
   setChk('n-picked', n.picked);
   setStoryLists(n);
   setChk('n-in-ticker', latestData.some(l => l.text === n.title));
@@ -2208,6 +2210,7 @@ function savePageControl(key, value) {
     localStorage.setItem('atq_site_buttons', JSON.stringify(controls));
   }
   _fbUpdateSite({ site_buttons: controls });
+  if (key === 'push') { _syncPushOption(); showToast(value ? 'تنبيهات الأخبار العاجلة مفعّلة' : 'تنبيهات الأخبار العاجلة متوقفة: الجرس مخفي ولن يُرسل أي تنبيه'); return; }
   showToast(value ? 'تم التفعيل' : 'تم الإيقاف');
 }
 
@@ -4043,6 +4046,7 @@ function _pushStory(id) {
       const r = await res.json().catch(() => ({}));
       if (res.ok) showToast(r.total ? `أُرسل التنبيه إلى ${r.sent} من ${r.total} مشترك` : 'لا يوجد قراء مشتركون في التنبيهات بعد');
       else showToast({ 409: 'أُرسل تنبيه هذا الخبر من قبل', 403: 'ليس لديك صلاحية إرسال التنبيهات', 404: 'لم يُرسل: الخبر غير منشور بعد',
+        423: 'لم يُرسل: تنبيهات الأخبار العاجلة متوقفة من «تحكم في الصفحة»',
         503: 'التنبيهات غير مهيأة على الخادم بعد (VAPID_PRIVATE_KEY في Vercel)' }[res.status] || 'تعذّر إرسال التنبيه');
     } catch (e) { console.warn('[Push]', e); showToast('تعذّر إرسال التنبيه'); }
   })();
@@ -4050,7 +4054,18 @@ function _pushStory(id) {
   job.finally(() => _pendingWrites.delete(job));
 }
 
+/** «تنبيهات الأخبار العاجلة» in «تحكم في الصفحة»: off hides the bell and stops every send. */
+function _pushOn() { return (_siteSettingsCache.site_buttons || {})['push-btn'] !== false; }
+function _syncPushOption() {
+  const on = _pushOn(), box = document.getElementById('n-push'), note = document.getElementById('n-push-note');
+  if (box) { box.disabled = !on; if (!on) box.checked = false; }
+  if (note) note.textContent = on ? '(مرة واحدة لكل خبر، والخبر منشور)' : '(متوقفة من «تحكم في الصفحة»)';
+  const off = document.getElementById('push-off-note');
+  if (off) off.hidden = on;
+}
+
 async function _showPushCount() {
+  _syncPushOption();
   const el = document.getElementById('push-count');
   if (!el || !_hasPerm('manage_breaking')) return;
   try { el.textContent = String((await getCountFromServer(collection(_db, 'push_subs'))).data().count); }

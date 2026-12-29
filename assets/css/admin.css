@@ -1175,3 +1175,5 @@ body.compose-tab #n-excerpt-editor, body.compose-tab #n-excerpt-editor-text { mi
 .push-card strong { display: block; font-size: 14px; color: var(--text); margin-bottom: 4px; }
 .push-card span { font-size: 12px; color: var(--text-dim); line-height: 1.7; }
 .push-card b { color: var(--text); }
+.push-card .push-off { display: block; margin-top: 6px; color: var(--warning, #b45309); font-weight: 600; }
+.push-card .push-off[hidden] { display: none; }

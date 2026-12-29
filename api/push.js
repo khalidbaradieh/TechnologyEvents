@@ -9,7 +9,7 @@
 // and in modules/push-key.js.
 
 const { send } = require('./_webpush.js');
-const { DOCS, getArticle, text } = require('./_news.js');
+const { DOCS, getArticle, getSettings, text } = require('./_news.js');
 
 const PUBLIC_KEY = 'BOa8gdv5HLoI__Zeo5w8Bh7Qczwlx-mX3LjCWCPAb-JBd9qDiOSpyPEhyJYlty3GzbC2fWv7E6-2Rh-8mI59Cag';
 
@@ -47,6 +47,9 @@ module.exports = async function handler(req, res) {
   if (!privateKey) return res.status(503).json({ error: 'VAPID_PRIVATE_KEY is not set' });
 
   try {
+    // «تنبيهات الأخبار العاجلة» off in «تحكم في الصفحة»: nothing is sent
+    const settings = await getSettings('site');
+    if (settings.site_buttons?.['push-btn'] === false) return res.status(423).json({ error: 'notifications are off' });
     const story = await getArticle(id); // only a story visitors can already read
     if (!story) return res.status(404).json({ error: 'not published' });
 
