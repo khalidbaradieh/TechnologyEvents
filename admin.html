@@ -37,7 +37,7 @@
         </div>
         <div class="sidebar-subtitle">لوحة الإدارة</div>
         <div class="user-card">
-          <button class="user-link" onclick="openPage('account')" title="حسابي وكلمة المرور">
+          <button class="user-link" onclick="openPage('account')" title="حسابي">
           <span class="user-avatar" id="sidebar-avatar">أ</span>
           <span>
             <span class="user-name" id="sidebar-name"></span>
@@ -1222,7 +1222,10 @@
             </div>
           </div>
 
-          <!-- Sign-in screen -->
+          <!-- Sign-in screen settings: kept in a template and put into the page only while
+               «الإعدادات» is open, so browser agents never take the panel for a login form. -->
+          <div id="login-screen-slot"></div>
+          <template id="login-screen-tpl">
           <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">شاشة تسجيل الدخول</div>
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
@@ -1259,6 +1262,7 @@
               </div>
             </div>
           </div>
+          </template>
 
           <!-- Where the other settings are -->
           <div class="card"><div class="card-head"><div class="card-head-title">إعدادات أخرى</div></div>

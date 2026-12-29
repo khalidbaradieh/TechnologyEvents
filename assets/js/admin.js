@@ -753,6 +753,10 @@ function showPage(id, el) {
   if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
   if (id === 'general-settings') loadInteractionToggles();
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
+  // The sign-in screen settings exist in the page only while «الإعدادات» is open
+  const loginSlot = document.getElementById('login-screen-slot');
+  if (id !== 'settings') loginSlot?.replaceChildren();
+  else if (loginSlot && !loginSlot.firstElementChild) loginSlot.append(document.getElementById('login-screen-tpl').content.cloneNode(true));
   if (id === 'settings') { loadMaintenance(); loadLoginScreenControls(); }
   if (id === 'account') showAccount()
   if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); }
