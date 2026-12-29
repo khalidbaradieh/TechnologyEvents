@@ -26,7 +26,7 @@ export function defaultPhoto(cats, name, id = 0) {
 // ── Photos in the size they are shown ─────────────────────────────
 // Vercel makes small copies of photos from these sites. The hosts and widths
 // must also be in vercel.json and api/_news.js (tools/check.mjs compares them).
-const PHOTO_HOSTS = ['images-assets.nasa.gov', 'www.nasa.gov', 'assets.science.nasa.gov', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'pd.w.org', 'live.staticflickr.com', 'images.rawpixel.com', 'images.unsplash.com', 'images.pexels.com'];
+const PHOTO_HOSTS = ['images-assets.nasa.gov', 'www.nasa.gov', 'assets.science.nasa.gov', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'pd.w.org', 'live.staticflickr.com', 'images.rawpixel.com', 'images.unsplash.com', 'images.pexels.com', 'mmx.prnewswire.com', 'www.tuwien.at', 'lh3.googleusercontent.com', 'wimg.heraldcorp.com'];
 const WIDTHS = [256, 480, 828, 1280];
 
 /** { src, srcset, original } — original is used if a small copy cannot be made. */

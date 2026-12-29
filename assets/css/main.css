@@ -3,6 +3,9 @@
  * ================================================================ */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* iPhones enlarge text by themselves when turned sideways, and often keep it
+   enlarged after turning back. The reader's own text size (أ+ / أ−) still works. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 [hidden] { display: none !important; }
 
 body {
@@ -95,6 +98,32 @@ body.nav-compact .nav-more .on-phone { display: block; }
 body.nav-compact .nav-menu { inset-inline: 0; font-size: 18px; box-shadow: none; border-width: 1px 0; }
 body.nav-compact .nav-menu a { padding: 11px 32px; }
 body.nav-compact .nav-right { margin-inline-start: auto; }
+
+/* Narrow phones: the logo, the menu and three buttons share one line, so all
+   of them tighten a little instead of pushing the page wider than the screen. */
+@media (max-width: 440px) {
+  .site-head .head-row { gap: 2px; }
+  .site-head .nav-right .icon-btn, body .site-head .nav-more { min-width: 38px; width: 38px; }
+  .site-head .nav-logo { gap: 6px; min-width: 0; }
+  .site-head .nav-logo-text { font-size: clamp(14px, 4.6vw, 20px); }
+  .site-head .nav-logo-icon { height: 30px; }
+  .site-head .nav-logo-icon:not(:has(img)) { width: 30px; font-size: 17px; }
+  .site-head .nav-logo-icon img { max-width: 96px; }
+}
+@media (max-width: 360px) {
+  .site-head .wrap { padding-inline: 10px; }
+  .site-head .nav-right .icon-btn, body .site-head .nav-more { min-width: 34px; width: 34px; }
+}
+
+/* Phones turned sideways: little height, so the header and the story's bar are
+   lower (the other bars follow --head-h, measured in site-head.js). */
+@media (orientation: landscape) and (max-height: 500px) {
+  .head-row, .site-head .head-row { height: 60px; }
+  .nav-right .btn, .nav-right .btn-subscribe { height: 40px; }
+  .nav-logo-icon { height: 36px; }
+  .nav-logo-text { font-size: 22px; }
+  .article-topbar { padding-block: 4px; }
+}
 
 /* ─── MOVING NEWS STRIP ─── */
 #site-ticker { display: flex; align-items: center; gap: 18px; min-height: 48px; padding-inline: max(32px, calc((100vw - 1176px) / 2)); background: var(--dark); border-bottom: 1px solid var(--border-dim); }

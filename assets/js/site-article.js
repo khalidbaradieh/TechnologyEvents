@@ -6,6 +6,7 @@
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
 import { storyRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
+import { photoSizes }               from '/modules/photos.js';
 import { showHead }                 from '/assets/js/site-head.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
 import { readTime, showToast, stripTags, lsGet, lsSet,
@@ -165,7 +166,22 @@ function _showBody(article) {
   const body = document.getElementById('article-body');
   body.classList.remove('is-loading');
   body.innerHTML = cleanHtml(article.content || ''); // empty: the summary above already says all there is
+  _fitBodyPhotos(body);
   _showSources(body);
+}
+
+/** Photos in the text: a copy the size of the screen, loaded when the reader reaches it. */
+function _fitBodyPhotos(body) {
+  body.querySelectorAll('img').forEach(img => {
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    const { src, srcset, original } = photoSizes(img.getAttribute('src') || '');
+    if (!srcset) return;
+    img.dataset.original = original; // the full photo, if a copy cannot be made (site-ui.js)
+    img.sizes = '(max-width: 900px) 100vw, 824px';
+    img.srcset = srcset;
+    img.src = src;
+  });
 }
 
 /** The text and the comments come when the story is opened. */

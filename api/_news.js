@@ -119,7 +119,7 @@ exports.photoUrl = (n, site, cats) => {
 
 // Photos are sent in the size they are shown. Same as modules/photos.js; the
 // hosts and widths must also be in vercel.json (tools/check.mjs compares them).
-const PHOTO_HOSTS = ['images-assets.nasa.gov', 'www.nasa.gov', 'assets.science.nasa.gov', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'pd.w.org', 'live.staticflickr.com', 'images.rawpixel.com', 'images.unsplash.com', 'images.pexels.com'];
+const PHOTO_HOSTS = ['images-assets.nasa.gov', 'www.nasa.gov', 'assets.science.nasa.gov', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'pd.w.org', 'live.staticflickr.com', 'images.rawpixel.com', 'images.unsplash.com', 'images.pexels.com', 'mmx.prnewswire.com', 'www.tuwien.at', 'lh3.googleusercontent.com', 'wimg.heraldcorp.com'];
 const WIDTHS = [256, 480, 828, 1280];
 /** <link> that starts loading the main photo before the scripts run. */
 exports.preloadPhoto = (src, sizes) => {
