@@ -574,3 +574,5 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
 /* ── Breaking-news alerts bell (site-push.js) ── */
 .push-btn.is-on { color: var(--brand); }
 .push-btn.is-on svg path:first-child { fill: currentColor; }
+.push-steps { margin: 6px 0 0; padding-inline-start: 22px; line-height: 2; }
+.push-steps svg { vertical-align: -3px; color: var(--brand); }
