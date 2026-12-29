@@ -3094,6 +3094,7 @@ async function loadInboxMessages() {
 
 // ── How the inbox is drawn: a compact list, one line a message, grouped by day ──
 let _ibxFilter = 'all', _ibxQuery = '', _ibxOpen = '', _ibxFocus = '';
+const _ibxSel = new Set(); // ids of the ticked messages
 const _pad2 = n => String(n).padStart(2, '0');
 /** 29/12/2026, in English digits. */
 const ddmmyyyy = t => { const d = new Date(t); return `${_pad2(d.getDate())}/${_pad2(d.getMonth() + 1)}/${d.getFullYear()}`; };
@@ -3126,6 +3127,16 @@ function _renderInbox() {
   const allRead = document.getElementById('ibx-all-read'); if (allRead) allRead.disabled = !unread;
 
   const list = _ibxShown();
+  // Ticks: only messages that still exist; the bar above the list acts on them
+  [..._ibxSel].forEach(id => { if (!_inboxData.some(m => m.id === id)) _ibxSel.delete(id); });
+  const bulk = document.getElementById('ibx-bulk'), all = document.getElementById('ibx-select-all');
+  if (bulk) bulk.hidden = !_ibxSel.size;
+  set('ibx-sel-count', `${_ibxSel.size} محددة`);
+  if (all) {
+    const ticked = list.filter(m => _ibxSel.has(m.id)).length;
+    all.checked = !!list.length && ticked === list.length;
+    all.indeterminate = ticked > 0 && ticked < list.length;
+  }
   if (!list.length) {
     host.innerHTML = `<div class="ibx-empty">${!_inboxData.length ? 'لا توجد رسائل بعد' : _ibxQuery ? 'لا توجد رسالة تطابق البحث' : _ibxFilter === 'unread' ? 'قرأت كل الرسائل' : 'لا توجد رسائل هنا'}</div>`;
     return;
@@ -3137,13 +3148,17 @@ function _renderInbox() {
     const open = m.id === _ibxOpen, initial = (m.name || m.email || '?').trim()[0] || '?';
     const when = m.createdAt ? ddmmyyyy(m.createdAt) : '—', full = m.createdAt ? `${ddmmyyyy(m.createdAt)} ${hhmm(m.createdAt)}` : '';
     const snippet = String(m.message).replace(/\s+/g, ' ').slice(0, 140);
-    return `${head}<article class="ibx-row${m.read ? '' : ' is-unread'}${open ? ' is-open' : ''}${m.id === _ibxFocus ? ' is-focus' : ''}" data-ibx="${escHtml(m.id)}">
+    const ticked = _ibxSel.has(m.id);
+    return `${head}<article class="ibx-row${m.read ? '' : ' is-unread'}${open ? ' is-open' : ''}${m.id === _ibxFocus ? ' is-focus' : ''}${ticked ? ' is-ticked' : ''}" data-ibx="${escHtml(m.id)}">
+      <div class="ibx-head">
+      <label class="ibx-check"><input type="checkbox" data-ibx-act="select"${ticked ? ' checked' : ''} aria-label="تحديد رسالة ${escHtml(m.name || m.email)}"></label>
       <button type="button" class="ibx-line" data-ibx-act="toggle" aria-expanded="${open}">
         <span class="ibx-avatar" style="--h:${_ibxHue(m.email || m.name)}" aria-hidden="true">${escHtml(initial)}</span>
         <span class="ibx-who">${escHtml(m.name || m.email)}</span>
         <span class="ibx-what"><b>${escHtml(m.subject || 'بلا موضوع')}</b><span> — ${escHtml(snippet)}</span></span>
         <time class="ibx-when" dir="ltr" datetime="${m.createdAt ? new Date(m.createdAt).toISOString() : ''}" title="${escHtml(full)}">${escHtml(when)}</time>
       </button>
+      </div>
       ${open ? `<div class="ibx-open">
         <div class="ibx-meta">
           <a href="mailto:${escHtml(encodeURIComponent(m.email))}" dir="ltr">${escHtml(m.email)}</a>
@@ -3180,7 +3195,8 @@ function _ibxSetup() {
     const act = e.target.closest('[data-ibx-act]')?.dataset.ibxAct, id = e.target.closest('[data-ibx]')?.dataset.ibx;
     if (!act || !id) return;
     const m = _inboxData.find(x => x.id === id);
-    if (act === 'toggle') _ibxToggle(id);
+    if (act === 'select') { if (e.target.checked) _ibxSel.add(id); else _ibxSel.delete(id); _ibxFocus = id; _renderInbox(); }
+    else if (act === 'toggle') _ibxToggle(id);
     else if (act === 'unread') { _ibxOpen = ''; markMessageRead(id, false); }
     else if (act === 'delete') deleteInboxMessage(id);
     else if (act === 'forward') forwardInboxMessage(id);
@@ -3194,6 +3210,11 @@ function _ibxSetup() {
     if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); if (ids.length) go(ids[Math.min(i + 1, ids.length - 1)]); }
     else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); if (ids.length) go(ids[Math.max(i - 1, 0)]); }
     else if (e.key === 'Escape' && _ibxOpen) { _ibxOpen = ''; go(_ibxFocus); }
+    else if ((e.key === 'x' || e.key === 'X' || e.key === 'ء') && _ibxFocus) {
+      e.preventDefault();
+      if (_ibxSel.has(_ibxFocus)) _ibxSel.delete(_ibxFocus); else _ibxSel.add(_ibxFocus);
+      go(_ibxFocus);
+    }
     else if ((e.key === 'r' || e.key === 'R' || e.key === 'ق') && _ibxFocus) {
       const m = _inboxData.find(x => x.id === _ibxFocus); if (m) location.href = _replyHref(m);
     }
@@ -3201,6 +3222,29 @@ function _ibxSetup() {
   document.querySelectorAll('[data-ibx-filter]').forEach(b => b.addEventListener('click', () => { _ibxFilter = b.dataset.ibxFilter; _renderInbox(); }));
   document.getElementById('ibx-search')?.addEventListener('input', e => { _ibxQuery = e.target.value.trim().toLowerCase(); _renderInbox(); });
   document.getElementById('ibx-all-read')?.addEventListener('click', markAllInboxRead);
+  document.getElementById('ibx-select-all')?.addEventListener('change', e => {
+    _ibxShown().forEach(m => { if (e.target.checked) _ibxSel.add(m.id); else _ibxSel.delete(m.id); });
+    _renderInbox();
+  });
+  document.querySelectorAll('[data-ibx-bulk]').forEach(b => b.addEventListener('click', () => _ibxBulk(b.dataset.ibxBulk)));
+}
+
+/** What the bar does to the ticked messages, in one write to the database. */
+async function _ibxBulk(act) {
+  const picked = _inboxData.filter(m => _ibxSel.has(m.id));
+  if (act === 'clear' || !picked.length) { _ibxSel.clear(); _renderInbox(); return; }
+  if (act === 'delete' && !confirm(`حذف ${picked.length} رسالة نهائياً؟`)) return;
+  try {
+    const batch = writeBatch(_db);
+    picked.forEach(m => act === 'delete' ? batch.delete(doc(_db, 'contact_messages', m.id))
+      : batch.update(doc(_db, 'contact_messages', m.id), { read: act === 'read' }));
+    await batch.commit();
+    if (act === 'delete') { _inboxData = _inboxData.filter(m => !_ibxSel.has(m.id)); if (_ibxSel.has(_ibxOpen)) _ibxOpen = ''; }
+    else picked.forEach(m => { m.read = act === 'read'; });
+    _ibxSel.clear();
+    _renderInbox();
+    showToast(act === 'delete' ? `حُذفت ${picked.length} رسالة` : `وُسمت ${picked.length} رسالة ${act === 'read' ? 'كمقروءة' : 'كغير مقروءة'}`);
+  } catch (e) { console.error(e); showToast('خطأ: ' + e.message); }
 }
 
 async function markAllInboxRead() {

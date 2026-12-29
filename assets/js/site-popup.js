@@ -116,18 +116,22 @@ function _show(p, v) {
   if (!_preview) _remember(v);
 }
 
-/** Decide for the page now open. Called when the settings arrive and when the address changes. */
+/**
+ * Decide for the page now open. Called when the settings arrive (a page can get them
+ * more than once: kept in the browser, then fresh) and when the address changes.
+ * A message counts as shown on a page only once it has appeared there.
+ */
+let _waiting = ''; // version + page of the message whose delay is running
 function _check() {
+  const p = _popup, v = p && (p.text || p.title) ? _version(p) : '', key = v + _here();
+  const ok = v && (_preview || (p.active && _onThisPage(p) && _inTime(p) && _onThisDevice(p) && !_shownHere.has(key) && _due(p, v)));
+  if (ok && _waiting === key) return; // already on its way; the delay is not started again
   clearTimeout(_timer);
-  const p = _popup;
-  if (!p || !(p.text || p.title)) return;
-  const v = _version(p);
-  if (!_preview) {
-    if (!p.active || !_onThisPage(p) || !_inTime(p) || !_onThisDevice(p)) return;
-    if (_shownHere.has(v + _here()) || !_due(p, v)) return; // not again on the same page in the same visit
-  }
-  _shownHere.add(v + _here());
-  _timer = setTimeout(() => _show(p, v), _preview ? 0 : Math.min(Math.max(Number(p.delay) || 0, 0), 120) * 1000);
+  _waiting = '';
+  if (!ok) return;
+  _waiting = key;
+  _timer = setTimeout(() => { _waiting = ''; _shownHere.add(key); _show(p, v); },
+    _preview ? 0 : Math.min(Math.max(Number(p.delay) || 0, 0), 120) * 1000);
 }
 
 /** The panel's settings: settings/site → popup. */

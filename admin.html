@@ -561,6 +561,7 @@
           <!-- Messages from «تواصل معنا». Drawn by _renderInbox in admin.js -->
           <div class="card ibx">
             <div class="ibx-bar">
+              <label class="ibx-check ibx-check-all" title="تحديد كل الرسائل الظاهرة"><input type="checkbox" id="ibx-select-all" aria-label="تحديد كل الرسائل الظاهرة"></label>
               <div class="ibx-tabs" role="tablist" aria-label="عرض الرسائل">
                 <button type="button" role="tab" data-ibx-filter="all" aria-selected="true">الكل <b id="ibx-n-all">0</b></button>
                 <button type="button" role="tab" data-ibx-filter="unread" aria-selected="false">غير مقروءة <b id="ibx-n-unread">0</b></button>
@@ -570,10 +571,17 @@
               <button type="button" class="btn-secondary ibx-tool" id="ibx-all-read" title="وسم كل الرسائل كمقروءة">✓ قرأتها كلها</button>
               <button type="button" class="btn-secondary ibx-tool" onclick="loadInboxMessages()" title="تحديث">↻</button>
             </div>
+            <div class="ibx-bulk" id="ibx-bulk" hidden>
+              <strong id="ibx-sel-count"></strong>
+              <button type="button" class="btn-secondary" data-ibx-bulk="read">وسم كمقروءة</button>
+              <button type="button" class="btn-secondary" data-ibx-bulk="unread">وسم كغير مقروءة</button>
+              <button type="button" class="btn-secondary ibx-del" data-ibx-bulk="delete">حذف</button>
+              <button type="button" class="btn-secondary" data-ibx-bulk="clear">إلغاء التحديد</button>
+            </div>
             <div id="inbox-list" class="ibx-list" tabindex="0" aria-label="الرسائل؛ الأسهم للتنقل وEnter للفتح">
               <div class="ibx-empty">جارٍ تحميل الرسائل…</div>
             </div>
-            <div class="ibx-foot"><span id="inbox-count-label"></span><span>↑ ↓ للتنقل · Enter للفتح · R للرد</span></div>
+            <div class="ibx-foot"><span id="inbox-count-label"></span><span>↑ ↓ للتنقل · Enter للفتح · X للتحديد · R للرد</span></div>
           </div>
 
           <!-- Email forwarding setting -->
