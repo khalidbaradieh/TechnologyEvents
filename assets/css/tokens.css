@@ -1,7 +1,7 @@
 /* ================================================================
  * tokens.css — Colours and typefaces shared by the site, the control
  * panel and the members page. Change the look here, once.
- * The typefaces themselves are linked in the <head> of each page.
+ * The typefaces themselves are in fonts.css.
  * theme.js re-colours these when a theme colour is chosen in the panel.
  * ================================================================ */
 

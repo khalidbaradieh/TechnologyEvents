@@ -1,8 +1,10 @@
 // api/article.js — /article/<id>: the site with this article's title, summary
 // and photo in the page head, so shared links and search engines show them.
 
-const { getArticle, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath, preloadPhoto } = require('./_news.js');
+const { getArticle, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath, preloadPhoto, blocks, photoTag } = require('./_news.js');
 const { render, notFound, plain, crumbs } = require('./_page.js');
+
+const PHOTO_SIZES = '(max-width: 900px) 100vw, 824px'; // SIZES.article in site-cards.js
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -28,7 +30,7 @@ module.exports = async function handler(req, res) {
 
   return render(res, {
     title, summary, url, image, type: 'article',
-    head: preloadPhoto(image.replace(site, ''), '(max-width: 900px) 100vw, 824px'),
+    head: preloadPhoto(image.replace(site, ''), PHOTO_SIZES),
     data: [{
       '@type': 'NewsArticle', headline: title, description: summary, image: [image], mainEntityOfPage: url, inLanguage: 'ar', isAccessibleForFree: true,
       ...(added && { datePublished: added.toISOString(), dateModified: updated.toISOString() }),
@@ -37,6 +39,14 @@ module.exports = async function handler(req, res) {
       author: byline ? { '@type': /^(فريق|هيئة|قسم) /.test(byline) ? 'Organization' : 'Person', name: byline, url: `${site}/author/${encodeURIComponent(n.author)}` } : org,
       publisher: org,
     }, crumbs([['الرئيسية', `${site}/`], ...(section ? [[n.cat, section]] : []), [title, url]])],
-    body: `<h1>${esc(title)}</h1><p>${esc(text(n.excerpt))}</p><p>${esc(text(n.content))}</p>`,
+    article: {
+      id: esc(n.id), title: esc(title),
+      cat: n.cat ? `<a href="${esc(sectionPath(cats, n.cat))}" data-cat="${esc(n.cat)}">${esc(n.cat)}</a>` : '',
+      meta: byline ? `<a class="by" href="/author/${esc(encodeURIComponent(n.author))}" data-author="${esc(n.author)}">${esc(n.author)}</a>` : '',
+      photo: photoTag(image.replace(site, ''), PHOTO_SIZES, n.thumbnail && n.photoCaption ? text(n.photoCaption) : title),
+      // As in site-article.js: a reader's article has its first lines as a summary, which would only repeat.
+      summary: text(n.excerpt) && !(n.fromReader && text(n.excerpt).endsWith('…')) ? `<p>${esc(text(n.excerpt))}</p>` : '',
+      body: blocks(n.content),
+    },
   });
 };

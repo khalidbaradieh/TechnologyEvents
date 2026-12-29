@@ -29,10 +29,30 @@ exports.render = (res, p) => {
   html = html
     .replace('</head>', () => p.data.map(d =>
       `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...d }).replace(/</g, '\\u003c')}</script>\n`).join('') + (p.head || '') + '</head>')
-    .replace(/<body[^>]*>/, b => `${b}\n<noscript>${p.body}</noscript>`);
+    .replace(/<body[^>]*>/, b => p.article ? b : `${b}\n<noscript>${p.body}</noscript>`);
+  if (p.article) html = fillArticle(html, p.article);
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
   return res.status(200).send(html);
 };
+
+/**
+ * The story already open in the page, so it shows before the scripts run;
+ * site-article.js then puts in the full text. Every value must already be escaped HTML.
+ * @param {{id,cat,title,meta,photo,summary,body}} a
+ */
+function fillArticle(html, a) {
+  const fill = (re, value) => { html = html.replace(re, (_, open, close) => open + value + close); };
+  html = html.replace('<div id="article-page" tabindex="-1">', () => `<div id="article-page" tabindex="-1" style="display:block" data-ssr="${a.id}">`);
+  fill(/(<p class="article-cat" id="article-cat">)(<\/p>)/, a.cat);
+  fill(/(<div class="article-topbar-title" id="article-topbar-title">)(<\/div>)/, a.title);
+  fill(/(<h1 class="article-title" id="article-title">)(<\/h1>)/, a.title);
+  fill(/(<div class="article-meta" id="article-meta">)(<\/div>)/, a.meta);
+  fill(/(<div class="article-hero-img" id="article-hero-img">)(<\/div>)/, a.photo);
+  if (a.summary) html = html.replace('<div class="article-summary" id="article-summary" style="display:none"></div>',
+    () => `<div class="article-summary" id="article-summary">${a.summary}</div>`);
+  fill(/(<div class="article-body" id="article-body">)(<\/div>)/, a.body);
+  return html;
+}
 
 /** "Home > section > story", which Google shows above the title. */
 exports.crumbs = list => ({ '@type': 'BreadcrumbList',

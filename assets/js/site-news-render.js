@@ -310,6 +310,7 @@ export function showRoute(opts = { fromHistory: true }) {
   if (id) {
     const art = published().find(n => String(n.id) === id);
     if (art) { openArticle(art, { fromHistory: kind === 'article' }); return; }
+    window.closeArticle?.({ fromHistory: true }); // the page may have come with it open (api/article.js)
     clearCatFilter({ replace: true });
     showToast('هذا الخبر غير متاح');
   }

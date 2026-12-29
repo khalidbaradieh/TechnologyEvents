@@ -98,6 +98,12 @@ const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" 
 exports.text = html => String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')
   .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_, e) => ENTITIES[e]).replace(/\s+/g, ' ').trim();
 
+/** An article's text as escaped headings and paragraphs, shown until the browser puts in the full text. */
+exports.blocks = html => String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+  .split(/(?=<h[2-4][\s>])|<\/h[2-4]>|<\/p>|<\/li>|<\/blockquote>|<br\s*\/?>/i)
+  .map(part => [/^<h[2-4][\s>]/i.test(part), exports.text(part)]).filter(([, t]) => t)
+  .map(([head, t]) => head ? `<h2>${exports.esc(t)}</h2>` : `<p>${exports.esc(t)}</p>`).join('');
+
 exports.siteUrl = req => `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '').replace(/[^\w.:-]/g, '')}`;
 
 /** A web address for the photo; uploaded photos are stored inside the article or the section. */
@@ -121,6 +127,15 @@ exports.preloadPhoto = (src, sizes) => {
   return PHOTO_HOSTS.includes(host)
     ? `<link rel="preload" as="image" fetchpriority="high" imagesizes="${sizes}" imagesrcset="${exports.esc(WIDTHS.map(w => `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=70 ${w}w`).join(', '))}">`
     : `<link rel="preload" as="image" fetchpriority="high" href="${exports.esc(src)}">`;
+};
+
+/** The photo as an <img>, in the same sizes as photoImg (assets/js/site-cards.js). */
+exports.photoTag = (src, sizes, alt) => {
+  let host = ''; try { host = new URL(src).host; } catch (_) { /* our own picture */ }
+  const at = w => `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=70`;
+  return PHOTO_HOSTS.includes(host)
+    ? `<img sizes="${sizes}" srcset="${exports.esc(WIDTHS.map(w => `${at(w)} ${w}w`).join(', '))}" src="${exports.esc(at(828))}" alt="${exports.esc(alt)}" fetchpriority="high">`
+    : `<img src="${exports.esc(src)}" alt="${exports.esc(alt)}" fetchpriority="high">`;
 };
 
 /** When the article was added: its id is that moment. */

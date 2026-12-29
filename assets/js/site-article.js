@@ -169,9 +169,10 @@ function _showBody(article) {
 }
 
 /** The text and the comments come when the story is opened. */
-async function _loadBody(article) {
+async function _loadBody(article, fromServer = false) {
   const body = document.getElementById('article-body');
-  if (article.content === undefined) { body.innerHTML = '<p></p><p></p><p></p>'; body.classList.add('is-loading'); }
+  // fromServer: the page came with this story's text (api/article.js); it stays until the full text comes.
+  if (article.content === undefined) { if (!fromServer) { body.innerHTML = '<p></p><p></p><p></p>'; body.classList.add('is-loading'); } }
   else _showBody(article);
   try {
     const full = await loadStory(article.id);
@@ -179,7 +180,7 @@ async function _loadBody(article) {
     if (article.content !== full.content) { article.content = full.content; _showBody(article); }
     showComments(full.comments);
   } catch (_) {
-    if (window._currentArticle !== article || article.content !== undefined) return;
+    if (window._currentArticle !== article || article.content !== undefined || fromServer) return;
     body.classList.remove('is-loading');
     body.innerHTML = '<p>تعذّر تحميل نص الخبر. تحقق من اتصالك ثم <a href="">أعد تحميل الصفحة</a>.</p>';
   }
@@ -199,6 +200,9 @@ export function refreshOpenArticle() {
 // ─── OPEN ARTICLE ─────────────────────────────────────────────────
 export function openArticle(article, { fromHistory = false } = {}) {
   if (!article) return;
+  const page = document.getElementById('article-page');
+  const fromServer = page.dataset.ssr === String(article.id);
+  delete page.dataset.ssr;
   showHead();
   // Close all-news page if open
   const anp = document.getElementById('all-news-page');
@@ -259,7 +263,7 @@ export function openArticle(article, { fromHistory = false } = {}) {
 
   window._scrollPos     = window.scrollY;
   window._currentArticle = article;
-  if (article.isFooterPage) _showBody(article); else _loadBody(article);
+  if (article.isFooterPage) _showBody(article); else _loadBody(article, fromServer);
 
   // Its own address, for sharing and for the back button
   const _url = article.path || articleUrl(article.id);
@@ -269,9 +273,8 @@ export function openArticle(article, { fromHistory = false } = {}) {
   _updateArticleMetaTags(article);
   if (!article.isFooterPage) { _showViews(article); _incrementArticleViews(article); }
 
-  const page = document.getElementById('article-page');
   page.style.display = 'block';
-  page.scrollTop     = 0;
+  if (!fromServer) page.scrollTop = 0; // someone already reading the page keeps their place
   document.body.style.overflow = 'hidden';
   page.focus({ preventScroll: true });
 
