@@ -154,6 +154,14 @@ body.nav-compact .nav-right { margin-inline-start: auto; }
 .lead.no-photo .lead-text { max-width: 900px; }
 .lead h1, .story h3 { transition: color .25s ease; }
 a.lead:hover h1, .story a:hover h3 { color: var(--hover); }
+/* The text sits on the photo. The fade belongs to the text, so a long title is always readable; same colours in both themes. */
+.lead:has(img) { position: relative; grid-template-columns: 1fr; }
+.lead:has(img) img { position: absolute; inset: 0; height: 100%; max-height: none; }
+.lead:has(img) .lead-text { position: relative; align-self: end; padding: 130px 40px 34px;
+  background: linear-gradient(to top, rgba(3,28,31,.95), rgba(3,28,31,.74) calc(100% - 130px), rgba(3,28,31,0)); }
+.lead:has(img) :is(h1, .lead-excerpt, .cat, .ago) { color: #fff; }
+.lead:has(img) :is(h1, .lead-excerpt) { max-width: 780px; }
+a.lead:has(img):hover h1 { color: #9FE0D3; }
 .lead.skeleton { animation: wait 1.4s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .55; } }
 .is-loading .latest-head, .is-loading .topics, .is-loading .more-title, .is-loading .more-row { visibility: hidden; }
@@ -491,9 +499,13 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   #breaking-bar.visible { padding-inline: 18px 6px; }
   #site-ticker { padding-inline: 18px; gap: 12px; }
 
-  .lead { grid-template-columns: 1fr; margin-inline: -18px; min-height: 0; }
-  .lead img { height: 240px; }
+  .lead { grid-template-columns: 1fr; margin-inline: -18px; min-height: min(var(--hero-height, 500px), 400px); }
   .lead-text { padding: 22px 18px 30px; }
+  .lead:has(img) .lead-text { padding: 100px 18px 22px;
+    background: linear-gradient(to top, rgba(3,28,31,.95), rgba(3,28,31,.74) calc(100% - 100px), rgba(3,28,31,0)); }
+  .lead:has(img) h1 { font-size: 23px; }
+  .lead:has(img) .story-cat { font-size: 13px; margin-bottom: 6px; }
+  .lead:has(img) .lead-excerpt { margin-top: 10px; font-size: 15px; line-height: 1.7; -webkit-line-clamp: 2; }
   .lead.no-photo { min-height: 0; }
   #site-hero { padding-top: 0; }
   .latest-head { margin: 34px 0 14px; }
