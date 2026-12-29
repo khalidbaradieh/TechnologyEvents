@@ -53,6 +53,10 @@
         <a class="nav-item active" onclick="showPage('analytics', this)" data-page="analytics">
           إحصائيات المحتوى
         </a>
+        <a class="nav-item" onclick="showPage('inbox', this)" data-page="inbox">
+          صندوق الرسائل
+          <span class="nav-badge" id="inbox-unread-badge" style="display:none;background:var(--red);color:white">0</span>
+        </a>
 
         <a class="nav-item rbac-hidden" onclick="showPage('overview', this)" data-page="overview">
           نظرة عامة
@@ -114,10 +118,6 @@
         <a class="nav-item" onclick="showPage('comments', this)" data-page="comments">
           التعليقات
           <span class="nav-badge" id="comments-badge" style="display:none;background:var(--red);color:white">0</span>
-        </a>
-        <a class="nav-item" onclick="showPage('inbox', this)" data-page="inbox">
-          صندوق الرسائل
-          <span class="nav-badge" id="inbox-unread-badge" style="display:none;background:var(--red);color:white">0</span>
         </a>
 
         <div class="nav-section-title">الإدارة</div>
