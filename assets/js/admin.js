@@ -3779,7 +3779,43 @@ function rteCmd(cmd, val) {
   document.execCommand(cmd, false, val||null);
 }
 function rteGetContent() { return document.getElementById('rte-editor')?.innerHTML || ''; }
-function rteSetContent(v) { const el=document.getElementById('rte-editor'); if(el) el.innerHTML=cleanHtml(v); }
+function rteSetContent(v) { textModeOff('rte-editor'); const el=document.getElementById('rte-editor'); if(el) el.innerHTML=cleanHtml(v); }
+
+// ─── Plain-text mode for the two rich boxes ────────────────────
+// A <textarea> stands in for the rich box, so the text can be typed or
+// pasted as plain text or HTML, also by tools that fill form fields.
+// Every change goes through cleanHtml into the rich box, which is still
+// what gets saved.
+const plainToHtml = s => /<[a-z!][^>]*>/i.test(s) ? s
+  : s.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+     .map(p => `<p>${escHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
+function textModeOff(editorId) {
+  const ta = document.getElementById(editorId + '-text'), ed = document.getElementById(editorId);
+  if (!ta || ta.hidden) return;
+  ta.hidden = true; ed.hidden = false;
+  document.querySelector(`[data-text-mode="${editorId}"]`)?.setAttribute('aria-pressed', 'false');
+}
+function toggleTextMode(editorId) {
+  const ed = document.getElementById(editorId); if (!ed) return;
+  let ta = document.getElementById(editorId + '-text');
+  if (ta && !ta.hidden) { textModeOff(editorId); ed.focus(); return; }
+  if (!ta) {
+    ta = document.createElement('textarea');
+    ta.id = editorId + '-text';
+    ta.className = 'form-textarea rte-text';
+    ta.dir = 'rtl';
+    ta.setAttribute('aria-labelledby', ed.getAttribute('aria-labelledby') || '');
+    ta.placeholder = 'اكتب النص هنا. اترك سطراً فارغاً بين الفقرات، أو الصق HTML.';
+    ta.addEventListener('input', () => { ed.innerHTML = cleanHtml(plainToHtml(ta.value)); });
+    ed.after(ta);
+  }
+  ta.value = ed.innerHTML;
+  ed.hidden = true; ta.hidden = false;
+  document.querySelector(`[data-text-mode="${editorId}"]`)?.setAttribute('aria-pressed', 'true');
+  ta.focus();
+}
+window.toggleTextMode = toggleTextMode;
+window.rteSetContent = rteSetContent;
 
 // ─── Excerpt (ملخص الخبر) mini RTE ─────────────────────────────
 function excerptRteCmd(cmd, val) {
@@ -3789,6 +3825,7 @@ function excerptRteCmd(cmd, val) {
 }
 function excerptGetContent() { return document.getElementById('n-excerpt-editor')?.innerHTML || ''; }
 function excerptSetContent(v) {
+  textModeOff('n-excerpt-editor');
   const ed = document.getElementById('n-excerpt-editor');
   if (ed) ed.innerHTML = cleanHtml(v);
 }

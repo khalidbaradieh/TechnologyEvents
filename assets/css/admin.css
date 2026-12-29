@@ -805,6 +805,10 @@
     min-width: 28px;
   }
   .rte-btn:hover { background: var(--dark-4); color: var(--text); border-color: var(--border); }
+  .rte-btn[aria-pressed="true"] { background: var(--dark-4); color: var(--text); border-color: var(--border); }
+  #rte-editor[hidden], #n-excerpt-editor[hidden] { display: none; }
+  .rte-text { display: block; width: 100%; min-height: 180px; border-radius: 0 0 10px 10px; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.7; }
+  #n-excerpt-editor-text { min-height: 90px; }
   .rte-select {
     background: var(--dark-3);
     border: 1px solid var(--border-dim);

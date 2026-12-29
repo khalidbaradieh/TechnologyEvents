@@ -1389,6 +1389,8 @@
           <button type="button" class="rte-btn" onclick="excerptRteCmd('justifyLeft')" title="محاذاة يسار">⇤</button>
           <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
           <button type="button" class="rte-btn" onclick="excerptRteCmd('removeFormat')" title="مسح التنسيق">✕</button>
+          <div style="margin-right:auto"></div>
+          <button type="button" class="rte-btn" data-text-mode="n-excerpt-editor" aria-pressed="false" onclick="toggleTextMode('n-excerpt-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
         </div>
         <div id="n-excerpt-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-excerpt-label"
              style="min-height:70px;max-height:180px;overflow:auto;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:12px 14px;font-family:inherit;font-size:13px;line-height:1.6;color:var(--text);outline:none;direction:rtl"
@@ -1436,7 +1438,8 @@
           <button type="button" class="rte-btn" onclick="rteInsertVideo()" title="فيديو يوتيوب">▶</button>
           <button type="button" class="rte-btn" onclick="rteInsertDivider()" title="خط فاصل">—</button>
           <div style="margin-right:auto"></div>
-          <button type="button" class="rte-btn" onclick="document.getElementById('rte-editor').innerHTML=''" title="مسح الكل" style="color:var(--red)">✕</button>
+          <button type="button" class="rte-btn" data-text-mode="rte-editor" aria-pressed="false" onclick="toggleTextMode('rte-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
+          <button type="button" class="rte-btn" onclick="rteSetContent('')" title="مسح الكل" style="color:var(--red)">✕</button>
         </div>
         <div id="rte-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-content-label"
           style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:14px 16px;min-height:180px;color:var(--text);font-family:inherit;font-size:14px;line-height:1.8;outline:none;direction:rtl;text-align:right"
