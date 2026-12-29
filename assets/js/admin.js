@@ -77,20 +77,47 @@ function _readStory(d) {
   return n;
 }
 
+// ── Other panel tabs ─────────────────────────────────────────────
+// A story saved or deleted in one tab is read again in the others, so a story
+// written in its own tab («فتح في تبويب جديد») shows here as soon as it is saved.
+const _newsChannel   = 'BroadcastChannel' in window ? new BroadcastChannel('atq-news') : null;
+const _pendingWrites = new Set(); // story writes still on their way to the database
+_newsChannel?.addEventListener('message', async ({ data }) => {
+  const id = Number(data?.id);
+  if (!id) return;
+  let d, latest, breaking;
+  try { [d, latest, breaking] = await Promise.all([getDoc(_newsDoc(id)), _fbGetSetting(DB.S.LATEST), _fbGetSetting(DB.S.BREAKING)]); }
+  catch (_) { return; } // seen at the next reload
+  const i = newsData.findIndex(n => n.id === id);
+  if (d.exists() && d.data()?.title) { const n = _readStory(d); if (i < 0) newsData.unshift(n); else newsData[i] = n; }
+  else if (i >= 0) newsData.splice(i, 1);
+  // The other tab may have put the story in the ticker or the breaking bar
+  if (latest?.items)   latestData   = latest.items;
+  if (breaking?.items) breakingData = breaking.items;
+  try { localStorage.setItem(STORE.NEWS, JSON.stringify(newsData)); } catch (_) {}
+  filterNews(); renderLatest(); renderBreaking();
+  _updateApprovalBadge();
+  if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue();
+  renderNotices();
+});
+
 // Save one news article doc: news/{id}
 async function _fbSetNews(item) {
   try {
     const d = JSON.parse(JSON.stringify(item)); // strip undefined values
     if (!d.id) return;
-    await setDoc(_newsDoc(d.id), d);
+    const write = setDoc(_newsDoc(d.id), d);
+    _pendingWrites.add(write);
+    await write.finally(() => _pendingWrites.delete(write));
     siteChanged();
+    _newsChannel?.postMessage({ id: Number(d.id) });
     return true;
   } catch(e) { _fbWriteFailed('setNews', e); return false; }
 }
 
 // Delete one news article doc: news/{id}
 async function _fbDelNews(id) {
-  try { await deleteDoc(_newsDoc(id)); siteChanged(); }
+  try { await deleteDoc(_newsDoc(id)); siteChanged(); _newsChannel?.postMessage({ id: Number(id) }); }
   catch(e) { _fbWriteFailed('delNews', e); }
 }
 
@@ -176,7 +203,7 @@ function loadAll() {
   // Members cached from the last visit; refreshed from Firestore below
   try { _mergeMembers(JSON.parse(localStorage.getItem(STORE.EDITORS) || '[]')); } catch(_) {}
   // Then refresh from Firestore (authoritative source)
-  _loadAllFromFirestore();
+  _loadAllFromFirestore().then(_openComposeFromAddress);
 }
 
 function _mergeMembers(list) {
@@ -3771,7 +3798,60 @@ function toggleAdminTheme() {
 
 // ─── MODALS ───────────────────────────────────────────────────
 function openModal(id)  { const el=document.getElementById(id); if(el) el.classList.add('open'); }
-function closeModal(id) { const el=document.getElementById(id); if(el) el.classList.remove('open'); }
+function closeModal(id) {
+  const el=document.getElementById(id); if(el) el.classList.remove('open');
+  if (id === 'news-modal' && document.body.classList.contains('compose-tab')) _leaveCompose();
+}
+
+// ── Writing a story in its own tab ──────────────────────────────
+// «فتح في تبويب جديد» opens the panel at ?compose=new (or ?compose=<story id>) with the
+// story form filling the tab, and what was already written carried over. Saving there
+// saves as usual; the first tab reads the story again (_newsChannel above).
+function popOutStory() {
+  if (_review) { showToast('تُراجَع مقالة القارئ في هذه النافذة'); return; }
+  const id  = document.getElementById('news-edit-id').value || 'new';
+  const key = 'atq_compose_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  try {
+    localStorage.setItem(key, JSON.stringify({ title: document.getElementById('n-title').value, excerpt: excerptGetContent(), content: rteGetContent() }));
+  } catch (_) { /* the new tab opens with the saved text only */ }
+  const tab = window.open(`/admin.html?compose=${encodeURIComponent(id)}&h=${key}`, '_blank');
+  if (!tab) { localStorage.removeItem(key); showToast('اسمح للمتصفح بفتح النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة'); return; }
+  closeModal('news-modal'); // the story is written in the new tab now
+}
+window.popOutStory = popOutStory;
+
+/** In the tab opened by popOutStory: open the form once the stories have loaded. */
+function _openComposeFromAddress() {
+  const p = new URLSearchParams(location.search), id = p.get('compose'), key = p.get('h') || '';
+  if (!id) return;
+  let carried = null;
+  if (/^atq_compose_\w+$/.test(key)) {
+    try { carried = JSON.parse(localStorage.getItem(key)); } catch (_) { /* nothing carried */ }
+    localStorage.removeItem(key);
+  }
+  history.replaceState(null, '', `/admin.html?compose=${encodeURIComponent(id)}`); // a reload opens the story again, without the carried text
+  const story = id !== 'new' && newsData.find(n => String(n.id) === id);
+  if (story) { if (!_canEditArticle(story)) { showToast(_whyLocked(story)); return; } }
+  else if (!_hasPerm('add_articles')) { showToast('ليس لديك صلاحية إضافة الأخبار'); return; }
+  document.body.classList.add('compose-tab');
+  document.title = (story ? 'تعديل: ' + story.title : 'خبر جديد') + ' — لوحة التحكم';
+  if (story) editNews(story.id); else { resetNewsForm(); openModal('news-modal'); }
+  if (carried) {
+    if (carried.title) document.getElementById('n-title').value = carried.title;
+    if (carried.excerpt) excerptSetContent(carried.excerpt);
+    if (carried.content) rteSetContent(carried.content);
+  }
+  document.getElementById('n-title').focus();
+}
+
+/** The form closed in its own tab: wait until the story has reached the database, then close the tab. */
+async function _leaveCompose() {
+  document.body.classList.remove('compose-tab');
+  document.title = 'لوحة التحكم';
+  history.replaceState(null, '', '/admin.html');
+  if (_pendingWrites.size) { showToast('جارٍ الحفظ…'); await Promise.allSettled([..._pendingWrites]); }
+  window.close(); // only works for a tab the panel opened; otherwise the panel stays here
+}
 
 document.querySelectorAll('.modal-overlay').forEach(m => {
   m.addEventListener('click', e => { if (e.target===m) m.classList.remove('open'); });

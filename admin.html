@@ -1335,7 +1335,8 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="news-modal-title">إضافة خبر جديد</div>
-      <button class="modal-close" onclick="closeModal('news-modal')">✕</button>
+      <button type="button" class="btn-secondary pop-out-btn" onclick="popOutStory()" title="الكتابة في تبويب كامل؛ يُحفظ الخبر هنا في لوحة التحكم">فتح في تبويب جديد ↗</button>
+      <button class="modal-close" onclick="closeModal('news-modal')" aria-label="إغلاق">✕</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="news-edit-id">

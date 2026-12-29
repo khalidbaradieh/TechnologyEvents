@@ -1096,3 +1096,13 @@ td .flow-btn { padding: 4px 8px; }
 .flow-who { margin-inline-start: 6px; font-size: 12px; color: var(--text-dim); }
 .flow-title { display: block; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
 .flow-title:hover { text-decoration: underline; }
+
+/* ── A story written in its own tab (popOutStory in admin.js) ── */
+.pop-out-btn { margin-inline-start: auto; margin-inline-end: 10px; padding: 6px 12px; font-size: 12px; }
+body.compose-tab .pop-out-btn { display: none; }
+body.compose-tab #news-modal { padding: 0; background: var(--dark); z-index: 1000; }
+body.compose-tab #news-modal .modal { max-width: none; max-height: none; height: 100vh; border: 0; border-radius: 0; animation: none; display: flex; flex-direction: column; }
+body.compose-tab #news-modal .modal-body { flex: 1; width: 100%; max-width: 1000px; margin-inline: auto; }
+body.compose-tab #news-modal .modal-foot { position: sticky; bottom: 0; background: var(--dark-2); }
+body.compose-tab #rte-editor, body.compose-tab #rte-editor-text { min-height: 60vh !important; }
+body.compose-tab #n-excerpt-editor, body.compose-tab #n-excerpt-editor-text { min-height: 120px; }
