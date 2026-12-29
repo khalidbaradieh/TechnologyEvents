@@ -25,10 +25,23 @@ let _storyDays = [], _period = 7, _loaded = 0, _stops = [], _run = 0;
 export function initVisitStats(host) { _host = host; }
 
 // ── Reads of each story (also shown in the news table) ────────────
-export async function loadReadCounts() {
+// Kept in this browser for half an hour, since reading them costs one database read a story.
+const READS = 'atq_reads', READS_MS = 30 * 60e3, DAYS = 'atq_story_days';
+const _kept = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } };
+const _keep = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) { /* read again next time */ } };
+let _asking = null;
+/** The panel and its statistics page both ask on opening: one reading serves both. */
+export function loadReadCounts() {
+  _asking ??= _readCounts().finally(() => { _asking = null; });
+  return _asking;
+}
+async function _readCounts() {
+  const kept = _kept(READS), age = Date.now() - kept?.at;
+  if (age >= 0 && age < READS_MS) { _reads = kept.reads; return; }
   try {
     const snap = await getDocs(collection(db, 'views'));
     _reads = Object.fromEntries(snap.docs.map(d => [d.id, Number(d.data().count) || 0]));
+    _keep(READS, { at: Date.now(), reads: _reads });
   } catch (e) { console.warn('[Stats] reads:', e); }
 }
 export const readCount = id => _reads[id] || 0;
@@ -77,10 +90,16 @@ async function _loadPeriod(run) {
     if (run !== _run) return;
     snap.docs.forEach(d => _days.set(Number(d.id), d.data()));
   }
-  const reads = await getDocs(query(collection(db, 'stats_reads'), where('day', '>=', from)));
+  // Days that ended do not change: only those since the last look are read again
+  const kept = _kept(DAYS), today = statsDay(), use = kept && kept.from <= from && kept.upto <= today;
+  const since = use ? kept.upto - 1 : from; // a day more, for the minute around midnight
+  const reads = await getDocs(query(collection(db, 'stats_reads'), where('day', '>=', since)));
   if (run !== _run) return;
   _loaded = Math.max(_loaded, _period);
-  _storyDays = reads.docs.map(d => ({ story: d.id.split('_')[1], day: d.data().day, count: d.data().count }));
+  _storyDays = [...(use ? kept.rows.filter(r => r.day < since) : []),
+    ...reads.docs.map(d => ({ story: d.id.split('_')[1], day: d.data().day, count: d.data().count }))];
+  const first = Math.max(use ? kept.from : from, today - 90);
+  _keep(DAYS, { from: first, upto: today, rows: _storyDays.filter(r => r.day >= first) });
 }
 
 let _totalsTimer;

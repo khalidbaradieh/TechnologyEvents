@@ -508,15 +508,16 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .lead-text { padding: 22px 18px 30px; }
   .lead:has(img) .lead-text { padding: 100px 18px 22px;
     background: linear-gradient(to top, rgba(3,28,31,.95), rgba(3,28,31,.74) calc(100% - 100px), rgba(3,28,31,0)); }
-  .lead:has(img) h1 { font-size: 23px; }
+  .lead h1, .lead:has(img) h1 { font-size: clamp(23px, 6.7vw, 26px); } /* the largest title on the page */
   .lead:has(img) .story-cat { font-size: 13px; margin-bottom: 6px; }
   .lead:has(img) .lead-excerpt { margin-top: 10px; font-size: 15px; line-height: 1.7; -webkit-line-clamp: 2; }
   .lead.no-photo { min-height: 0; }
   #site-hero { padding-top: 0; }
   .latest-head { margin: 34px 0 14px; }
+  .latest-head h2 { font-size: 22px; }
   .latest-list { grid-template-columns: 1fr; gap: 28px; }
   .story-r img { height: 200px; }
-  .story-r h3 { font-size: 19px; }
+  .story-r h3 { font-size: 18px; }
   .story-r.no-photo a { padding: 18px 18px 22px; }
   .topics { display: block; padding-top: 32px; }
   .topics-label { display: block; margin-bottom: 8px; }

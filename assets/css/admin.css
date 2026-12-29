@@ -311,8 +311,17 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    min-width: 0;
+    height: 100vh;
+    overflow-y: auto;
+    outline: none;
   }
+  /* The page and the side panel scroll separately, each with its bar on its right:
+     in a right-to-left box the bar would be on the left. */
+  .main, .sidebar { direction: ltr; }
+  .main > *, .sidebar > * { direction: rtl; }
+  .main { scrollbar-color: color-mix(in srgb, var(--text-dim) 60%, transparent) transparent; }
+  .sidebar { scrollbar-color: rgba(255,255,255,.4) transparent; }
 
   /* TOPBAR */
   .topbar {
@@ -1177,3 +1186,13 @@ body.compose-tab #n-excerpt-editor, body.compose-tab #n-excerpt-editor-text { mi
 .push-card b { color: var(--text); }
 .push-card .push-off { display: block; margin-top: 6px; color: var(--warning, #b45309); font-weight: 600; }
 .push-card .push-off[hidden] { display: none; }
+
+/* ── The list of stories: weeks, and the story in the banner ── */
+.week-row td { padding: 0; background: color-mix(in srgb, var(--brand) 6%, transparent); border-bottom: 1px solid var(--border-dim); }
+.week-row button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 20px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; text-align: start; cursor: pointer; }
+.week-row button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.week-row svg { transition: transform .2s; }
+.week-row [aria-expanded="false"] svg { transform: rotate(90deg); }
+.week-row small { color: var(--text-dim); font-size: 12px; font-weight: 400; }
+.in-banner { color: #7DB4FF; font-size: 12px; margin-left: 6px; white-space: nowrap; }
+body.light .in-banner { color: #1D5FBF; }

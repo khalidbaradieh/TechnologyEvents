@@ -1,7 +1,8 @@
 // api/page.js — The home page, sections, authors, the all-news page and the footer pages,
 // each at its own address with its own title and description.
 
-const { listNews, getSettings, esc, text, siteUrl, sectionPath, photoUrl, preloadPhoto } = require('./_news.js');
+const { getSettings, esc, text, siteUrl, sectionPath, photoUrl, preloadPhoto } = require('./_news.js');
+const { snapshot } = require('./_snapshot.js');
 const { render, notFound, plain, crumbs, pages } = require('./_page.js');
 
 const same = v => String(v || '').trim().replace(/[أإ]/g, 'ا');
@@ -19,7 +20,7 @@ module.exports = async function handler(req, res) {
 
   try {
     if (kind === 'home') {
-      const [{ items = [] }, news] = await Promise.all([getSettings('cats'), listNews()]);
+      const { cats: items, news } = await snapshot(req);
       const front = news.filter(n => !n.fromReader || n.pin);
       const lead = front.find(n => n.pin === 'hero') || front.find(n => n.pin !== 'latest') || front[0]; // as in site-news-render.js
       return render(res, {
@@ -29,16 +30,16 @@ module.exports = async function handler(req, res) {
       });
     }
     if (kind === 'section') {
-      const [{ items = [] }, news] = await Promise.all([getSettings('cats'), listNews()]);
+      const { cats: items, news } = await snapshot(req);
       const cat = items.find(c => c.slug === id) || items.find(c => c.name === id);
       if (!cat) return notFound(res);
       return list(cat.name, `آخر أخبار ${cat.name}${cat.desc && !cat.desc.includes(cat.name) ? `: ${cat.desc}` : ''} من العلوم والتقنية.`, sectionPath(items, cat.name), news.filter(n => n.cat === cat.name));
     }
     if (kind === 'author') {
-      const news = (await listNews()).filter(n => n.author === id && n.showAuthor !== false);
+      const news = (await snapshot(req)).news.filter(n => n.author === id && n.showAuthor !== false);
       return news.length ? list(`أخبار ${id}`, `كل ما كتبه ${id} في العلوم والتقنية.`, `/author/${encodeURIComponent(id)}`, news) : notFound(res);
     }
-    if (kind === 'latest') return list('كل الأخبار', 'كل أخبار العلوم والتقنية، الأحدث أولاً.', '/latest', await listNews());
+    if (kind === 'latest') return list('كل الأخبار', 'كل أخبار العلوم والتقنية، الأحدث أولاً.', '/latest', (await snapshot(req)).news);
 
     // Footer pages. Text written in the panel comes before the starting text.
     const known = pages()[id], s = await getSettings('site');

@@ -5,7 +5,6 @@ const REST = process.env.FIRESTORE_REST || 'https://firestore.googleapis.com';
 const DOCS = `${REST}/v1/projects/${process.env.FIRESTORE_PROJECT || 'techevents-9c954'}/databases/(default)/documents`;
 // The statuses the database rules let visitors read.
 const STATUSES = ['منشور', 'مجدول - تم النشر', 'مجدول'];
-const FIELDS   = ['id', 'title', 'excerpt', 'cat', 'author', 'showAuthor', 'status', 'scheduledAt', 'thumbnail', 'updatedAt', 'tags', 'pin', 'fromReader'];
 
 function decode(v) {
   if ('integerValue' in v) return Number(v.integerValue);
@@ -34,21 +33,17 @@ async function run(structuredQuery) {
 }
 
 /** Stories visitors may read, scheduled ones included. */
-function query(extra, fields) {
+function query(extra) {
   const statusFilter = { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN',
     value: { arrayValue: { values: STATUSES.map(s => ({ stringValue: s })) } } } };
   return run({
     from: [{ collectionId: 'news' }],
     where: extra ? { compositeFilter: { op: 'AND', filters: [extra, statusFilter] } } : statusFilter,
-    ...(fields && { select: { fields: fields.map(fieldPath => ({ fieldPath })) } }),
   });
 }
 const byNewest = (a, b) => Number(b.id) - Number(a.id);
 
-/** Every public article, newest first, without the full text. */
-exports.listNews = async () => (await query(null, FIELDS)).filter(isPublic).sort(byNewest);
-
-/** The same with every field, and when the next scheduled story is due. */
+/** Every public article, newest first, and when the next scheduled story is due. Used by _snapshot.js only. */
 exports.listAll = async () => {
   const all = await query(null), times = all.filter(n => !isPublic(n)).map(due).filter(t => t > Date.now());
   return { shown: all.filter(isPublic).sort(byNewest), next: times.length ? Math.min(...times) : 0 };
@@ -110,7 +105,9 @@ exports.siteUrl = req => `https://${String(req.headers['x-forwarded-host'] || re
 exports.photoUrl = (n, site, cats) => {
   if (/^https?:\/\//.test(n.thumbnail || '')) return n.thumbnail;
   if (/^data:image\//.test(n.thumbnail || '')) return `${site}/article-image/${n.id}`;
+  if (/^\/article-image\//.test(n.thumbnail || '')) return site + n.thumbnail; // already an address (_snapshot.js)
   const cat = cats.find(c => c.name === n.cat);
+  if (/^\/section-image\//.test(cat?.photo || '')) return site + cat.photo;
   if (/^https?:\/\//.test(cat?.photo || '')) return cat.photo;
   if (/^data:image\//.test(cat?.photo || '')) return `${site}/section-image/${encodeURIComponent(cat.id)}`;
   const key = DRAWN[cat?.slug] ? cat.slug : Object.keys(DRAWN).find(k => DRAWN[k] === n.cat) || 'general';

@@ -27,7 +27,8 @@ import { defaultPhoto } from '/modules/photos.js';
 import { auth, listMembers, buildSession, watchMembership, watchSignOut, signOutMember } from '/modules/auth.js';
 import { openSession, isSessionValid, goToLogin } from '/modules/session.js';
 import { LOGIN_DEFAULTS, cleanLoginText } from '/modules/login-text.js';
-import { siteChanged } from '/modules/rev.js';
+import { siteChanged, changeComing, lastChange, sendOwedNote } from '/modules/rev.js';
+import { storiesAt, keepStories, storySaved, copyFollows } from '/assets/js/admin-copy.js';
 import { storyDate } from '/modules/helpers.js';
 import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, getCountFromServer, writeBatch, where }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -107,11 +108,13 @@ async function _fbSetNews(item) {
   try {
     const d = JSON.parse(JSON.stringify(item)); // strip undefined values
     if (!d.id) return;
+    changeComing();
     const write = setDoc(_newsDoc(d.id), d);
     _pendingWrites.add(write);
     await write.finally(() => _pendingWrites.delete(write));
     _lastNewsWriteOk = true;
-    siteChanged();
+    storySaved(_newsDoc(d.id).id, d);
+    siteChanged(copyFollows);
     _newsChannel?.postMessage({ id: Number(d.id) });
     return true;
   } catch(e) { _lastNewsWriteOk = false; _fbWriteFailed('setNews', e); return false; }
@@ -119,13 +122,13 @@ async function _fbSetNews(item) {
 
 // Delete one news article doc: news/{id}
 async function _fbDelNews(id) {
-  try { await deleteDoc(_newsDoc(id)); siteChanged(); _newsChannel?.postMessage({ id: Number(id) }); }
+  try { changeComing(); await deleteDoc(_newsDoc(id)); storySaved(_newsDoc(id).id, null); siteChanged(copyFollows); _newsChannel?.postMessage({ id: Number(id) }); }
   catch(e) { _fbWriteFailed('delNews', e); }
 }
 
 // Save a settings document: settings/{key}
 async function _fbSetSetting(key, data) {
-  try { await setDoc(doc(_db, DB.SETTINGS, key), data); siteChanged(); }
+  try { await setDoc(doc(_db, DB.SETTINGS, key), data); siteChanged(copyFollows); }
   catch(e) { _fbWriteFailed('setSetting ' + key, e); }
 }
 
@@ -143,7 +146,7 @@ let _siteSettingsCache = {};
 // Writes only the changed settings, so a second open panel cannot undo them
 async function _fbUpdateSite(updates) {
   Object.assign(_siteSettingsCache, updates);
-  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); siteChanged(); }
+  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); siteChanged(copyFollows); }
   catch(e) { _fbWriteFailed('setSetting site', e); }
 }
 
@@ -235,11 +238,17 @@ async function _refreshRoles() {
 async function _loadAllFromFirestore() {
   try {
     await Promise.all([_refreshMembers(), loadReadCounts()]);
-    // Load news collection
-    const newsSnap = await getDocs(collection(_db, DB.NEWS));
+    // Load the stories: from this browser's copy when nothing changed since
+    await sendOwedNote();
+    const rev = await lastChange().catch(() => 0);
+    let docs = await storiesAt(rev);
+    if (!docs) {
+      docs = (await getDocs(collection(_db, DB.NEWS))).docs.map(d => [d.id, d.data()]);
+      keepStories(rev, docs);
+    }
     const fbNews = [];
     _newsDocs.clear();
-    newsSnap.forEach(d => { if (d.data()?.title) fbNews.push(_readStory(d)); });
+    docs.forEach(([id, story]) => { if (story?.title) fbNews.push(_readStory({ id, data: () => story })); });
     fbNews.sort((a,b) => Number(b.id||0) - Number(a.id||0));
     if (fbNews.length) {
       newsData = fbNews;
@@ -701,6 +710,7 @@ function _currentAllowedCats() {
 
 // ─── INIT ─────────────────────────────────────────────────────
 function initDashboard() {
+  document.querySelector('.main').focus({ preventScroll: true }); // so the keyboard scrolls the page at once
   loadAll();
   refreshNewsCatDropdown();
   renderCats();
@@ -842,6 +852,34 @@ function showNewsSubTab(tab) {
 }
 
 // ─── NEWS TABLE ───────────────────────────────────────────────
+// The list is grouped by week, Sunday to Saturday. Weeks closed here stay closed until the page is reloaded.
+const _closedWeeks = new Set();
+/** The Sunday a story's week began, as a number; 0 without a date. */
+function _weekStart(n) {
+  const day = storyDate(n);
+  if (!day) return 0;
+  const d = new Date(day[0], day[1] - 1, day[2]);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();
+}
+function _weekLabel(start) {
+  if (!start) return 'بدون تاريخ';
+  const first = new Date(start), last = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 6);
+  const show = d => `<bdi dir="ltr">${[d.getDate(), d.getMonth() + 1, d.getFullYear()].map(x => String(x).padStart(2, '0')).join('/')}</bdi>`;
+  return `${show(first)} - ${show(last)}`;
+}
+window.toggleNewsWeek = start => {
+  _closedWeeks[_closedWeeks.has(start) ? 'delete' : 'add'](start);
+  filterNews();
+  document.querySelector(`.week-row button[onclick="toggleNewsWeek(${start})"]`)?.focus({ preventScroll: true });
+};
+
+/** The story readers see in the banner now. Same rule as _homeOrder in site-news-render.js. */
+function _bannerStory() {
+  const out = newsData.filter(n => (hasStatus(n, 'منشور') || n.status === 'مجدول - تم النشر')
+    && (!n.fromReader || n.pin)).sort((a, b) => b.id - a.id);
+  return out.find(n => n.pin === 'hero') || out.find(n => n.pin !== 'latest') || out[0];
+}
+
 function renderNewsTable(data) {
   const tbody = document.getElementById('news-tbody');
   const emptyState = document.getElementById('news-empty-state');
@@ -876,26 +914,14 @@ function renderNewsTable(data) {
   const latestTitles   = new Set(latestData.map(l=>l.text));
   const breakingTitles = new Set(breakingData.map(b=>b.text));
 
-  // Group news by week
-  function getWeekLabel(n) {
-    const day = storyDate(n);
-    if (!day) return 'بدون تاريخ';
-    const d = new Date(day[0], day[1] - 1, day[2]);
-    const now = new Date();
-    const diffDays = Math.floor((now - d) / 86400000);
-    if (diffDays < 7)  return 'هذا الأسبوع';
-    if (diffDays < 14) return 'الأسبوع الماضي';
-    if (diffDays < 21) return 'منذ أسبوعين';
-    if (diffDays < 30) return 'منذ 3 أسابيع';
-    const mo = d.toLocaleDateString('ar-EG', {month:'long', year:'numeric'});
-    return mo + '';
-  }
-  const grouped = {};
+  // Newest week first; stories without a date go last
+  const weeks = new Map();
   data.forEach(n => {
-    const wk = getWeekLabel(n);
-    if (!grouped[wk]) grouped[wk] = [];
-    grouped[wk].push(n);
+    const start = _weekStart(n);
+    if (!weeks.has(start)) weeks.set(start, []);
+    weeks.get(start).push(n);
   });
+  const banner = _bannerStory();
 
   const _canTicker   = _hasPerm('manage_ticker');
   const _canBreak    = _hasPerm('manage_breaking');
@@ -903,14 +929,19 @@ function renderNewsTable(data) {
   const _canComments = _hasPerm('publish_articles') || _hasPerm('approve_articles');
 
   let html = '';
-  Object.entries(grouped).forEach(([week, items]) => {
-    html += `<tr><td colspan="9" style="background:color-mix(in srgb,var(--brand) 6%,transparent);padding:8px 20px;font-size:12px;font-weight:700;color:var(--brand);border-bottom:1px solid var(--border-dim)">${escHtml(week)} — ${escHtml(items.length)} أخبار</td></tr>`;
+  [...weeks].sort((a, b) => b[0] - a[0]).forEach(([start, items]) => {
+    const open = !_closedWeeks.has(start);
+    html += `<tr class="week-row"><td colspan="9"><button type="button" aria-expanded="${open}" onclick="toggleNewsWeek(${start})">
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1 3h10L6 10z" fill="currentColor"/></svg>
+      <span>${_weekLabel(start)}</span><small>عدد الأخبار: ${items.length}</small></button></td></tr>`;
+    if (!open) return;
 
     html += items.map(n => {
       const badge = n.priority==='عاجل'
         ? '<span style="color:var(--red);font-size:12px;margin-left:4px">● عاجل</span>'
         : '';
-      const place = [n.pin === 'hero' && 'مثبّت في البانر', n.pin === 'latest' && 'مثبّت في آخر الأخبار', ...markedListNames(n)]
+      const inBanner = n === banner ? `<span class="in-banner">● ${n.pin === 'hero' ? 'مثبّت في البانر' : 'في البانر'}</span>` : '';
+      const place = [n.pin === 'latest' && 'مثبّت في آخر الأخبار', ...markedListNames(n)]
         .filter(Boolean).map(t => `<span style="color:var(--brand);font-size:12px;margin-left:6px">${t}</span>`).join('');
 
       // What readers see now, and who brought the story here (admin-workflow.js)
@@ -946,7 +977,7 @@ function renderNewsTable(data) {
       return `<tr>
         <td class="tick-cell"><input type="checkbox" value="${toNum(n.id)}" aria-label="تحديد: ${escHtml(n.title)}" ${_picked.has(toNum(n.id)) ? 'checked' : ''} onchange="pickNews(this)"></td>
         <td>
-          <div class="td-title">${badge}${place}${escHtml(n.title)}</div>
+          <div class="td-title">${badge}${inBanner}${place}${escHtml(n.title)}</div>
           <div class="flow-by">${statusLine(n)}</div>
         </td>
         <td>${escHtml(n.cat)}</td>

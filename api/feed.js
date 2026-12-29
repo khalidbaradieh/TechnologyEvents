@@ -1,7 +1,8 @@
 // api/feed.js — /rss.xml, /sitemap.xml and /news-sitemap.xml (Google News),
 // always up to date.
 
-const { listNews, getSettings, esc, text, siteUrl, photoUrl, addedAt, sectionPath } = require('./_news.js');
+const { esc, text, siteUrl, photoUrl, addedAt, sectionPath } = require('./_news.js');
+const { snapshot } = require('./_snapshot.js');
 const { pages } = require('./_page.js');
 
 const NAME = 'العلوم والتقنية';
@@ -9,11 +10,11 @@ const NAME = 'العلوم والتقنية';
 module.exports = async function handler(req, res) {
   let news, cats;
   try {
-    [news, { items: cats = [] }] = await Promise.all([listNews(), getSettings('cats')]);
+    ({ news, cats } = await snapshot(req));
   } catch (err) {
     console.error('[feed]', err.message);
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(503).send('Temporarily unavailable');
+    return res.status(500).send('Temporarily unavailable');
   }
   const site  = siteUrl(req);
   const own   = news.filter(n => /^\d+$/.test(String(n.id)));
@@ -44,6 +45,6 @@ ${own.slice(0, 30).map(n => `<item><title>${esc(text(n.title))}</title><link>${l
 </channel></rss>`;
   }
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400');
   return res.status(200).send('<?xml version="1.0" encoding="UTF-8"?>\n' + xml);
 };

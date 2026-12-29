@@ -30,10 +30,13 @@ Plain HTML, CSS and JavaScript. Nothing to install or build. Vercel publishes th
 ## How content reaches readers
 
 1. The panel saves to Firebase, then notes the moment in `settings/rev` (`modules/rev.js`).
-2. `api/data.js` reads the stories once and Vercel keeps the answer for everyone.
+2. `api/_snapshot.js` reads the stories once after a change; Vercel keeps the copy, and every
+   page, feed and sitemap uses it. If the database stops answering, the last good copy is shown.
 3. Open pages watch `settings/rev` and ask for the new answer (`site-data.js`).
 
-So a visit costs very few database reads, and a change appears within seconds.
+So a visit costs very few database reads, and a change appears within seconds. The free
+database plan allows 50,000 reads a day (one a story each time the stories are read). The
+panel keeps its own copy too and reads the stories again only after a change (`admin-copy.js`).
 
 ## Before publishing
 

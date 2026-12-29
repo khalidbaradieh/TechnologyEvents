@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), DB = 'http://127.0.0.1:8080', AUTH = 'http://127.0.0.1:9099';
 process.env.FIRESTORE_REST = DB; process.env.FIRESTORE_PROJECT = 'demo-te';
+process.env.SELF_URL = 'http://127.0.0.1:' + (process.env.PORT || 5177); // api/_snapshot.js asks this server
 process.chdir(ROOT);
 const require = createRequire(path.join(ROOT, 'x.js')), vercel = JSON.parse(fs.readFileSync('vercel.json'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
