@@ -2418,7 +2418,99 @@ function loadPageControls() {
   renderNavMenuEditor();
   // Load article interaction toggles
   loadInteractionToggles();
+  loadPopupControls();
 }
+
+// ─── POP-UP MESSAGE (settings/site → popup; shown by assets/js/site-popup.js) ───
+const _pp = id => document.getElementById('pp-' + id);
+const _localField = iso => { const t = Date.parse(iso || ''); if (!t) return ''; const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
+
+function popupWhereChanged() { _pp('pages-group').hidden = _pp('where').value !== 'pages'; }
+
+function _popupState(p) {
+  const el = _pp('state'); if (!el) return;
+  const now = Date.now(), from = Date.parse(p?.start || ''), to = Date.parse(p?.end || '');
+  el.textContent = !p?.active ? 'متوقفة' : to <= now ? 'انتهى موعدها' : from > now ? 'مفعّلة، تبدأ في موعدها' : 'مفعّلة وتظهر الآن';
+  el.style.color = p?.active && !(to <= now) ? 'var(--green)' : '';
+}
+
+function loadPopupControls() {
+  if (!_pp('active')) return;
+  const p = _siteSettingsCache?.popup || {};
+  _pp('active').checked    = !!p.active;
+  _pp('title').value       = p.title || '';
+  _pp('text').value        = p.text || '';
+  _pp('btn-label').value   = p.buttonLabel || '';
+  _pp('btn-link').value    = p.buttonLink || '';
+  _pp('where').value       = ['home', 'all', 'pages'].includes(p.where) ? p.where : 'home';
+  _pp('pages').value       = (p.pages || []).map(x => location.origin + x).join('\n');
+  _pp('position').value    = p.position || 'center';
+  _pp('frequency').value   = p.frequency || 'daily';
+  _pp('device').value      = p.device || 'all';
+  _pp('delay').value       = p.delay ?? 3;
+  _pp('autoclose').value   = p.autoClose ?? 0;
+  _pp('start').value       = _localField(p.start);
+  _pp('end').value         = _localField(p.end);
+  popupWhereChanged();
+  _popupState(p);
+}
+
+/** The form as it would be saved, or a reason it cannot be. */
+function _readPopupForm() {
+  const p = {
+    active: _pp('active').checked, title: _pp('title').value.trim(), text: _pp('text').value.trim(),
+    buttonLabel: _pp('btn-label').value.trim(), buttonLink: _pp('btn-link').value.trim(),
+    where: _pp('where').value, position: _pp('position').value, frequency: _pp('frequency').value, device: _pp('device').value,
+    delay: Math.min(Math.max(Math.round(toNum(_pp('delay').value)), 0), 120),
+    autoClose: Math.min(Math.max(Math.round(toNum(_pp('autoclose').value)), 0), 600),
+    start: _pp('start').value ? new Date(_pp('start').value).toISOString() : '',
+    end:   _pp('end').value   ? new Date(_pp('end').value).toISOString()   : '',
+    pages: [],
+  };
+  if (p.active && !p.text) return 'اكتب نص الرسالة أولاً';
+  if (p.buttonLabel && !p.buttonLink) return 'أضف رابط الزر، أو امسح نصه';
+  if (p.buttonLink) {
+    let ok = false; try { ok = ['http:', 'https:'].includes(new URL(p.buttonLink, location.origin).protocol); } catch (_) { /* not a link */ }
+    if (!ok) return 'رابط الزر غير صحيح';
+  }
+  if (p.start && p.end && Date.parse(p.end) <= Date.parse(p.start)) return 'موعد النهاية قبل موعد البداية';
+  for (const line of _pp('pages').value.split('\n').map(l => l.trim()).filter(Boolean)) {
+    let u = null; try { u = new URL(line, location.origin); } catch (_) { /* not a link */ }
+    if (!u || u.origin !== location.origin) return `هذا الرابط ليس من الموقع: ${line}`;
+    const path = decodeURIComponent(u.pathname).replace(/\/+$/, '') || '/';
+    if (!p.pages.includes(path)) p.pages.push(path);
+  }
+  if (p.where === 'pages' && !p.pages.length) return 'أضف رابط صفحة واحدة على الأقل';
+  return p;
+}
+
+function savePopup() {
+  if (!_hasPerm('manage_homepage')) { showToast('ليس لديك صلاحية لهذه الصفحة'); return; }
+  const p = _readPopupForm();
+  if (typeof p === 'string') {
+    showToast(p);
+    _pp('active').checked = !!_siteSettingsCache?.popup?.active; // the switch stays as saved
+    return;
+  }
+  _fbUpdateSite({ popup: p });
+  _popupState(p);
+  showToast(p.active ? 'حُفظت الرسالة وهي مفعّلة على الموقع' : 'حُفظت الرسالة، وهي متوقفة');
+}
+
+/** The saved message on the site at once, whatever its settings. */
+function previewPopup() {
+  const saved = _siteSettingsCache?.popup, now = _readPopupForm();
+  if (typeof now === 'string') { showToast(now); return; }
+  if (!now.text && !now.title) { showToast('اكتب نص الرسالة أولاً'); return; }
+  if (!saved || Object.keys(now).some(k => k !== 'active' && JSON.stringify(now[k]) !== JSON.stringify(saved[k]))) {
+    showToast('احفظ الرسالة أولاً، فالمعاينة تعرض المحفوظ'); return;
+  }
+  const page = now.where === 'pages' ? now.pages[0] : '/';
+  window.open(`${page}?popup=preview`, '_blank', 'noopener');
+}
+window.savePopup = savePopup;
+window.previewPopup = previewPopup;
+window.popupWhereChanged = popupWhereChanged;
 
 // ─── LOGIN SCREEN CUSTOMIZATION ───────────────────────────────────
 function loadLoginScreenControls() {
@@ -2957,6 +3049,7 @@ function _startInboxListener() {
   try {
     _inboxUnsub = onSnapshot(collection(_db, 'contact_messages'), snap => {
       _inboxUnread = snap.docs.filter(d => d.data().read === false).map(d => ({ id: d.id, ...d.data() }));
+      if (_inboxLoaded) _ibxFill(snap); // a new message shows in the open list at once
       const unread = _inboxUnread.length;
       renderNotices();
       const badge = document.getElementById('inbox-unread-badge');
@@ -2972,94 +3065,165 @@ function _startInboxListener() {
   } catch(e) { console.warn('[FB] inbox listener init:', e); }
 }
 
+/** The messages from a read of contact_messages, newest first. */
+function _ibxFill(snap) {
+  _inboxData = snap.docs.map(d => {
+    const data = d.data();
+    return { id: d.id, name: data.name || '', email: data.email || '', mobile: data.mobile || '', subject: data.subject || '',
+      message: data.message || '', read: data.read === true, createdAt: data.createdAt ? data.createdAt.seconds * 1000 : 0 };
+  }).sort((a, b) => b.createdAt - a.createdAt);
+  _inboxLoaded = true;
+  _renderInbox();
+}
+let _inboxLoaded = false;
+
 async function loadInboxMessages() {
   const host = document.getElementById('inbox-list');
   if (!host) return;
-  host.innerHTML = '<div style="text-align:center;padding:20px"><div class="ai-spinner"></div></div>';
+  _ibxSetup();
+  if (!_inboxData.length) host.innerHTML = '<div class="ibx-empty"><div class="ai-spinner"></div></div>';
   try {
     const snap = await getDocs(collection(_db, 'contact_messages'));
-    _inboxData = [];
-    snap.forEach(d => {
-      const data = d.data();
-      _inboxData.push({
-        id: d.id,
-        name: data.name || '',
-        email: data.email || '',
-        mobile: data.mobile || '',
-        subject: data.subject || '',
-        message: data.message || '',
-        read: data.read === true,
-        createdAt: data.createdAt ? data.createdAt.seconds * 1000 : 0,
-      });
-    });
-    _inboxData.sort((a, b) => b.createdAt - a.createdAt); // newest first
-    _renderInbox();
+    _ibxFill(snap);
   } catch(e) {
     console.error('Load inbox error:', e);
-    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">خطأ: ' + escHtml(e.message) + '</div>';
+    if (_inboxLoaded) showToast('تعذّر تحديث الرسائل: ' + e.message); // keep the list already shown
+    else host.innerHTML = '<div class="ibx-empty" style="color:var(--red)">تعذّر تحميل الرسائل: ' + escHtml(e.message) + '</div>';
   }
 }
+
+// ── How the inbox is drawn: a compact list, one line a message, grouped by day ──
+let _ibxFilter = 'all', _ibxQuery = '', _ibxOpen = '', _ibxFocus = '';
+const _pad2 = n => String(n).padStart(2, '0');
+/** 29/12/2026, in English digits. */
+const ddmmyyyy = t => { const d = new Date(t); return `${_pad2(d.getDate())}/${_pad2(d.getMonth() + 1)}/${d.getFullYear()}`; };
+const hhmm = t => { const d = new Date(t); return `${_pad2(d.getHours())}:${_pad2(d.getMinutes())}`; };
+const _startOfDay = (t, back = 0) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime(); };
+function _ibxGroup(t) {
+  if (!t) return 'بلا تاريخ';
+  const now = Date.now();
+  if (t >= _startOfDay(now)) return 'اليوم';
+  if (t >= _startOfDay(now, 1)) return 'أمس';
+  if (t >= _startOfDay(now, 6)) return 'هذا الأسبوع';
+  if (t >= _startOfDay(now, 29)) return 'هذا الشهر';
+  return 'أقدم';
+}
+/** One colour per sender, so the same person is easy to spot. */
+const _ibxHue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+const _ibxShown = () => _inboxData.filter(m =>
+  (_ibxFilter === 'all' || (_ibxFilter === 'unread') === !m.read) &&
+  (!_ibxQuery || [m.name, m.email, m.mobile, m.subject, m.message].join(' ').toLowerCase().includes(_ibxQuery)));
+const _replyHref = m => `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent('رد: ' + (m.subject || 'رسالتك'))}`;
 
 function _renderInbox() {
   const host = document.getElementById('inbox-list');
-  const label = document.getElementById('inbox-count-label');
   if (!host) return;
-  if (label) {
-    const unread = _inboxData.filter(m => !m.read).length;
-    label.textContent = `${_inboxData.length} رسالة${unread ? ` (${unread} غير مقروءة)` : ''}`;
-  }
-  if (!_inboxData.length) {
-    host.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)"><div style="font-size:32px;margin-bottom:8px">📭</div>لا توجد رسائل بعد</div>';
+  const unread = _inboxData.filter(m => !m.read).length;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('ibx-n-all', _inboxData.length); set('ibx-n-unread', unread); set('ibx-n-read', _inboxData.length - unread);
+  set('inbox-count-label', unread ? `${unread} غير مقروءة من ${_inboxData.length}` : `${_inboxData.length} رسالة، كلها مقروءة`);
+  document.querySelectorAll('[data-ibx-filter]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ibxFilter === _ibxFilter)));
+  const allRead = document.getElementById('ibx-all-read'); if (allRead) allRead.disabled = !unread;
+
+  const list = _ibxShown();
+  if (!list.length) {
+    host.innerHTML = `<div class="ibx-empty">${!_inboxData.length ? 'لا توجد رسائل بعد' : _ibxQuery ? 'لا توجد رسالة تطابق البحث' : _ibxFilter === 'unread' ? 'قرأت كل الرسائل' : 'لا توجد رسائل هنا'}</div>`;
     return;
   }
-  host.innerHTML = _inboxData.map(m => {
-    const dateStr = m.createdAt
-      ? new Date(m.createdAt).toLocaleString('ar-EG', { dateStyle:'medium', timeStyle:'short' })
-      : '—';
-    const unreadBadge = !m.read
-      ? '<span style="background:var(--red);color:white;font-size:12px;font-weight:700;padding:2px 8px;border-radius:var(--radius);">جديد</span>'
-      : '';
-    const mobileRow = m.mobile
-      ? `<div style="font-size:12px;color:var(--text-dim)">📞 <a href="tel:${escHtml(m.mobile)}" style="color:var(--accent);text-decoration:none">${escHtml(m.mobile)}</a></div>`
-      : '';
-    const subjectRow = m.subject
-      ? `<div style="font-size:13px;font-weight:600;color:var(--text);margin:6px 0">${escHtml(m.subject)}</div>`
-      : '';
-    return `
-    <div style="background:${escHtml(m.read?'var(--dark-3)':'color-mix(in srgb,var(--red) 4%,transparent)')};border:1px solid ${escHtml(m.read?'var(--border-dim)':'color-mix(in srgb,var(--red) 20%,transparent)')};border-radius:var(--radius);padding:14px 16px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
-            <span style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(m.name)}</span>
-            ${unreadBadge}
-          </div>
-          <div style="font-size:12px;color:var(--text-dim)">📧 <a href="mailto:${escHtml(encodeURIComponent(m.email))}${escHtml(m.subject?'?subject='+encodeURIComponent('رد: '+m.subject):'')}" style="color:var(--accent);text-decoration:none">${escHtml(m.email)}</a></div>
-          ${mobileRow}
+  let group = '';
+  host.innerHTML = list.map(m => {
+    const g = _ibxGroup(m.createdAt), head = g !== group ? `<div class="ibx-day">${escHtml(g)}</div>` : '';
+    group = g;
+    const open = m.id === _ibxOpen, initial = (m.name || m.email || '?').trim()[0] || '?';
+    const when = m.createdAt ? ddmmyyyy(m.createdAt) : '—', full = m.createdAt ? `${ddmmyyyy(m.createdAt)} ${hhmm(m.createdAt)}` : '';
+    const snippet = String(m.message).replace(/\s+/g, ' ').slice(0, 140);
+    return `${head}<article class="ibx-row${m.read ? '' : ' is-unread'}${open ? ' is-open' : ''}${m.id === _ibxFocus ? ' is-focus' : ''}" data-ibx="${escHtml(m.id)}">
+      <button type="button" class="ibx-line" data-ibx-act="toggle" aria-expanded="${open}">
+        <span class="ibx-avatar" style="--h:${_ibxHue(m.email || m.name)}" aria-hidden="true">${escHtml(initial)}</span>
+        <span class="ibx-who">${escHtml(m.name || m.email)}</span>
+        <span class="ibx-what"><b>${escHtml(m.subject || 'بلا موضوع')}</b><span> — ${escHtml(snippet)}</span></span>
+        <time class="ibx-when" dir="ltr" datetime="${m.createdAt ? new Date(m.createdAt).toISOString() : ''}" title="${escHtml(full)}">${escHtml(when)}</time>
+      </button>
+      ${open ? `<div class="ibx-open">
+        <div class="ibx-meta">
+          <a href="mailto:${escHtml(encodeURIComponent(m.email))}" dir="ltr">${escHtml(m.email)}</a>
+          ${m.mobile ? `<a href="tel:${escHtml(m.mobile)}" dir="ltr">${escHtml(m.mobile)}</a>` : ''}
+          <span dir="ltr">${escHtml(full)}</span>
         </div>
-        <div style="font-size:12px;color:var(--text-dim);white-space:nowrap">${escHtml(dateStr)}</div>
-      </div>
-      ${subjectRow}
-      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;white-space:pre-wrap;background:var(--dark-4);border-radius:var(--radius);padding:10px 12px;margin:8px 0">${escHtml(m.message)}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${!m.read
-          ? `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', true)" style="font-size:12px;padding:5px 12px">وسم كمقروء</button>`
-          : `<button class="btn-secondary" onclick="markMessageRead('${escJs(m.id)}', false)" style="font-size:12px;padding:5px 12px">وسم كغير مقروء</button>`}
-        <a href="mailto:${escHtml(encodeURIComponent(m.email))}?subject=${escHtml(encodeURIComponent('رد: '+(m.subject||'رسالتك')))}" class="btn-secondary" style="font-size:12px;padding:5px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">رد</a>
-        <button onclick="forwardInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:12px;padding:5px 12px">↗ تحويل</button>
-        <button onclick="deleteInboxMessage('${escJs(m.id)}')" class="btn-secondary" style="font-size:12px;padding:5px 12px;color:var(--red);border-color:color-mix(in srgb,var(--red) 30%,transparent);margin-right:auto">حذف</button>
-      </div>
-    </div>`;
+        <div class="ibx-text">${escHtml(m.message)}</div>
+        <div class="ibx-acts">
+          <a class="btn-primary" href="${escHtml(_replyHref(m))}">رد بالبريد</a>
+          <button type="button" class="btn-secondary" data-ibx-act="copy">نسخ البريد</button>
+          ${_inboxForward.email ? '<button type="button" class="btn-secondary" data-ibx-act="forward">↗ تحويل</button>' : ''}
+          <button type="button" class="btn-secondary" data-ibx-act="unread">وسم كغير مقروءة</button>
+          <button type="button" class="btn-secondary ibx-del" data-ibx-act="delete">حذف</button>
+        </div>
+      </div>` : ''}
+    </article>`;
   }).join('');
 }
 
-async function markMessageRead(id, read) {
+/** Open or close one message; opening it marks it read, as mail programs do. */
+function _ibxToggle(id) {
+  _ibxOpen = _ibxOpen === id ? '' : id;
+  _ibxFocus = id;
+  const m = _inboxData.find(x => x.id === id);
+  if (_ibxOpen && m && !m.read) { markMessageRead(id, true, { quiet: true }); return; }
+  _renderInbox();
+}
+
+function _ibxSetup() {
+  const host = document.getElementById('inbox-list');
+  if (!host || host.dataset.ready) return;
+  host.dataset.ready = '1';
+  host.addEventListener('click', e => {
+    const act = e.target.closest('[data-ibx-act]')?.dataset.ibxAct, id = e.target.closest('[data-ibx]')?.dataset.ibx;
+    if (!act || !id) return;
+    const m = _inboxData.find(x => x.id === id);
+    if (act === 'toggle') _ibxToggle(id);
+    else if (act === 'unread') { _ibxOpen = ''; markMessageRead(id, false); }
+    else if (act === 'delete') deleteInboxMessage(id);
+    else if (act === 'forward') forwardInboxMessage(id);
+    else if (act === 'copy' && m) navigator.clipboard?.writeText(m.email).then(() => showToast('نُسخ البريد'), () => showToast(m.email));
+  });
+  // ↑ ↓ to move, Enter to open, R to reply, Esc to close
+  host.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const ids = _ibxShown().map(m => m.id), i = ids.indexOf(_ibxFocus);
+    const go = id => { _ibxFocus = id; _renderInbox(); host.querySelector(`[data-ibx="${CSS.escape(id)}"] .ibx-line`)?.focus(); };
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); if (ids.length) go(ids[Math.min(i + 1, ids.length - 1)]); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); if (ids.length) go(ids[Math.max(i - 1, 0)]); }
+    else if (e.key === 'Escape' && _ibxOpen) { _ibxOpen = ''; go(_ibxFocus); }
+    else if ((e.key === 'r' || e.key === 'R' || e.key === 'ق') && _ibxFocus) {
+      const m = _inboxData.find(x => x.id === _ibxFocus); if (m) location.href = _replyHref(m);
+    }
+  });
+  document.querySelectorAll('[data-ibx-filter]').forEach(b => b.addEventListener('click', () => { _ibxFilter = b.dataset.ibxFilter; _renderInbox(); }));
+  document.getElementById('ibx-search')?.addEventListener('input', e => { _ibxQuery = e.target.value.trim().toLowerCase(); _renderInbox(); });
+  document.getElementById('ibx-all-read')?.addEventListener('click', markAllInboxRead);
+}
+
+async function markAllInboxRead() {
+  const unread = _inboxData.filter(m => !m.read);
+  if (!unread.length) return;
+  try {
+    const batch = writeBatch(_db);
+    unread.forEach(m => batch.update(doc(_db, 'contact_messages', m.id), { read: true }));
+    await batch.commit();
+    unread.forEach(m => { m.read = true; });
+    _renderInbox();
+    showToast(`وُسمت ${unread.length} رسالة كمقروءة`);
+  } catch (e) { console.error(e); showToast('خطأ: ' + e.message); }
+}
+
+async function markMessageRead(id, read, { quiet = false } = {}) {
+  const m = _inboxData.find(x => x.id === id);
+  if (m) m.read = !!read; // shown at once; put back if the database refuses
+  _renderInbox();
   try {
     await updateDoc(doc(_db, 'contact_messages', id), { read: !!read });
-    const m = _inboxData.find(x => x.id === id);
-    if (m) m.read = !!read;
-    _renderInbox();
-    showToast(read ? 'تم وسم الرسالة كمقروءة' : 'تم وسمها كغير مقروءة');
-  } catch(e) { console.error(e); showToast('خطأ: ' + e.message); }
+    if (!quiet) showToast(read ? 'تم وسم الرسالة كمقروءة' : 'تم وسمها كغير مقروءة');
+  } catch(e) { if (m) m.read = !read; _renderInbox(); console.error(e); showToast('خطأ: ' + e.message); }
 }
 
 async function deleteInboxMessage(id) {
@@ -3087,7 +3251,7 @@ function forwardInboxMessage(id) {
     `البريد: ${m.email}\n` +
     (m.mobile ? `الهاتف: ${m.mobile}\n` : '') +
     (m.subject ? `الموضوع: ${m.subject}\n` : '') +
-    `التاريخ: ${new Date(m.createdAt).toLocaleString('ar-EG')}\n\n` +
+    `التاريخ: ${m.createdAt ? ddmmyyyy(m.createdAt) + ' ' + hhmm(m.createdAt) : '—'}\n\n` +
     `----- الرسالة -----\n${m.message}\n`
   );
   window.location.href = `mailto:${fwdEmail}?subject=${subject}&body=${body}`;
@@ -3807,16 +3971,17 @@ function closeModal(id) {
 // «فتح في تبويب جديد» opens the panel at ?compose=new (or ?compose=<story id>) with the
 // story form filling the tab, and what was already written carried over. Saving there
 // saves as usual; the first tab reads the story again (_newsChannel above).
-function popOutStory() {
-  if (_review) { showToast('تُراجَع مقالة القارئ في هذه النافذة'); return; }
+/** `link`: the «فتح في تبويب جديد» link. It is an ordinary link, so no browser blocks the new tab. */
+function popOutStory(link) {
+  if (_review) { showToast('تُراجَع مقالة القارئ في هذه النافذة'); return false; }
   const id  = document.getElementById('news-edit-id').value || 'new';
   const key = 'atq_compose_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   try {
     localStorage.setItem(key, JSON.stringify({ title: document.getElementById('n-title').value, excerpt: excerptGetContent(), content: rteGetContent() }));
   } catch (_) { /* the new tab opens with the saved text only */ }
-  const tab = window.open(`/admin.html?compose=${encodeURIComponent(id)}&h=${key}`, '_blank');
-  if (!tab) { localStorage.removeItem(key); showToast('اسمح للمتصفح بفتح النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة'); return; }
-  closeModal('news-modal'); // the story is written in the new tab now
+  link.href = `/admin.html?compose=${encodeURIComponent(id)}&h=${key}`;
+  setTimeout(() => closeModal('news-modal'), 0); // after the link has opened the tab; the story is written there now
+  return true;
 }
 window.popOutStory = popOutStory;
 

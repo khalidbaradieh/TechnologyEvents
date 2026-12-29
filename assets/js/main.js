@@ -18,6 +18,7 @@ import { checkBreaking, closeBreaking }     from '/assets/js/site-breaking.js';
 import { renderTicker }                     from '/assets/js/site-ticker.js';
 import { _applyAdBanner, _applyCustomBanners } from '/assets/js/site-ads.js';
 import { renderCustomSections }             from '/assets/js/site-sections.js';
+import { applyPopup }                       from '/assets/js/site-popup.js';
 import { toggleTheme, syncThemeBtn, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
          openContactModal, closeContactModal, _applySocialMedia, _applyFooterCol,
          _applyLayoutSettings, _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
@@ -51,6 +52,7 @@ function _applySite(s) {
   _text('newsletter-sub-el', s.newsletter_sub);
   for (const slot of ['top', 'bottom', 'grid', 'allnews', 'article']) _applyAdBanner(slot, s['ad_' + slot]);
   _applyCustomBanners(s.custom_banners);
+  applyPopup(s.popup);
 }
 
 function _showAll() {

@@ -168,7 +168,7 @@ service cloud.firestore {
     function siteKeys() {
       let mine = myPerms();
       return ('manage_homepage' in mine ? ['site_buttons', 'subscribe_text', 'section_title', 'newsletter_title',
-                'newsletter_sub', 'interactions', 'interaction_labels', 'related_count'] : [])
+                'newsletter_sub', 'interactions', 'interaction_labels', 'related_count', 'popup'] : [])
         .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons', 'social_media',
                 'footer_desc', 'footer_copy', 'footer_company', 'footer_more'] : [])
         .concat('manage_nav' in mine ? ['nav_menu'] : [])
@@ -204,7 +204,8 @@ service cloud.firestore {
         let after = request.resource.data.get('entries', null);
         return request.resource.data.keys().hasOnly(['entries']) && after is list
           && after.size() == (before.size() < 200 ? before.size() + 1 : 200)
-          && after[1:after.size()] == before[0:after.size() - 1];
+          // an empty list has no range to compare, so a first entry stops here
+          && (after.size() == 1 || after[1:after.size()] == before[0:after.size() - 1]);
       }
       allow read: if logReader();
       allow create, update: if isManager() || (logReader() && appended());

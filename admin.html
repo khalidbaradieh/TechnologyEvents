@@ -558,17 +558,27 @@
 
         <!-- ══ PAGE: INBOX (Contact Us messages) ══ -->
         <div id="page-inbox" class="page">
-          <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px">
-            <div>
-              <div style="font-size:14px;font-weight:700;color:var(--text)">الرسائل الواردة من نموذج «تواصل معنا»</div>
-              <div style="font-size:12px;color:var(--text-dim);margin-top:2px">رسائل الزوار تظهر هنا. يمكنك الرد عبر البريد مباشرة.</div>
+          <!-- Messages from «تواصل معنا». Drawn by _renderInbox in admin.js -->
+          <div class="card ibx">
+            <div class="ibx-bar">
+              <div class="ibx-tabs" role="tablist" aria-label="عرض الرسائل">
+                <button type="button" role="tab" data-ibx-filter="all" aria-selected="true">الكل <b id="ibx-n-all">0</b></button>
+                <button type="button" role="tab" data-ibx-filter="unread" aria-selected="false">غير مقروءة <b id="ibx-n-unread">0</b></button>
+                <button type="button" role="tab" data-ibx-filter="read" aria-selected="false">مقروءة <b id="ibx-n-read">0</b></button>
+              </div>
+              <input class="form-input ibx-search" id="ibx-search" type="search" placeholder="ابحث بالاسم أو البريد أو النص…" aria-label="ابحث في الرسائل">
+              <button type="button" class="btn-secondary ibx-tool" id="ibx-all-read" title="وسم كل الرسائل كمقروءة">✓ قرأتها كلها</button>
+              <button type="button" class="btn-secondary ibx-tool" onclick="loadInboxMessages()" title="تحديث">↻</button>
             </div>
-            <button class="btn-secondary" onclick="loadInboxMessages()" style="margin-right:auto;font-size:13px">تحديث</button>
+            <div id="inbox-list" class="ibx-list" tabindex="0" aria-label="الرسائل؛ الأسهم للتنقل وEnter للفتح">
+              <div class="ibx-empty">جارٍ تحميل الرسائل…</div>
+            </div>
+            <div class="ibx-foot"><span id="inbox-count-label"></span><span>↑ ↓ للتنقل · Enter للفتح · R للرد</span></div>
           </div>
 
           <!-- Email forwarding setting -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">تحويل الرسائل بالبريد (اختياري)</div>
-          <div class="card" style="margin-bottom:24px">
+          <details class="card ibx-fwd">
+            <summary>تحويل الرسائل إلى بريدك <span>(اختياري)</span></summary>
             <div style="padding:16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center">
               <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:22px">
                 <input type="checkbox" id="inbox-fwd-active" onchange="saveInboxForwarding()" style="opacity:0;width:0;height:0">
@@ -580,23 +590,9 @@
               <button class="btn-secondary" onclick="openInboxFwdInfo()" style="font-size:12px;padding:8px 12px;white-space:nowrap">كيف يعمل؟</button>
             </div>
             <div style="padding:0 16px 14px;font-size:12px;color:var(--text-dim)">
-              عند التفعيل، يُستخدم رابط <code>mailto:</code> مع الرسالة الأخيرة لفتح بريدك. للإرسال الفوري عبر SMTP تحتاج ربطاً بخدمة مثل SendGrid أو Firebase Functions.
+              يظهر زر «تحويل» في كل رسالة، فيفتح بريدك والرسالة جاهزة للإرسال إلى هذا العنوان.
             </div>
-          </div>
-
-          <!-- Messages list -->
-          <div class="card">
-            <div class="card-head">
-              <div class="card-head-title">الرسائل</div>
-              <span id="inbox-count-label" style="font-size:12px;color:var(--text-dim)"></span>
-            </div>
-            <div id="inbox-list" style="display:flex;flex-direction:column;gap:10px;padding:12px">
-              <div style="text-align:center;padding:40px;color:var(--text-dim)">
-                <div style="font-size:32px;margin-bottom:8px">📭</div>
-                اضغط "تحديث" لتحميل الرسائل
-              </div>
-            </div>
-          </div>
+          </details>
         </div>
 
 
@@ -1037,6 +1033,109 @@
 
           </div>
 
+          <!-- Section: Pop-up message (site-popup.js) -->
+          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">رسالة منبثقة</div>
+          <div class="card" style="margin-bottom:24px" id="popup-card">
+            <div style="padding:16px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border-dim)">
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:600;color:var(--text)">إظهار الرسالة للزوار</div>
+                <div style="font-size:12px;color:var(--text-dim)" id="pp-state">متوقفة</div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" id="pp-active" onchange="savePopup()"><span class="toggle-slider"></span></label>
+            </div>
+            <div style="padding:20px">
+              <div class="form-group">
+                <label class="form-label" for="pp-title">العنوان <span style="color:var(--text-dim);font-weight:400">(اختياري)</span></label>
+                <input class="form-input" id="pp-title" maxlength="120" placeholder="مثال: تابعنا على واتساب">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pp-text">نص الرسالة *</label>
+                <textarea class="form-textarea" id="pp-text" maxlength="1000" style="min-height:90px" placeholder="سطر فارغ بين الفقرات"></textarea>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pp-btn-label">نص الزر <span style="color:var(--text-dim);font-weight:400">(اختياري)</span></label>
+                  <input class="form-input" id="pp-btn-label" maxlength="40" placeholder="اقرأ المزيد">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pp-btn-link">رابط الزر</label>
+                  <input class="form-input" id="pp-btn-link" dir="ltr" placeholder="https://… أو /article/…">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pp-where">أين تظهر</label>
+                  <select class="form-select" id="pp-where" onchange="popupWhereChanged()">
+                    <option value="home">الصفحة الرئيسية</option>
+                    <option value="all">كل صفحات الموقع</option>
+                    <option value="pages">صفحات محددة (أخبار أو أقسام)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pp-position">مكانها على الشاشة</label>
+                  <select class="form-select" id="pp-position">
+                    <option value="center">وسط الشاشة (نافذة)</option>
+                    <option value="bottom-right">أسفل اليمين</option>
+                    <option value="bottom-left">أسفل اليسار</option>
+                    <option value="top-right">أعلى اليمين</option>
+                    <option value="top-left">أعلى اليسار</option>
+                    <option value="top">شريط أعلى الصفحة</option>
+                    <option value="bottom">شريط أسفل الصفحة</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group" id="pp-pages-group" hidden>
+                <label class="form-label" for="pp-pages">روابط الصفحات، رابط في كل سطر</label>
+                <textarea class="form-textarea" id="pp-pages" dir="ltr" style="min-height:70px" placeholder="https://scitech-news.vercel.app/article/1798555667771"></textarea>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pp-frequency">كم مرة يراها الزائر</label>
+                  <select class="form-select" id="pp-frequency">
+                    <option value="once">مرة واحدة فقط</option>
+                    <option value="daily">مرة كل يوم</option>
+                    <option value="weekly">مرة كل أسبوع</option>
+                    <option value="session">مرة في كل زيارة</option>
+                    <option value="always">كلما فتح الصفحة</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pp-device">الأجهزة</label>
+                  <select class="form-select" id="pp-device">
+                    <option value="all">كل الأجهزة</option>
+                    <option value="mobile">الهاتف فقط</option>
+                    <option value="desktop">الحاسوب فقط</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pp-delay">تظهر بعد (ثوانٍ)</label>
+                  <input class="form-input" id="pp-delay" type="number" min="0" max="120" step="1" value="3">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pp-autoclose">تُغلق وحدها بعد (ثوانٍ، 0 = لا)</label>
+                  <input class="form-input" id="pp-autoclose" type="number" min="0" max="600" step="1" value="0">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pp-start">من <span style="color:var(--text-dim);font-weight:400">(اختياري)</span></label>
+                  <input class="form-input" id="pp-start" type="datetime-local">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pp-end">إلى <span style="color:var(--text-dim);font-weight:400">(اختياري)</span></label>
+                  <input class="form-input" id="pp-end" type="datetime-local">
+                </div>
+              </div>
+              <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px">يستطيع الزائر إغلاقها دائماً بزر ✕ أو مفتاح Esc. إذا غيّرت نص الرسالة تُعدّ رسالة جديدة فتظهر من جديد لمن رأى القديمة.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-primary" onclick="savePopup()">حفظ الرسالة</button>
+                <button class="btn-secondary" onclick="previewPopup()">معاينة على الموقع</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Section 4: Site Appearance -->
           <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">نصوص الصفحة الرئيسية</div>
           <div class="card" style="margin-bottom:24px">
@@ -1335,7 +1434,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="news-modal-title">إضافة خبر جديد</div>
-      <button type="button" class="btn-secondary pop-out-btn" onclick="popOutStory()" title="الكتابة في تبويب كامل؛ يُحفظ الخبر هنا في لوحة التحكم">فتح في تبويب جديد ↗</button>
+      <a class="btn-secondary pop-out-btn" href="/admin.html?compose=new" target="_blank" onclick="return popOutStory(this)" title="الكتابة في تبويب كامل؛ يُحفظ الخبر هنا في لوحة التحكم">فتح في تبويب جديد ↗</a>
       <button class="modal-close" onclick="closeModal('news-modal')" aria-label="إغلاق">✕</button>
     </div>
     <div class="modal-body">
