@@ -27,6 +27,7 @@ export const PERMISSIONS = [
   { id: 'review_articles',   label: 'مراجعة المقالات',            group: 'محتوى',  icon: '🔍' },
   { id: 'assign_articles',   label: 'إسناد الأخبار للمراجعين',     group: 'محتوى',  icon: '👤' },
   { id: 'schedule_articles', label: 'جدولة النشر',                group: 'محتوى',  icon: '🗓' },
+  { id: 'story_details',     label: 'تفاصيل الخبر: عاجل والتعليقات وما يظهر فيه', group: 'محتوى', icon: '🏷️' },
   { id: 'import_articles',   label: 'البحث عن أخبار واستيرادها',           group: 'محتوى',  icon: '📥' },
   // ── إدارة الموقع ──────────────────────────────────────────────
   // The names of the menu's pages
@@ -63,15 +64,18 @@ export const PERMISSIONS = [
 
 // Raised when a permission is added or removed. The members page then brings
 // saved roles up to date once (upgradeRoles), so none is left behind.
-export const CATALOG_VERSION = 6;
+export const CATALOG_VERSION = 7;
 const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'], 4: ['reply_inbox', 'delete_inbox', 'view_notices'] };
 // Taken out of a wider permission: whoever had that one keeps this part of it.
-const SPLIT = { 5: { manage_footer: 'manage_identity', manage_interactions: 'manage_homepage' }, 6: { manage_design: 'manage_identity', manage_general: 'manage_identity' } };
+const SPLIT = { 5: { manage_footer: 'manage_identity', manage_interactions: 'manage_homepage' }, 6: { manage_design: 'manage_identity', manage_general: 'manage_identity' },
+  7: { story_details: ['publish_articles', 'approve_articles'] } }; // either one
 
-/** A saved list of permissions with the split ones added beside the permission they came from. */
-export function upgradePerms(perms, from = 1) {
+/** A saved list of permissions with the split ones added beside the permission they came from.
+ *  `denied`: a list of what is taken away, where every one of the old permissions must be there. */
+export function upgradePerms(perms, from = 1, denied = false) {
+  const had = old => [].concat(old)[denied ? 'every' : 'some'](p => perms.includes(p));
   const parts = Object.keys(SPLIT).filter(v => v > from).flatMap(v => Object.entries(SPLIT[v]));
-  return [...new Set([...perms, ...parts.filter(([, old]) => perms.includes(old)).map(([part]) => part)])];
+  return [...new Set([...perms, ...parts.filter(([, old]) => had(old)).map(([part]) => part)])];
 }
 
 /** Saved roles without permissions that no longer exist, and with new ones where the built-in role has them. */
@@ -102,7 +106,7 @@ export const DEFAULT_ROLES = [
     desc: 'صلاحيات واسعة على المحتوى والموقع وإدارة المستخدمين',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article', 'delete_articles',
-      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
+      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles', 'story_details',
       'import_articles',
       'manage_homepage', 'manage_cats', 'manage_breaking', 'manage_ticker',
       'manage_ads', 'manage_nav', 'manage_design', 'manage_interactions', 'manage_footer', 'manage_general', 'manage_identity', 'manage_sections',
@@ -117,7 +121,7 @@ export const DEFAULT_ROLES = [
     desc: 'إنشاء المحتوى ونشره وإدارة الشريط والأقسام',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article',
-      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
+      'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles', 'story_details',
       'import_articles',
       'manage_homepage', 'manage_interactions', 'manage_breaking', 'manage_ticker', 'manage_sections', 'manage_comments',
       'view_analytics', 'view_audit_log',
@@ -129,7 +133,7 @@ export const DEFAULT_ROLES = [
     desc: 'مراجعة المقالات والإشراف على المحتوى',
     perms: [
       'add_articles', 'edit_articles', 'edit_any_article',
-      'review_articles', 'approve_articles', 'manage_comments',
+      'review_articles', 'approve_articles', 'story_details', 'manage_comments',
       'view_analytics',
     ],
   },
@@ -159,6 +163,7 @@ export const PERM_PAGE_MAP = {
   review_articles:   ['news', 'approval-queue'],
   assign_articles:   ['news', 'approval-queue'],
   schedule_articles: ['news'],
+  story_details:     ['news', 'approval-queue'],
   import_articles:   ['news'],
   manage_homepage:   ['ads-manager'],
   manage_cats:       ['site-structure'], // each opens its own tab there

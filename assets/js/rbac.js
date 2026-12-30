@@ -138,7 +138,7 @@ async function upgradeMembers(from) {
     for (const k of lists) {
       const perms = d.data()[k];
       if (!Array.isArray(perms)) continue;
-      const next = upgradePerms(perms, from);
+      const next = upgradePerms(perms, from, k === 'denyPerms');
       if (next.length > perms.length) now[k] = next;
     }
     if (!Object.keys(now).length) continue;

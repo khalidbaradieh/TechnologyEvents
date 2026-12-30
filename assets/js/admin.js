@@ -13,7 +13,7 @@ import {
 import {
   initSections, initAdminSections, homeNow, savedHome, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
-import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, showStoryPreview, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
+import { initWorkflow, STATUS, NO_TITLE, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, showStoryPreview, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initStructure, showStructurePart, structureChanged } from '/assets/js/admin-structure.js';
@@ -795,7 +795,7 @@ function renderNewsTable(data) {
   // ── Category restriction ────────────────────────────────────
   const allowedCats = _currentAllowedCats();
   if (allowedCats) {
-    data = data.filter(n => allowedCats.indexOf(n.cat) !== -1);
+    data = data.filter(n => !n.cat || allowedCats.indexOf(n.cat) !== -1); // an unfinished draft may have no section yet
   }
 
   const countEl = document.getElementById('news-count');
@@ -828,7 +828,7 @@ function renderNewsTable(data) {
   const _canTicker   = _hasPerm('manage_ticker');
   const _canBreak    = _hasPerm('manage_breaking');
   // Writers (add/edit only) cannot toggle comments — requires publish or approve permission
-  const _canComments = _hasPerm('publish_articles') || _hasPerm('approve_articles');
+  const _canComments = _hasPerm('story_details');
 
   let html = '';
   [...weeks].sort((a, b) => b[0] - a[0]).forEach(([start, items]) => {
@@ -928,7 +928,7 @@ window.pickAllNews = on => { _shownBoxes().forEach(b => { b.checked = on; _picke
 window.clearNewsSelection = () => window.pickAllNews(false);
 window.bulkComments = open => {
   const list = newsData.filter(n => _picked.has(n.id) && n.status === 'منشور' && (n.commentsEnabled !== false) !== open);
-  if (!_hasPerm('publish_articles') && !_hasPerm('approve_articles')) return;
+  if (!_hasPerm('story_details')) return;
   list.forEach(n => { n.commentsEnabled = open; _updateStory(n.id, { commentsEnabled: open }); });
   _picked.clear(); saveAll(); filterNews(); showToast(open ? 'فُتحت التعليقات على الأخبار المحددة' : 'أُغلقت التعليقات على الأخبار المحددة');
 };
@@ -1097,8 +1097,9 @@ function resetNewsForm() {
   setStoryLists(null);
   // Reset custom section checkboxes
   setStorySections(null);
-  // Reset metadata-visibility toggles
-  ['n-comments','n-show-author','n-show-date','n-show-views'].forEach(id => {
+  // «تفاصيل الخبر»: comments and «عاجل» are off until chosen, the rest is shown
+  document.getElementById('n-comments').checked = false;
+  ['n-show-author','n-show-date','n-show-views'].forEach(id => {
     const el = document.getElementById(id); if (el) el.checked = true;
   });
   // Reset review note + schedule
@@ -1128,20 +1129,24 @@ function resetNewsForm() {
   _setupNewsModalButtons(null);
 }
 
-/** `later`: keep the review open and continue it another time. */
+/** «تفاصيل الخبر» of a new story, until someone who may change them does. firestore.rules has the same. */
+const STORY_DETAILS = { priority: 'عادي', commentsEnabled: false, showAuthor: true, showDate: true, showViews: true };
+const DRAFT_SAVED = 'حُفظت المسودة. تجدها في «إدارة الأخبار» لتكملها متى شئت';
+/** `later`: continue another time. A review stays open; a story keeps its status, and a new one becomes a draft. */
 async function saveNews(later = false) {
-  const title = document.getElementById('n-title').value.trim();
-  const cat   = document.getElementById('n-cat').value;
-  if (!title || !cat) { showToast('الرجاء تعبئة العنوان والقسم'); return; }
-
   const eid = document.getElementById('news-edit-id').value, existing = eid && !_review ? newsData.find(n => n.id == eid) : null;
+  const draft = later && !_inReview && (existing?.status || 'مسودة') === 'مسودة'; // may still be unfinished
+  const title = document.getElementById('n-title').value.trim() || (draft ? NO_TITLE : '');
+  const cat   = document.getElementById('n-cat').value;
+  if (draft && title === NO_TITLE && _draftEmpty(_draftSnap())) { showToast('اكتب العنوان أو جزءاً من الخبر أولاً'); return; }
+  if (!draft && (!title || title === NO_TITLE || !cat)) { showToast('الرجاء تعبئة العنوان والقسم'); return; }
   if (existing ? !_canEditArticle(existing) : !_hasPerm('add_articles')) {
     showToast(existing ? _whyLocked(existing) : 'ليس لديك صلاحية إضافة الأخبار'); return;
   }
 
   // ── The status must be a step this member can take (admin-workflow.js) ──
   const before = _review ? _review.story : existing, from = before?.status || '';
-  const requestedStatus = later ? (from === 'مقدم' ? 'قيد المراجعة' : from) : document.getElementById('n-status').value;
+  const requestedStatus = later ? (from === 'مقدم' ? 'قيد المراجعة' : from || 'مسودة') : document.getElementById('n-status').value;
   if (requestedStatus !== from && !nextStatuses(before).includes(requestedStatus)) { showToast('ليس لديك صلاحية لهذه الحالة'); return; }
   const noteEl = document.getElementById('n-review-note');
   if (requestedStatus !== from && ['يحتاج تعديل', 'مرفوض'].includes(requestedStatus) && !noteEl.value.trim()) {
@@ -1162,7 +1167,6 @@ async function saveNews(later = false) {
     date:       new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'2-digit',day:'2-digit'}),
     views:      '٠',
     status:     requestedStatus,
-    priority:   chk('n-urgent') ? 'عاجل' : 'عادي',
     // Place on the home page: '' by time, 'hero' the banner, 'latest' first in the latest news
     pin:        document.getElementById('n-pin').value,
     picked:     chk('n-picked'),
@@ -1178,11 +1182,9 @@ async function saveNews(later = false) {
     scheduledAt: isNaN(time) ? '' : time.toISOString(),
     // Custom sections: spread in the per-section flags (section_<id>: true/false)
     ...checkedSections(),
-    showAuthor:   chk('n-show-author'),
-    showDate:     chk('n-show-date'),
-    showViews:    chk('n-show-views'),
-    // Only who may open and close comments; the others leave them as they are
-    ...(_hasPerm('publish_articles') || _hasPerm('approve_articles') ? { commentsEnabled: chk('n-comments') } : {}),
+    // «تفاصيل الخبر»: without the permission a new story gets the usual, and a saved one stays as it is
+    ...(_hasPerm('story_details') ? { priority: chk('n-urgent') ? 'عاجل' : 'عادي', commentsEnabled: chk('n-comments'),
+      showAuthor: chk('n-show-author'), showDate: chk('n-show-date'), showViews: chk('n-show-views') } : before ? {} : STORY_DETAILS),
   };
 
   if (_review) { _saveReview(obj); return; }
@@ -1205,7 +1207,7 @@ async function saveNews(later = false) {
       n.status = from; n.scheduledPublished = old.scheduledPublished;
       const note = _inReview ? noteEl.value.trim() : n.reviewNote, moved = requestedStatus !== from;
       const changed = _whatChanged(old, n, requestedStatus);
-      if (later) {
+      if (later && _inReview) {
         if (note !== (old.reviewDraft || '')) changed.push('ملاحظات المراجعة');
         if (moved) applyMove(n, from, requestedStatus);
         takeReview(n);
@@ -1219,20 +1221,25 @@ async function saveNews(later = false) {
       if (!await _fbSetNews(n)) return; // it said why; the form stays open with the text
       _syncStrips(old.title, n);
       newsData[newsData.findIndex(x => x.id == eid)] = n;
-      showToast(later ? 'حُفظت المراجعة. تجدها في «قائمة الاعتماد» لتكملها' : moved ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? 'حُفظ التعديل' : 'لم يتغير شيء');
+      showToast(draft ? DRAFT_SAVED : later && _inReview ? 'حُفظت المراجعة. تجدها في «قائمة الاعتماد» لتكملها' : moved ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? later ? 'حُفظ التعديل، ولم يُقدَّم الخبر بعد' : 'حُفظ التعديل' : 'لم يتغير شيء');
     } catch (e) {
       console.warn('[Admin] saveNews', e);
       showToast('لم يُحفظ. تحقق من اتصالك ثم حاول من جديد');
       return;
     } finally { buttons.forEach(b => { b.disabled = false; }); }
   } else {
+    const buttons = ['n-save-btn', 'n-later-btn'].map(id => document.getElementById(id));
+    if (buttons[0].disabled) return; // already being saved
     obj.id = Date.now();
     _auditStamp(obj, 'create', { to: 'مسودة' });
     if (requestedStatus !== 'مسودة') applyMove(obj, 'مسودة', requestedStatus, { when: obj.scheduledAt });
+    buttons.forEach(b => { b.disabled = true; });
+    const saved = await _fbSetNews(obj);
+    buttons.forEach(b => { b.disabled = false; });
+    if (!saved) return; // it said why; the form stays open with the text
     _syncStrips(title, obj);
-    newsData.unshift(obj);
-    _fbSetNews(obj);
-    showToast(`أُضيف الخبر. ${STATUS[obj.status].next}`);
+    if (!newsData.some(x => x.id === obj.id)) newsData.unshift(obj);
+    showToast(draft ? DRAFT_SAVED : `أُضيف الخبر. ${STATUS[obj.status].next}`);
   }
   filterNews();
   saveAll();
@@ -1295,7 +1302,7 @@ function _syncStrips(oldTitle, n) {
 }
 
 function toggleNewsComments(id) {
-  if (!_hasPerm('publish_articles') && !_hasPerm('approve_articles')) {
+  if (!_hasPerm('story_details')) {
     showToast('ليس لديك صلاحية التحكم في التعليقات');
     return;
   }
@@ -1325,7 +1332,7 @@ function _openEditor(n, review = null) {
   _review = review;
   _inReview = !review && mayReview(n);
   document.getElementById('news-edit-id').value  = n.id;
-  document.getElementById('n-title').value       = n.title;
+  document.getElementById('n-title').value       = n.title === NO_TITLE ? '' : n.title;
   const catEl = document.getElementById('n-cat'); if(catEl) catEl.value = n.cat;
   document.getElementById('n-author').value      = n.author;
 
@@ -1423,7 +1430,11 @@ function _toggleReviewNoteField(status) {
 function _setupNewsModalButtons(article) {
   const saveBtn = document.getElementById('n-save-btn');
   if (saveBtn) { saveBtn.style.display = ''; saveBtn.textContent = _inReview ? 'إنهاء المراجعة' : 'حفظ الخبر'; }
-  document.getElementById('n-later-btn').hidden = !_inReview;
+  // Saved without a decision: a review, a draft, or a story sent back that is not ready yet
+  const laterBtn = document.getElementById('n-later-btn'), status = article?.status || '';
+  laterBtn.hidden = !!_review || !(_inReview || ['', 'مسودة', 'يحتاج تعديل'].includes(status));
+  laterBtn.textContent = ['', 'مسودة'].includes(status) ? 'حفظ كمسودة' : 'حفظ ومتابعة لاحقاً';
+  laterBtn.title = _inReview ? '' : 'يُحفظ في إدارة الأخبار دون تقديم أو نشر، وتكمله متى شئت ومن أي جهاز';
   document.getElementById('n-status-writer-note').style.display = _inReview || _hasPerm('publish_articles') ? 'none' : 'block';
 
   // Toggle review/schedule fields based on current status
@@ -2088,7 +2099,7 @@ function savePageControl(key, value) {
 initComments({ story: id => newsData.find(n => String(n.id) === String(id)), toast: showToast, allowed: () => _hasPerm('manage_comments') });
 /** A reader's article as a story that waits for review. */
 function _readerStory(fields) {
-  return { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', priority: 'عادي', tags: [],
+  return { ...fields, id: Date.now(), date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', ...STORY_DETAILS, tags: [],
     status: 'مقدم', audit: [{ action: 'submit', to: 'مقدم', who: fields.author, role: 'قارئ', ts: fields.createdAt }] };
 }
 /** The saved story, not the copy on this page. */
@@ -2120,7 +2131,7 @@ initImport({
   cats: () => catsData.map(c => c.name).filter(Boolean),
   openDraft: story => {
     if (!_hasPerm('add_articles')) { showToast('ليس لديك صلاحية إضافة الأخبار'); return false; }
-    const n = { ...story, id: Date.now(), author: 'فريق التحرير', date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', status: 'مسودة', priority: 'عادي', thumbnail: '', imported: true };
+    const n = { ...story, id: Date.now(), author: 'فريق التحرير', date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }), views: '٠', status: 'مسودة', ...STORY_DETAILS, thumbnail: '', imported: true };
     _auditStamp(n, 'create', { to: 'مسودة' }); newsData.unshift(n); _fbSetNews(n);
     showNewsPart('main'); clearNewsFilters(); editNews(n.id);
     return true;

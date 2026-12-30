@@ -276,11 +276,16 @@ export function applyMove(story, from, to, { note = '', when = '', who, role } =
   return story;
 }
 
+/** The title of a draft saved without one. */
+export const NO_TITLE = 'مسودة بلا عنوان';
+const _unfinished = n => n.status === 'مسودة' && (!n.cat || !n.title || n.title === NO_TITLE);
+
 let _busy = false;
 window.moveStory = async (id, to) => {
   const shown = _host.stories().find(x => x.id === id);
   if (!shown || _busy) return;
   if (!nextStatuses(shown).includes(to)) { _host.toast('ليس لديك صلاحية لهذه الخطوة'); return; }
+  if (_unfinished(shown) && to !== 'مؤرشف') { _host.toast('أكمل العنوان والقسم أولاً: افتح المسودة للتعديل'); return; }
   const from = shown.status, answer = await _ask(shown, from, to);
   if (!answer) return;
   _busy = true;

@@ -131,17 +131,21 @@ service cloud.firestore {
         let keys = n.diff(d).affectedKeys();
         return ('assign_articles' in p && keys.hasOnly(['reviewer', 'audit']) && from in ['مقدم', 'قيد المراجعة', 'تمت المراجعة', 'يحتاج تعديل'])
           || ('manage_cats' in p && keys.hasOnly(['cat']))
-          || (('approve_articles' in p || 'publish_articles' in p) && keys.hasOnly(['commentsEnabled']))
+          || ('story_details' in p && keys.hasOnly(['commentsEnabled']))
           || (step(p, d, from, n.get('status', ''), own)
               && reviewerOk(p, assignee(d), assignee(n))
               // a writer cannot take the reviewer off, nor anyone hide whose story it is
-              && (reviews(p) || same('reviewer')) && same('createdBy') && same('fromReader'));
+              && (reviews(p) || same('reviewer')) && same('createdBy') && same('fromReader')
+              && ('story_details' in p || !keys.hasAny(['priority', 'commentsEnabled', 'showAuthor', 'showDate', 'showViews'])));
       }
       function mayCreate() {
         let p = myPerms();
         let n = request.resource.data;
         let to = n.get('status', '');
         return (writes(p) || 'import_articles' in p)
+          // «تفاصيل الخبر» of a new story stay the usual ones (STORY_DETAILS in admin.js)
+          && ('story_details' in p || (n.get('priority', '') != 'عاجل' && n.get('commentsEnabled', false) == false
+              && n.get('showAuthor', true) && n.get('showDate', true) && n.get('showViews', true)))
           && reviewerOk(p, '', assignee(n))
           && (to in ['', 'مسودة', 'مقدم'] || (to in ['معتمد', 'مجدول', 'منشور'] && passes(p))
               || (n.get('fromReader', false) == true && reviews(p) && decision(p, to)));

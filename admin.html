@@ -164,8 +164,8 @@
                 <!-- Shown when stories are ticked (updateNewsSelection) -->
                 <div id="news-bulk-actions" class="bulk-bar" hidden>
                   <span id="news-selected-count"></span>
-                  <button class="btn-secondary" data-perm="publish_articles|approve_articles" onclick="bulkComments(true)">فتح التعليقات</button>
-                  <button class="btn-secondary" data-perm="publish_articles|approve_articles" onclick="bulkComments(false)">إغلاق التعليقات</button>
+                  <button class="btn-secondary" data-perm="story_details" onclick="bulkComments(true)">فتح التعليقات</button>
+                  <button class="btn-secondary" data-perm="story_details" onclick="bulkComments(false)">إغلاق التعليقات</button>
                   <button class="btn-secondary" data-perm="publish_articles" onclick="bulkArchiveNews()">أرشفة المحدد</button>
                   <button class="btn-secondary is-danger" data-perm="delete_articles" onclick="bulkDeleteNews()">حذف المحدد</button>
                   <button class="btn-secondary" onclick="clearNewsSelection()">إلغاء التحديد</button>
@@ -1090,29 +1090,6 @@
         <p class="field-note">افصل بينها بفاصلة، حتى 10 كلمات. تظهر أسفل الخبر وتساعد القارئ على إيجاد أخبار مشابهة.</p>
       </div>
 
-      <h3 class="form-part">النشر</h3>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label" id="n-status-label" for="n-status">الحالة</label>
-          <select class="form-select" id="n-status"></select>
-          <p class="field-note" id="n-status-next" role="status"></p>
-          <!-- Shown to writers who cannot publish directly -->
-          <p class="field-note is-orange" id="n-status-writer-note" style="display:none">لا تنشر مباشرة: قدّم الخبر للمراجعة، ثم يعتمده المحرر وينشره.</p>
-        </div>
-        <!-- Shown when the status is مجدول -->
-        <div class="form-group" id="n-schedule-group" style="display:none">
-          <label class="form-label" for="n-schedule-date">موعد النشر</label>
-          <input class="form-input" id="n-schedule-date" type="datetime-local">
-          <p class="field-note">بتوقيت جهازك. يُنشر الخبر وحده في هذا الموعد.</p>
-        </div>
-      </div>
-      <!-- Shown to a reviewer, and when the status is يحتاج تعديل or مرفوض -->
-      <div class="form-group" id="n-review-note-group" style="display:none">
-        <label class="form-label" id="n-review-note-label" for="n-review-note">ملاحظات المراجعة</label>
-        <textarea class="form-textarea" id="n-review-note" maxlength="500" placeholder="اكتب ملاحظاتك للكاتب" style="min-height:60px"></textarea>
-      </div>
-      <label class="check" data-perm="manage_breaking"><input type="checkbox" id="n-push"><span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <small id="n-push-note"></small></span></label>
-
       <!-- Where the story appears: chosen by whoever publishes -->
       <div data-perm="publish_articles">
         <h3 class="form-part">مكان ظهور الخبر</h3>
@@ -1137,14 +1114,40 @@
         </div>
       </div>
 
-      <h3 class="form-part">تفاصيل الخبر</h3>
-      <div class="checks">
-        <label class="check" data-perm="publish_articles"><input type="checkbox" id="n-urgent"><span>علامة «عاجل» بجانب العنوان</span></label>
-        <label class="check" data-perm="publish_articles|approve_articles"><input type="checkbox" id="n-comments" checked><span>التعليقات <small id="n-comments-note"></small></span></label>
-        <label class="check"><input type="checkbox" id="n-show-author" checked><span>اسم الكاتب <small id="n-author-note"></small></span></label>
-        <label class="check"><input type="checkbox" id="n-show-date" checked><span>التاريخ <small id="n-date-note"></small></span></label>
-        <label class="check"><input type="checkbox" id="n-show-views" checked><span>عدد القراءات <small id="n-views-note"></small></span></label>
+      <!-- Its own permission: the others keep the usual (no «عاجل», comments off, the rest shown) -->
+      <div data-perm="story_details">
+        <h3 class="form-part">تفاصيل الخبر</h3>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="n-urgent"><span>علامة «عاجل» بجانب العنوان</span></label>
+          <label class="check"><input type="checkbox" id="n-comments"><span>التعليقات <small id="n-comments-note"></small></span></label>
+          <label class="check"><input type="checkbox" id="n-show-author" checked><span>اسم الكاتب <small id="n-author-note"></small></span></label>
+          <label class="check"><input type="checkbox" id="n-show-date" checked><span>التاريخ <small id="n-date-note"></small></span></label>
+          <label class="check"><input type="checkbox" id="n-show-views" checked><span>عدد القراءات <small id="n-views-note"></small></span></label>
+        </div>
       </div>
+
+      <h3 class="form-part">النشر</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" id="n-status-label" for="n-status">الحالة</label>
+          <select class="form-select" id="n-status"></select>
+          <p class="field-note" id="n-status-next" role="status"></p>
+          <!-- Shown to writers who cannot publish directly -->
+          <p class="field-note is-orange" id="n-status-writer-note" style="display:none">لا تنشر مباشرة: قدّم الخبر للمراجعة، ثم يعتمده المحرر وينشره.</p>
+        </div>
+        <!-- Shown when the status is مجدول -->
+        <div class="form-group" id="n-schedule-group" style="display:none">
+          <label class="form-label" for="n-schedule-date">موعد النشر</label>
+          <input class="form-input" id="n-schedule-date" type="datetime-local">
+          <p class="field-note">بتوقيت جهازك. يُنشر الخبر وحده في هذا الموعد.</p>
+        </div>
+      </div>
+      <!-- Shown to a reviewer, and when the status is يحتاج تعديل or مرفوض -->
+      <div class="form-group" id="n-review-note-group" style="display:none">
+        <label class="form-label" id="n-review-note-label" for="n-review-note">ملاحظات المراجعة</label>
+        <textarea class="form-textarea" id="n-review-note" maxlength="500" placeholder="اكتب ملاحظاتك للكاتب" style="min-height:60px"></textarea>
+      </div>
+      <label class="check" data-perm="manage_breaking"><input type="checkbox" id="n-push"><span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <small id="n-push-note"></small></span></label>
 
     </div>
     <div class="modal-foot">
