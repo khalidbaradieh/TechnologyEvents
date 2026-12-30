@@ -167,11 +167,12 @@ service cloud.firestore {
     // Each member can change only the settings of the pages they can open.
     function siteKeys() {
       let mine = myPerms();
-      return ('manage_homepage' in mine ? ['site_buttons', 'subscribe_text', 'newsletter_title', 'newsletter_sub', 'popup'] : [])
+      return ('manage_homepage' in mine ? ['popup'] : [])
         .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons'] : [])
         .concat('manage_interactions' in mine ? ['interactions', 'interaction_labels', 'interaction_order', 'related_count', 'related_title'] : [])
-        .concat('manage_footer' in mine ? ['site_buttons', 'social_media', 'footer_desc', 'footer_copy', 'footer_company', 'footer_more', 'footer_cols'] : [])
-        .concat('manage_nav' in mine ? ['nav_menu'] : [])
+        .concat('manage_footer' in mine ? ['site_buttons', 'social_media', 'footer_desc', 'footer_copy', 'footer_company', 'footer_more', 'footer_cols',
+                'newsletter_title', 'newsletter_sub'] : [])
+        .concat('manage_nav' in mine ? ['nav_menu', 'site_buttons', 'subscribe_text'] : [])
         .concat('manage_ads' in mine ? ['ad_top', 'ad_bottom', 'ad_grid', 'ad_article', 'ad_allnews', 'custom_banners'] : [])
         .concat('manage_ticker' in mine ? ['ticker_visible', 'ticker_speed'] : [])
         .concat('manage_breaking' in mine ? ['breaking_active', 'breaking_start', 'breaking_duration'] : [])

@@ -1,6 +1,7 @@
 // ================================================================
 // assets/js/admin-structure.js — «هيكل الموقع» in the panel: the links of the
-// top menu, the buttons of a story page, and the footer. The sections, its
+// top menu and the buttons beside it, the buttons of a story page, and the
+// footer with the newsletter. The sections, its
 // first tab, are in admin.js. Each tab has its own permission.
 // A field is saved when you leave it, never while you are typing.
 // ================================================================
@@ -60,6 +61,21 @@ function renderNavMenu() {
       </div>
     </section>`).join('');
 }
+const HEADER = { // savePageControl's name, the key in site_buttons, what the reader sees
+  search: ['search-box', 'البحث', 'يفتح البحث في الأخبار'], push: ['push-btn', 'جرس التنبيهات', 'إيقافه يوقف أيضاً إرسال تنبيهات الأخبار العاجلة إلى الهواتف'],
+  theme: ['theme-btn', 'الوضع الداكن والفاتح', 'يغيّر القارئ وضع الموقع بنفسه'], subscribe: ['subscribe-btn', 'زر الاشتراك', 'ينقل القارئ إلى النشرة البريدية'],
+};
+function renderHeaderButtons() {
+  const s = _host.read(), on = s.site_buttons || {};
+  $('header-buttons-editor').innerHTML = Object.entries(HEADER).map(([key, [id, name, about]]) => `<section class="side-list-row one-line">
+    <header>${_switch(on[id] !== false, `إظهار «${name}»`, `showHeaderButton('${key}',this)`)}<strong class="row-name">${name}</strong>
+      ${on[id] !== false ? _hint('on', about) : _hint('off', key === 'push' ? 'مخفي، ولا يُرسل أي تنبيه إلى الهواتف' : 'مخفي عن الزوار')}
+      ${key === 'subscribe' ? `<span class="row-tools"><input class="form-input" aria-label="النص على زر الاشتراك" title="النص على الزر" maxlength="24" value="${escHtml(s.subscribe_text || '')}" placeholder="النشرة البريدية" onchange="updateSiteText('subscribe_text',this)"></span>` : ''}</header>
+  </section>`).join('');
+}
+window.showHeaderButton = (key, el) => { _host.control(key, el.checked); _keepFocus(renderHeaderButtons); };
+/** A text of the site that goes back to the written one when emptied. */
+window.updateSiteText = (key, el) => { el.value = el.value.trim(); _save({ [key]: el.value }); };
 window.updateNavHome = el => { const nav = _nav(); nav.home.label = el.value.trim() || 'الرئيسية'; el.value = nav.home.label; _saveNav(nav); };
 window.updateNavItem = (i, field, el) => {
   const nav = _nav(), l = nav.links[i];
@@ -201,8 +217,20 @@ function renderFooter() {
       ${c.links ? `<div class="link-rows">${items.map((l, i) => _linkRow(col, l, i, items.length - 1)).join('') || '<p class="hint">لا توجد روابط في هذا العمود، فلا يظهر.</p>'}</div>` : ''}
     </section>`;
   }).join('');
+  renderNewsletter();
   renderSocial();
 }
+function renderNewsletter() {
+  const s = _host.read(), on = s.site_buttons?.['site-newsletter'] !== false, footer = s.site_buttons?.['site-footer'] !== false;
+  $('newsletter-editor').innerHTML = `<section class="side-list-row">
+    <header>${_switch(on, 'إظهار نموذج النشرة البريدية', 'showNewsletter(this)')}<strong class="row-name">نموذج الاشتراك</strong>${!on ? _hint('off', 'مخفي عن الزوار') : footer ? _hint('on', 'أعلى الفوتر في كل صفحة') : _hint('empty', 'لا يظهر لأن الفوتر مخفي')}</header>
+    <div class="fields wide">
+      ${_field('العنوان', _input(s.newsletter_title, "updateSiteText('newsletter_title',this)", 'maxlength="120" placeholder="أهم أخبار العلوم والتقنية في رسالة واحدة كل أسبوع"'))}
+      ${_field('النص تحت العنوان (اختياري)', `<textarea class="form-textarea" maxlength="300" onchange="updateSiteText('newsletter_sub',this)">${escHtml(s.newsletter_sub || '')}</textarea>`)}
+    </div>
+  </section>`;
+}
+window.showNewsletter = el => { _host.control('newsletter', el.checked); _keepFocus(renderFooter); };
 window.showFooter = el => { _host.control('footer', el.checked); _keepFocus(renderFooter); };
 window.updateFooterText1 = (key, el) => {
   const v = el.value.trim();
@@ -277,7 +305,7 @@ window.deleteSocial = i => {
 };
 
 // ── THE PAGE ──────────────────────────────────────────────────────
-const DRAW = { cats() {}, nav: renderNavMenu, story: renderStoryPage, footer: renderFooter };
+const DRAW = { cats() {}, nav() { renderNavMenu(); renderHeaderButtons(); }, story: renderStoryPage, footer: renderFooter };
 /** Open a tab, or without a name the one that was open. */
 export const showStructurePart = partTabs('structure', Object.keys(DRAW), part => DRAW[part]());
 /** The settings changed in another place. Whoever is typing here is left alone. */

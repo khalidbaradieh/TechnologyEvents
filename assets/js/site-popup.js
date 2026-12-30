@@ -1,6 +1,6 @@
 // ================================================================
 // assets/js/site-popup.js — The message set in the panel under
-// «تحكم في الصفحة ← رسالة منبثقة» (settings/site → popup).
+// «الإعلانات والرسائل ← الرسالة المنبثقة» (settings/site → popup).
 //
 // popup = { active, title, text, buttonLabel, buttonLink, where: 'home'|'all'|'pages',
 //           pages: ['/article/123', …], position, frequency, delay, autoClose,

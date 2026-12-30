@@ -47,7 +47,7 @@ module.exports = async function handler(req, res) {
   if (!privateKey) return res.status(503).json({ error: 'VAPID_PRIVATE_KEY is not set' });
 
   try {
-    // «تنبيهات الأخبار العاجلة» off in «تحكم في الصفحة»: nothing is sent
+    // «جرس التنبيهات» off in «هيكل الموقع»: nothing is sent
     const settings = await getSettings('site');
     if (settings.site_buttons?.['push-btn'] === false) return res.status(423).json({ error: 'notifications are off' });
     const story = await getArticle(id); // only a story visitors can already read

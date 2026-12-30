@@ -32,26 +32,28 @@ export const PERMISSIONS = [
   // The names of the menu's pages
   { id: 'manage_identity',   label: 'الهوية والتخطيط',           group: 'الموقع', icon: '🎨' },
   { id: 'manage_sections',   label: 'أقسام وقوائم الصفحة الرئيسية',      group: 'الموقع', icon: '📑' },
-  { id: 'manage_homepage',   label: 'تحكم في الصفحة',            group: 'الموقع', icon: '🏠' },
-  { id: 'manage_ads',        label: 'إدارة الإعلانات',           group: 'الموقع', icon: '📣' },
-  { id: 'manage_ticker',     label: 'شريط أبرز العناوين',        group: 'الموقع', icon: '🗞️' },
-  { id: 'manage_breaking',   label: 'شريط الأخبار العاجلة',      group: 'الموقع', icon: '⚡' },
   // ── هيكل الموقع: one permission a tab ─────────────────────────
   { id: 'manage_cats',         label: 'الأقسام والتصنيفات',      group: 'هيكل الموقع', icon: '📂' },
-  { id: 'manage_nav',          label: 'روابط القائمة الرئيسية',  group: 'هيكل الموقع', icon: '🔗' },
+  { id: 'manage_nav',          label: 'القائمة العلوية',         group: 'هيكل الموقع', icon: '🔗' },
   { id: 'manage_interactions', label: 'التفاعل مع الأخبار',      group: 'هيكل الموقع', icon: '👍' },
-  { id: 'manage_footer',       label: 'إدارة الفوتر',            group: 'هيكل الموقع', icon: '📎' },
+  { id: 'manage_footer',       label: 'الفوتر والنشرة البريدية',  group: 'هيكل الموقع', icon: '📎' },
+  // ── الإعلانات والرسائل، أشرطة الأخبار: one permission a tab ────
+  { id: 'manage_ads',        label: 'الإعلانات',                 group: 'الإعلانات والرسائل', icon: '📣' },
+  { id: 'manage_homepage',   label: 'الرسالة المنبثقة',          group: 'الإعلانات والرسائل', icon: '🪧' }, // the id is older than the name
+  { id: 'manage_ticker',     label: 'شريط أبرز العناوين',        group: 'أشرطة الأخبار', icon: '🗞️' },
+  { id: 'manage_breaking',   label: 'شريط الأخبار العاجلة',      group: 'أشرطة الأخبار', icon: '⚡' },
+  // ── الجمهور ───────────────────────────────────────────────────
+  { id: 'manage_inbox',      label: 'قراءة صندوق الرسائل',       group: 'الجمهور', icon: '✉️' },
+  { id: 'reply_inbox',       label: 'الرد على الرسائل وتحويلها',  group: 'الجمهور', icon: '↩️' },
+  { id: 'delete_inbox',      label: 'حذف الرسائل',                group: 'الجمهور', icon: '🗑' },
+  { id: 'manage_comments',   label: 'مراجعة التعليقات',          group: 'الجمهور', icon: '💬' },
+  { id: 'manage_emails',     label: 'إدارة المشتركين',           group: 'الجمهور', icon: '📧' },
   // ── إدارة النظام ──────────────────────────────────────────────
   { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'النظام', icon: '👥' },
   { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'النظام', icon: '🔐' },
   { id: 'view_analytics',    label: 'التحليلات والإحصاءات',      group: 'النظام', icon: '📊' },
   { id: 'view_audit_log',    label: 'سجل تغييرات الأخبار',            group: 'النظام', icon: '📋' },
   { id: 'system_settings',   label: 'إعدادات النظام',            group: 'النظام', icon: '⚙️' },
-  { id: 'manage_emails',     label: 'إدارة المشتركين',           group: 'النظام', icon: '📧' },
-  { id: 'manage_comments',   label: 'مراجعة التعليقات',          group: 'النظام', icon: '💬' },
-  { id: 'manage_inbox',      label: 'قراءة صندوق الرسائل',       group: 'النظام', icon: '✉️' },
-  { id: 'reply_inbox',       label: 'الرد على الرسائل وتحويلها',  group: 'النظام', icon: '↩️' },
-  { id: 'delete_inbox',      label: 'حذف الرسائل',                group: 'النظام', icon: '🗑' },
   { id: 'view_notices',      label: 'جرس الإشعارات في اللوحة',    group: 'النظام', icon: '🔔' },
 ];
 
@@ -154,10 +156,10 @@ export const PERM_PAGE_MAP = {
   assign_articles:   ['news', 'approval-queue'],
   schedule_articles: ['news'],
   import_articles:   ['news'],
-  manage_homepage:   ['pagecontrols'],
+  manage_homepage:   ['ads-manager'],
   manage_cats:       ['site-structure'], // each opens its own tab there
-  manage_breaking:   ['breaking'],
-  manage_ticker:     ['latest'],
+  manage_breaking:   ['tickers'],
+  manage_ticker:     ['tickers'],
   manage_ads:        ['ads-manager'],
   manage_nav:        ['site-structure'],
   manage_interactions: ['site-structure'],

@@ -18,6 +18,7 @@ import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initStructure, showStructurePart, structureChanged } from '/assets/js/admin-structure.js';
+import { partTabs } from '/assets/js/admin-tabs.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, pendingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
 import { initComments, watchComments, renderComments } from '/assets/js/admin-comments.js';
@@ -595,7 +596,10 @@ function applyRolePermissions() {
   });
 
   // Another tab, if the open one is no longer allowed
-  if (document.getElementById('page-site-structure').classList.contains('active')) structureChanged();
+  const open = document.querySelector('.page.active')?.id;
+  if (open === 'page-site-structure') structureChanged();
+  if (open === 'page-ads-manager' && document.querySelector('#ads-tabs [aria-selected="true"]')?.classList.contains('rbac-hidden')) showAdsPart();
+  if (open === 'page-tickers' && document.querySelector('#tickers-tabs [aria-selected="true"]')?.classList.contains('rbac-hidden')) showTickersPart();
 
   // ── 4. Redirect if on forbidden page ──────────────────────
   if (allowed !== null && _curUser) {
@@ -750,20 +754,24 @@ const PAGE_TITLES = {
   overview:            ['نظرة عامة',              'مرحباً بك في لوحة تحكم العلوم والتقنية'],
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
-  latest:              ['شريط أبرز العناوين',        'النصوص التي تظهر في الشريط المتحرك'],
-  breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
-  pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
-  identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، والألوان'],
+  tickers:             ['أشرطة الأخبار',            'شريط أبرز العناوين المتحرك، والشريط الأحمر للأخبار العاجلة'],
+  identity:            ['الهوية والتخطيط',         'الشعار واسم الموقع والألوان وزر العودة للأعلى'],
   settings:            ['إعدادات النظام',           'وضع الصيانة وشاشة تسجيل الدخول'],
   account:             ['حسابي',                    'بياناتك وكلمة المرور'],
   comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
-  'ads-manager':       ['إدارة الإعلانات',         'تفعيل وتخصيص جميع البانرات الإعلانية'],
+  'ads-manager':       ['الإعلانات والرسائل',      'البانرات الإعلانية، والرسالة التي تظهر فوق الصفحة'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
-  'site-structure':    ['هيكل الموقع',             'الأقسام والقائمة العلوية وأزرار الأخبار والفوتر'],
+  'site-structure':    ['هيكل الموقع',             'الأقسام، والقائمة والأزرار أعلى الموقع، وأزرار الأخبار، والفوتر والنشرة'],
   'custom-sections':   ['أقسام وقوائم الصفحة الرئيسية',      'أقسام الصفحة الرئيسية وقوائمها وطريقة عرضها على الموقع'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
   inbox:               ['صندوق الرسائل',           'رسائل الزوار من نموذج تواصل معنا'],
 };
+
+// Pages in tabs, one permission a tab
+const showAdsPart = partTabs('ads', ['banners', 'popup'], part => { if (part === 'banners') { renderAdsManager(); renderCustomBanners(); } });
+const showTickersPart = partTabs('tickers', ['top', 'breaking'], part => { if (part === 'breaking') _showPushCount(); });
+window.showAdsPart = showAdsPart;
+window.showTickersPart = showTickersPart;
 
 function showPage(id, el) {
   // RBAC access check — block navigation to forbidden pages
@@ -789,8 +797,8 @@ function showPage(id, el) {
   if (id === 'approval-queue') renderApprovalQueue();
   if (id === 'subscribers') loadSubscribers();
   if (id === 'analytics' || id === 'overview') { loadAnalytics(); buildChart(); } // Fix 5: both trigger analytics
-  if (id === 'ads-manager') { renderAdsManager(); renderCustomBanners(); }
-  if (id === 'breaking') _showPushCount();
+  if (id === 'ads-manager') showAdsPart();
+  if (id === 'tickers') showTickersPart();
   if (id === 'site-structure') { renderCats(); showStructurePart(); }
   if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
@@ -805,10 +813,10 @@ function showPage(id, el) {
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
 
-/** The first page of the menu this role can open: statistics, or «إدارة الأخبار» for a writer. */
+/** The page a member starts on: statistics, or «إدارة الأخبار» for a writer, or the first one the role opens. */
 const _firstPage = () => {
   const allowed = _isFullAccess() ? null : _getRbacAllowedPages();
-  return [...document.querySelectorAll('.sidebar-nav .nav-item[data-page][onclick]')].map(a => a.dataset.page)
+  return ['analytics', 'news', ...[...document.querySelectorAll('.sidebar-nav .nav-item[data-page][onclick]')].map(a => a.dataset.page)]
     .find(id => !allowed || allowed.includes(id)) || 'account';
 };
 
@@ -2384,20 +2392,6 @@ function updateTickerSpeed(val) {
   showToast('سرعة الشريط: ' + actual + ' ثانية');
 }
 
-function saveSiteAppearance() {
-  const sub       = document.getElementById('ctrl-subscribe-text')?.value;
-  const nlTitle   = document.getElementById('ctrl-newsletter-title')?.value;
-  const nlSub     = document.getElementById('ctrl-newsletter-sub')?.value;
-  if (sub)   localStorage.setItem('atq_subscribe_text', sub);
-  const updates = {};
-  if (sub)       updates.subscribe_text   = sub;
-  if (nlTitle)   updates.newsletter_title = nlTitle;
-  if (nlSub)     updates.newsletter_sub   = nlSub;
-  if (Object.keys(updates).length) _fbUpdateSite(updates);
-  showToast('تم حفظ المظهر');
-}
-
-
 function setSiteTheme(theme) {
   localStorage.setItem('atq_theme', theme);
   const ctrl = JSON.parse(localStorage.getItem('atq_site_buttons') || '{}');
@@ -2409,19 +2403,7 @@ function setSiteTheme(theme) {
 }
 
 function loadPageControls() {
-  const controls = JSON.parse(localStorage.getItem('atq_site_buttons')||'{}');
-  const map = {
-    'ctrl-search':    'search-box',
-    'ctrl-theme':     'theme-btn',
-    'ctrl-push':      'push-btn',
-    'ctrl-subscribe': 'subscribe-btn',
-    'ctrl-newsletter':'site-newsletter',
-    'ctrl-scrolltop': 'scroll-top',
-  };
-  Object.entries(map).forEach(([ctrlId, siteId]) => {
-    const el = document.getElementById(ctrlId);
-    if (el) el.checked = controls[siteId] !== false;
-  });
+  document.getElementById('ctrl-scrolltop').checked = JSON.parse(localStorage.getItem('atq_site_buttons') || '{}')['scroll-top'] !== false;
   const speed = localStorage.getItem('atq_ticker_speed') || '20';
   const spEl  = document.getElementById('ctrl-ticker-speed');
   const spLbl = document.getElementById('speed-label');
@@ -2429,24 +2411,6 @@ function loadPageControls() {
   if (spLbl) spLbl.textContent = speed + 'ث';
   const tickOn = document.getElementById('ctrl-ticker-on');
   if (tickOn) tickOn.checked = localStorage.getItem('atq_ticker_visible') !== '0';
-  // Breaking toggle is on the breaking news page, not here
-  // New controls
-  ['ctrl-ticker-bar','ctrl-breaking-bar-ctrl'].forEach(ctrlId => {
-    const key = { 'ctrl-ticker-bar':'site-ticker', 'ctrl-breaking-bar-ctrl':'breaking-bar-wrap' }[ctrlId];
-    const el = document.getElementById(ctrlId);
-    if (el && key) el.checked = controls[key] !== false;
-  });
-  // Site appearance inputs
-  // Footer / site settings cache — must be declared FIRST
-  const footerData = _siteSettingsCache || {};
-
-  const subEl   = document.getElementById('ctrl-subscribe-text');
-  if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'النشرة البريدية';
-  const nlTEl  = document.getElementById('ctrl-newsletter-title');
-  const nlSEl  = document.getElementById('ctrl-newsletter-sub');
-  if (nlTEl)  nlTEl.value  = footerData.newsletter_title || '';
-  if (nlSEl)  nlSEl.value  = footerData.newsletter_sub   || '';
-
   // Load ad banners
   loadAdBanners();
   structureChanged();
@@ -3646,7 +3610,7 @@ function _pushStory(id) {
       const r = await res.json().catch(() => ({}));
       if (res.ok) showToast(r.total ? `أُرسل التنبيه إلى ${r.sent} من ${r.total} مشترك` : 'لا يوجد قراء مشتركون في التنبيهات بعد');
       else showToast({ 409: 'أُرسل تنبيه هذا الخبر من قبل', 403: 'ليس لديك صلاحية إرسال التنبيهات', 404: 'لم يُرسل: الخبر غير منشور بعد',
-        423: 'لم يُرسل: تنبيهات الأخبار العاجلة متوقفة من «تحكم في الصفحة»',
+        423: 'لم يُرسل: تنبيهات الأخبار العاجلة متوقفة من «هيكل الموقع»',
         503: 'التنبيهات غير مهيأة على الخادم بعد (VAPID_PRIVATE_KEY في Vercel)' }[res.status] || 'تعذّر إرسال التنبيه');
     } catch (e) { console.warn('[Push]', e); showToast('تعذّر إرسال التنبيه'); }
   })();
@@ -3654,12 +3618,12 @@ function _pushStory(id) {
   job.finally(() => _pendingWrites.delete(job));
 }
 
-/** «تنبيهات الأخبار العاجلة» in «تحكم في الصفحة»: off hides the bell and stops every send. */
+/** «جرس التنبيهات» in «هيكل الموقع» ← «القائمة العلوية»: off hides the bell and stops every send. */
 function _pushOn() { return (_siteSettingsCache.site_buttons || {})['push-btn'] !== false; }
 function _syncPushOption() {
   const on = _pushOn(), box = document.getElementById('n-push'), note = document.getElementById('n-push-note');
   if (box) { box.disabled = !on; if (!on) box.checked = false; }
-  if (note) note.textContent = on ? '(مرة واحدة لكل خبر، والخبر منشور)' : '(متوقفة من «تحكم في الصفحة»)';
+  if (note) note.textContent = on ? '(مرة واحدة لكل خبر، والخبر منشور)' : '(متوقفة من «هيكل الموقع» ← «القائمة العلوية»)';
   const off = document.getElementById('push-off-note');
   if (off) off.hidden = on;
 }
@@ -4022,7 +3986,6 @@ window.saveLatest = saveLatest;
 // Whatever goes wrong, the member is told: a save must never stop without a word.
 window.saveNews = later => saveNews(later).catch(e => { console.error('[Admin] saveNews', e); showToast('لم يُحفظ الخبر بسبب خطأ في الصفحة. أعد تحميلها ثم حاول من جديد'); });
 window.savePageControl = savePageControl;
-window.saveSiteAppearance = saveSiteAppearance;
 window.selectColor = selectColor;
 window.setSiteTheme = setSiteTheme;
 window.showPage = showPage;
