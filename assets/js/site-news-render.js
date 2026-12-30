@@ -149,7 +149,6 @@ export function renderSite() {
   if (!pub.length) { hero.hidden = false; _setHtml($('site-latest'), ''); _setHtml(hero, '<p class="empty">لا توجد أخبار منشورة حالياً.</p>'); return; }
   pub.forEach(_reg);
   const b = _blocks(), first = b.hero.active ? 1 : 0; // without the main story, the lists start from it
-  document.documentElement.style.setProperty('--hero-height', b.hero.height + 'px');
   hero.hidden = !b.hero.active;
   _setHtml(hero, b.hero.active ? _leadHtml(pub[0], b.hero.excerpt) : '');
   $('latest-title').textContent = b.latest.name;

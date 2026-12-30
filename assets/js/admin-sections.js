@@ -53,10 +53,10 @@ async function _save(list) {
 
 // ── THE FIXED BLOCKS ──────────────────────────────────────────────
 /** The settings of these blocks now, as the site uses them. */
+export const savedHome = () => _home;
 export const homeNow = () => homeBlocks(_home, _host.site());
 const BLOCKS = [ // in the order of the home page
-  { id: 'hero', name: 'الخبر الرئيسي', about: 'أحدث خبر، أو الخبر الذي تثبّته في البانر', off: 'مخفي، ويظهر خبره أول القائمة التي تليه', fields: {
-    height: 'ارتفاع الخبر بالبكسل (300 إلى 640)', excerpt: 'ملخص الخبر' } },
+  { id: 'hero', name: 'الخبر الرئيسي', about: 'أحدث خبر، أو الخبر الذي تثبّته في البانر. ارتفاعه وشكله في «هيكل الموقع»', off: 'مخفي، ويظهر خبره أول القائمة التي تليه', fields: { excerpt: 'ملخص الخبر' } },
   { id: 'latest', name: 'آخر الأخبار', about: 'تبدأ بالأخبار المثبّتة ثم الأحدث', off: 'مخفي، وتظهر أخباره في قائمة «المزيد من الأخبار»', fields: {
     name: 'العنوان', count: 'عدد الأخبار (1 إلى 15)', columns: 'أخبار كل صف على الحاسوب' } },
   { id: 'topics', name: 'شريط المواضيع', about: 'يختار منه القارئ مواضيع قائمة «المزيد من الأخبار»', off: 'مخفي عن الزوار', fields: { name: 'العنوان' } },
@@ -64,8 +64,6 @@ const BLOCKS = [ // in the order of the home page
     name: 'العنوان', count: 'عدد الأخبار (1 إلى 30)' } },
   { id: 'related', in: 'related', name: 'أخبار ذات صلة', about: 'ظاهرة بجانب كل خبر', off: 'مخفية عن الزوار', fields: {
     name: 'العنوان', count: 'عدد الأخبار (1 إلى 20)', source: 'أخبارها', photos: 'الصور' } },
-  { id: 'story', in: 'pages', name: 'صفحة الخبر', about: 'أزرار المشاركة والإعجاب في «هيكل الموقع»', fields: {
-    summary: 'الملخص فوق النص', updated: 'تاريخ آخر تحديث', minutes: 'مدة القراءة', views: 'عدد القراءات', tags: 'الكلمات المفتاحية', textsize: 'زرّا حجم الخط' } },
   { id: 'all', in: 'pages', name: 'صفحة كل الأخبار', about: 'كل ما نُشر، الأحدث أولاً', fields: {
     name: 'العنوان', count: 'عدد الأخبار في البداية (0 = كلها)', columns: 'أخبار كل صف على الحاسوب', tools: 'البحث واختيار القسم', button: 'زرّاها في الصفحة الرئيسية' } },
   { id: 'lists', in: 'pages', name: 'صفحات الأقسام والبحث والكتّاب والمفضلة', about: 'لها الترتيب نفسه', fields: {
@@ -101,7 +99,7 @@ function _blocksHtml(blocks) {
       if (typeof limits === 'boolean') return select(field, [[1, 'إظهار'], [0, 'إخفاء']]);
       if (typeof limits[0] === 'string') return select(field, limits.map(x => [x, CHOICES[x]]));
       if (field === 'columns') return select(field, [[2, 'خبران'], [3, 'ثلاثة أخبار'], [4, 'أربعة أخبار']]);
-      return `<input class="form-input" type="number" min="${limits[1]}" max="${limits[2]}"${field === 'height' ? ' step="10"' : ''} value="${v}" ${set(field)}>`;
+      return `<input class="form-input" type="number" min="${limits[1]}" max="${limits[2]}" value="${v}" ${set(field)}>`;
     };
     return `<section class="side-list-row" data-block="${b.id}">
       <header>

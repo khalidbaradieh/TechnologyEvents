@@ -415,6 +415,7 @@
             <button type="button" role="tab" id="structure-tab-cats" aria-controls="structure-part-cats" data-perm="manage_cats" onclick="showStructurePart('cats')">الأقسام والتصنيفات</button>
             <button type="button" role="tab" id="structure-tab-nav" aria-controls="structure-part-nav" data-perm="manage_nav" onclick="showStructurePart('nav')">القائمة العلوية</button>
             <button type="button" role="tab" id="structure-tab-design" aria-controls="structure-part-design" data-perm="manage_design" onclick="showStructurePart('design')">تصميم الصفحة الرئيسية</button>
+            <button type="button" role="tab" id="structure-tab-pages" aria-controls="structure-part-pages" data-perm="manage_design" onclick="showStructurePart('pages')">تصميم الصفحات الأخرى</button>
             <button type="button" role="tab" id="structure-tab-story" aria-controls="structure-part-story" data-perm="manage_interactions" onclick="showStructurePart('story')">التفاعل مع الأخبار</button>
             <button type="button" role="tab" id="structure-tab-footer" aria-controls="structure-part-footer" data-perm="manage_footer" onclick="showStructurePart('footer')">الفوتر والنشرة البريدية</button>
             <button type="button" role="tab" id="structure-tab-general" aria-controls="structure-part-general" data-perm="manage_general" onclick="showStructurePart('general')">إعدادات عامة</button>
@@ -438,10 +439,17 @@
           </div>
           <div role="tabpanel" id="structure-part-design" aria-labelledby="structure-tab-design" hidden>
             <div class="part-head">
-              <p>المسافات والخطوط وشكل البطاقات في الصفحة الرئيسية. عدد الأخبار في كل صف وارتفاع الخبر الرئيسي في «أقسام وقوائم الموقع». يُحفظ كل تغيير تلقائياً.</p>
+              <p>شكل الصفحة الرئيسية على الحاسوب والهاتف. أسماء أجزائها وعدد الأخبار في كل صف في «أقسام وقوائم الموقع». يُحفظ كل تغيير تلقائياً.</p>
               <button class="btn-secondary" onclick="restoreDesign()">القيم الافتراضية</button>
             </div>
-            <div class="design-page"><div id="design-editor"></div><div class="design-show"><h2 class="part-title">معاينة مصغّرة</h2><div id="design-preview" role="img" aria-label="رسم مصغّر للصفحة الرئيسية بالتصميم الحالي"></div></div></div>
+            <div class="design-page"><div id="design-editor"></div><div class="design-show"><h2 class="part-title">معاينة مصغّرة</h2><div class="design-preview" id="design-preview" role="img" aria-label="رسم مصغّر للصفحة الرئيسية بالتصميم الحالي"></div></div></div>
+          </div>
+          <div role="tabpanel" id="structure-part-pages" aria-labelledby="structure-tab-pages" hidden>
+            <div class="part-head">
+              <p>شكل صفحة الخبر وقوائم الأخبار والصفحات الثابتة. ما يظهر داخل الخبر في «إعدادات عامة»، وعدد الأخبار في كل صفحة في «أقسام وقوائم الموقع». يُحفظ كل تغيير تلقائياً.</p>
+              <button class="btn-secondary" onclick="restorePageDesign()">القيم الافتراضية</button>
+            </div>
+            <div class="design-page"><div id="pages-editor"></div><div class="design-show"><h2 class="part-title">معاينة مصغّرة</h2><div class="design-preview" id="pages-preview" role="img" aria-label="رسم مصغّر للصفحة بالتصميم الحالي على الحاسوب والهاتف"></div></div></div>
           </div>
           <div role="tabpanel" id="structure-part-story" aria-labelledby="structure-tab-story" hidden>
             <div class="part-head">
@@ -463,7 +471,7 @@
             <div id="social-media-list" class="part-rows tight"></div>
           </div>
           <div role="tabpanel" id="structure-part-general" aria-labelledby="structure-tab-general" hidden>
-            <div class="part-head"><p>إعدادات تسري على كل صفحات الموقع. يُحفظ كل تغيير تلقائياً.</p></div>
+            <div class="part-head"><p>ما يظهر أو يختفي في كل الأخبار، وإعدادات تسري على كل صفحات الموقع. لإخفاء شيء في خبر واحد افتحه للتعديل. يُحفظ كل تغيير تلقائياً.</p></div>
             <div id="general-editor"></div>
           </div>
         </div><!-- /page-site-structure -->
@@ -1133,7 +1141,7 @@
       <div class="checks">
         <label class="check" data-perm="publish_articles"><input type="checkbox" id="n-urgent"><span>علامة «عاجل» بجانب العنوان</span></label>
         <label class="check" data-perm="publish_articles|approve_articles"><input type="checkbox" id="n-comments" checked><span>التعليقات <small id="n-comments-note"></small></span></label>
-        <label class="check"><input type="checkbox" id="n-show-author" checked><span>اسم الكاتب</span></label>
+        <label class="check"><input type="checkbox" id="n-show-author" checked><span>اسم الكاتب <small id="n-author-note"></small></span></label>
         <label class="check"><input type="checkbox" id="n-show-date" checked><span>التاريخ <small id="n-date-note"></small></span></label>
         <label class="check"><input type="checkbox" id="n-show-views" checked><span>عدد القراءات <small id="n-views-note"></small></span></label>
       </div>

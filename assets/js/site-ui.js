@@ -5,7 +5,7 @@
 // identity, maintenance, social media, site buttons.
 // ================================================================
 
-import { generalSettings, designSettings, designClasses } from '/modules/sections.js';
+import { generalSettings, designSettings, designClasses, pageDesign, pageClasses } from '/modules/sections.js';
 import { keepHead } from '/assets/js/site-head.js';
 import { pageSlug, openInfoPage }       from '/assets/js/site-pages.js';
 import { sectionUrl }                   from '/assets/js/site-cards.js';
@@ -48,12 +48,14 @@ export function applyPages() {
   for (const field of ['mobile', 'subject']) $(`cf-${field}`).closest('.contact-field').hidden = !contact[field];
   $('submit-title').textContent = submit.name;
   $('submit-intro').textContent = submit.intro;
-  const general = generalSettings(_fb.site), root = document.documentElement.classList;
+  const general = generalSettings(_fb.site, _fb.home), root = document.documentElement.classList;
   root.toggle('no-progress', !general.progress);
   root.toggle('no-card-date', !general.cardDate);
   root.toggle('no-card-cat', !general.cardCat);
-  const look = designClasses(designSettings(_fb.site));
-  for (const c of [...root]) if (c.startsWith('d-') && !look.includes(c)) root.remove(c);
+  const design = designSettings(_fb.site, _fb.home), look = [...designClasses(design), ...pageClasses(pageDesign(_fb.site))];
+  document.documentElement.style.setProperty('--hero-height', design.height + 'px');
+  document.documentElement.style.setProperty('--hero-phone', design.mHeight + 'px');
+  for (const c of [...root]) if (/^[dp]-/.test(c) && !look.includes(c)) root.remove(c);
   if (look.length) root.add(...look);
   keepHead(general.head === 'stay');
   startTextSize(Number(general.size));

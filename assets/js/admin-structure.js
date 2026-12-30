@@ -1,6 +1,6 @@
 // ================================================================
 // assets/js/admin-structure.js — «هيكل الموقع» in the panel: the links of the
-// top menu and the buttons beside it, the look of the home page, the buttons
+// top menu and the buttons beside it, the look of the home page and of the others, the buttons
 // of a story page, the footer with the newsletter, and the general settings.
 // The sections, its first tab, are in admin.js. Each tab has its own permission.
 // A field is saved when you leave it, never while you are typing.
@@ -8,12 +8,12 @@
 
 import { escHtml, cleanHtml, safeUrl } from '/modules/sanitize.js';
 import { partTabs } from '/assets/js/admin-tabs.js';
-import { DESIGN, designSettings, designClasses, generalSettings } from '/modules/sections.js';
+import { DESIGN, designSettings, designClasses, PAGE_DESIGN, pageDesign, pageClasses, generalSettings } from '/modules/sections.js';
 
 const $ = id => document.getElementById(id);
 const copy = v => JSON.parse(JSON.stringify(v));
 // read(): the saved settings; save(keys): true when the database took them
-let _host = { read: () => ({}), save: async () => false, control() {} };
+let _host = { read: () => ({}), save: async () => false, control() {}, home: () => ({}) };
 export function initStructure(host) { _host = host; }
 
 const _toast = text => window.showToast?.(text);
@@ -292,81 +292,217 @@ window.deleteSocial = i => {
   list.splice(i, 1); _save({ social_media: list }, 'حُذف الحساب'); renderSocial();
 };
 
-// ── GENERAL and DESIGN: rows of switches and choices, settings/site → general and design ──
+// ── GENERAL and DESIGN: rows of switches, choices and numbers, settings/site → general and design ──
 // [title, [[key, name, about, choices, the text while a switch is off]]]
 const GENERAL_ROWS = [
+  ['ما يظهر في البطاقات والقوائم', [
+    ['cardCat', 'اسم القسم', 'في الخبر الرئيسي والبطاقات والقوائم'],
+    ['cardDate', 'التاريخ', 'في الخبر الرئيسي والبطاقات والقوائم']]],
+  ['ما يظهر داخل الخبر', [
+    ['storyCat', 'اسم القسم', 'فوق العنوان'],
+    ['storyAuthor', 'اسم الكاتب', 'تحت العنوان'],
+    ['storyDate', 'تاريخ النشر', 'تحت العنوان'],
+    ['storyUpdated', 'تاريخ آخر تحديث', 'تحت العنوان، إن عُدّل الخبر بعد نشره'],
+    ['storyMinutes', 'مدة القراءة', 'تحت العنوان'],
+    ['storyViews', 'عدد القراءات', 'تحت العنوان. تبقى الأعداد في الإحصائيات عند إخفائه'],
+    ['storySummary', 'الملخص', 'فوق نص الخبر'],
+    ['storyTags', 'الكلمات المفتاحية', 'أسفل نص الخبر'],
+    ['storyTextsize', 'زرّا حجم الخط', 'أعلى الخبر']]],
   ['التنقل في الصفحة', [
     ['scrolltop', 'زر العودة للأعلى', 'يظهر عند النزول في الصفحة'],
     ['progress', 'شريط التقدم في القراءة', 'خط رفيع أعلى الخبر يبيّن كم بقي منه'],
     ['head', 'رأس الموقع عند النزول', 'الشعار والقائمة العلوية', { hide: 'يختفي ويعود عند الصعود', stay: 'يبقى ظاهراً' }]]],
-  ['بطاقات الأخبار', [
-    ['cardCat', 'اسم القسم', 'في البانر والبطاقات والقوائم'],
-    ['cardDate', 'التاريخ', 'في البانر والبطاقات والقوائم']]],
   ['القراءة', [
     ['size', 'حجم خط الخبر عند فتحه', 'يبقى للقارئ اختياره إن غيّره بنفسه', { 0: 'صغير', 1: 'عادي', 2: 'كبير', 3: 'كبير جداً' }]]],
 ];
-const DESIGN_ROWS = [
+const SIZE = { small: 'صغير', normal: 'عادي', large: 'كبير' }, TALL = { short: 'قصير', normal: 'عادي', tall: 'طويل' };
+const FAR = { tight: 'متقاربة', normal: 'عادية', loose: 'متباعدة' }, CORNERS = { square: 'حادة', soft: 'ناعمة', round: 'مستديرة' };
+const HEADS = { text: 'نص فقط', line: 'تحته خط ملوّن', fill: 'بخلفية ملوّنة' }, SMALL_HEADS = { text: 'نص عادي', line: 'تحته خط ملوّن', color: 'نص ملوّن' };
+const ALIGN = { right: 'يمين', center: 'وسط' }, ROW_PHOTO = { ...SIZE, small: 'صغيرة', normal: 'عادية', large: 'كبيرة', none: 'بلا صور' };
+const PHONE_CARDS = { stack: 'واحدة في كل صف', two: 'اثنتان في كل صف', row: 'صورة صغيرة بجانب العنوان' };
+const or = (first, options) => ({ same: first, ...options }), PC = 'كالحاسوب', HOME = 'كالصفحة الرئيسية';
+const _px = key => `بالبكسل، من ${DESIGN[key][1]} إلى ${DESIGN[key][2]}`;
+// The parts of each design tab: [part, its name, its rows]
+const DESIGN_PARTS = [['pc', 'الحاسوب', [
+  ['الخبر الرئيسي', [
+    ['height', 'ارتفاع الخبر الرئيسي', _px('height'), 'number'],
+    ['lead', 'مكان العنوان', 'فوق الصورة أو بجانبها', { over: 'فوق الصورة', beside: 'بجانب الصورة' }],
+    ['leadTitle', 'حجم العنوان', 'عنوان الخبر الرئيسي وحده', SIZE],
+    ['leadAlign', 'محاذاة العنوان', 'على الحاسوب والهاتف', ALIGN]]],
   ['المسافات', [
-    ['width', 'عرض الصفحة', 'على الشاشات الكبيرة، في كل صفحات الموقع', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }],
-    ['space', 'المسافة بين أجزاء الصفحة', 'بين «آخر الأخبار» والمواضيع والقوائم والأقسام المخصصة', { tight: 'متقاربة', normal: 'عادية', loose: 'متباعدة' }],
-    ['gap', 'المسافة بين البطاقات', 'في الصفحة الرئيسية وصفحات الأقسام', { tight: 'متقاربة', normal: 'عادية', loose: 'متباعدة' }]]],
+    ['width', 'عرض الصفحة', 'في كل صفحات الموقع', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }],
+    ['space', 'المسافة بين أجزاء الصفحة', 'بين «آخر الأخبار» والمواضيع والقوائم والأقسام المخصصة', FAR],
+    ['gap', 'المسافة بين البطاقات', 'في «آخر الأخبار» والأقسام المخصصة', FAR]]],
   ['الخطوط الفاصلة', [
     ['rowLines', 'بين أخبار القوائم', 'خط رفيع بين كل خبر والذي يليه', null, 'بلا خطوط'],
     ['cardLines', 'بين البطاقات', 'خطوط شبكية بين البطاقات، مع شكل البطاقة «بسيط» فقط', null, 'بلا خطوط'],
     ['sectionLines', 'فوق كل جزء من الصفحة', 'خط بعرض الصفحة يفصل الأجزاء', null, 'بلا خطوط'],
     ['sideLine', 'بجانب القوائم الجانبية', 'خط طولي على الشاشات الكبيرة', null, 'بلا خط']]],
-  ['البطاقات والصور', [
-    ['card', 'شكل البطاقة', 'في الصفحة الرئيسية وصفحات الأقسام', { plain: 'بسيط', border: 'بإطار', fill: 'بخلفية' }],
-    ['corners', 'زوايا الصور', 'في البانر والبطاقات والقوائم', { square: 'حادة', soft: 'ناعمة', round: 'مستديرة' }],
-    ['photo', 'ارتفاع صورة البطاقة', 'ارتفاع البانر في «أقسام وقوائم الموقع»', { short: 'قصير', normal: 'عادي', tall: 'طويل' }],
-    ['title', 'حجم عنوان البطاقة', 'لا يغيّر عنوان البانر ولا القوائم', { small: 'صغير', normal: 'عادي', large: 'كبير' }]]],
-  ['العناوين والقوائم الجانبية', [
-    ['heading', 'شكل عناوين الأجزاء', 'مثل «آخر الأخبار» و«المزيد من الأخبار»', { text: 'نص فقط', line: 'تحته خط ملوّن', fill: 'بخلفية ملوّنة' }],
-    ['side', 'مكان القوائم الجانبية', 'على الشاشات الكبيرة. في الهاتف تأتي بعد الأخبار', { left: 'يسار الصفحة', right: 'يمين الصفحة' }]]],
-];
+  ['البطاقات', [
+    ['card', 'شكل البطاقة', 'في «آخر الأخبار» والأقسام المخصصة', { plain: 'بسيط', border: 'بإطار', fill: 'بخلفية' }],
+    ['corners', 'زوايا الصور', 'في الخبر الرئيسي والبطاقات والقوائم', CORNERS],
+    ['photo', 'ارتفاع صورة البطاقة', 'لا يغيّر ارتفاع الخبر الرئيسي', TALL],
+    ['title', 'حجم عنوان البطاقة', 'لا يغيّر عنوان الخبر الرئيسي ولا القوائم', SIZE]]],
+  ['المزيد من الأخبار', [
+    ['rowPhoto', 'حجم الصور', 'الصورة بجانب كل خبر في القائمة', ROW_PHOTO],
+    ['rowTitle', 'حجم العناوين', 'عناوين الأخبار في القائمة', SIZE]]],
+  ['عناوين الأجزاء والقوائم الجانبية', [
+    ['heading', 'شكل عناوين الأجزاء', 'مثل «آخر الأخبار» و«المزيد من الأخبار»', HEADS],
+    ['headSize', 'حجم عناوين الأجزاء', 'على الحاسوب', SIZE],
+    ['side', 'مكان القوائم الجانبية', 'على الشاشات الكبيرة', { left: 'يسار الصفحة', right: 'يمين الصفحة' }],
+    ['sideWidth', 'عرض القوائم الجانبية', 'على الشاشات الكبيرة', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }]]],
+]], ['phone', 'الهاتف', [
+  ['الخبر الرئيسي', [
+    ['mHeight', 'ارتفاع الخبر الرئيسي', _px('mHeight'), 'number'],
+    ['mEdge', 'عرض الصورة', 'بعرض الشاشة أو بهامش على الجانبين', { edge: 'بعرض الشاشة', inset: 'بهامش' }],
+    ['mLeadTitle', 'حجم العنوان', 'عنوان الخبر الرئيسي وحده', SIZE],
+    ['mExcerpt', 'ملخص الخبر', 'إن كان ظاهراً على الحاسوب', null, 'مخفي على الهاتف']]],
+  ['المسافات', [
+    ['mSpace', 'المسافة بين أجزاء الصفحة', 'على الهاتف', or(PC, FAR)],
+    ['mGap', 'المسافة بين البطاقات', 'على الهاتف', or(PC, FAR)]]],
+  ['البطاقات', [
+    ['mLayout', 'ترتيب البطاقات', 'في «آخر الأخبار» والأقسام المخصصة الشبكية', PHONE_CARDS],
+    ['mPhoto', 'ارتفاع صورة البطاقة', 'على الهاتف', or(PC, TALL)],
+    ['mTitle', 'حجم عنوان البطاقة', 'مع بطاقة واحدة في كل صف', or(PC, SIZE)]]],
+  ['المزيد من الأخبار', [
+    ['mRowPhoto', 'حجم الصور', 'الصورة بجانب كل خبر في القائمة', ROW_PHOTO],
+    ['mRowTitle', 'حجم العناوين', 'عناوين الأخبار في القائمة', SIZE]]],
+  ['بقية الصفحة', [
+    ['mHeadSize', 'حجم عناوين الأجزاء', 'مثل «آخر الأخبار»', SIZE],
+    ['mTopics', 'شريط المواضيع', 'سطر يُسحب باليد أو أكثر من سطر', { scroll: 'سطر واحد يُسحب', wrap: 'كلها ظاهرة' }],
+    ['mSide', 'القوائم الجانبية', 'تأتي بعد «المزيد من الأخبار»', null, 'مخفية على الهاتف']]],
+]]];
+const PAGE_PARTS = [['story', 'صفحة الخبر', [
+  ['العنوان والصورة', [
+    ['sTitle', 'حجم العنوان', 'على الحاسوب', SIZE],
+    ['sAlign', 'محاذاة العنوان', 'مع القسم والتاريخ', ALIGN],
+    ['sPlace', 'مكان الصورة', 'بعد العنوان أو قبله', { after: 'بعد العنوان', top: 'فوق العنوان' }],
+    ['sPhoto', 'ارتفاع الصورة', '«كاملة» تعرضها بلا قص', { short: 'قصير', normal: 'عادي', full: 'كاملة' }],
+    ['sCorners', 'زوايا الصورة', 'على الهاتف مع «بهامش» فقط', CORNERS]]],
+  ['النص', [
+    ['sWidth', 'عرض عمود النص', 'على الشاشات الكبيرة', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }],
+    ['sLine', 'المسافة بين السطور', 'حجم الخط في «إعدادات عامة»', FAR],
+    ['sPara', 'المسافة بين الفقرات', 'في نص الخبر', FAR],
+    ['sSummary', 'شكل الملخص', 'فوق النص', { plain: 'نص ملوّن', line: 'بجانبه خط ملوّن', box: 'بخلفية' }],
+    ['sHeads', 'العناوين داخل النص', 'العناوين الفرعية', SMALL_HEADS]]],
+  ['أسفل الخبر', [
+    ['sSources', 'شكل المصادر', 'قائمة المصادر آخر النص', { box: 'بخلفية', plain: 'بلا خلفية' }],
+    ['sTags', 'شكل الكلمات المفتاحية', 'أسفل النص', { links: 'روابط', chips: 'مربعات بخلفية' }],
+    ['sShare', 'شكل أزرار المشاركة', 'الأزرار نفسها في «التفاعل مع الأخبار»', { border: 'بإطار', fill: 'بخلفية' }]]],
+  ['أخبار ذات صلة', [
+    ['sSide', 'مكان القائمة', 'على الشاشات الكبيرة', { left: 'يسار الخبر', right: 'يمين الخبر', below: 'أسفل الخبر' }],
+    ['sRel', 'شكل عنوان القائمة', 'على الحاسوب والهاتف', { fill: HEADS.fill, line: HEADS.line, text: HEADS.text }],
+    ['sRelLines', 'خطوط بين أخبارها', 'خط رفيع بين كل خبر والذي يليه', null, 'بلا خطوط']]],
+  ['على الهاتف', [
+    ['smTitle', 'حجم العنوان', 'على الهاتف وحده', SIZE],
+    ['smText', 'حجم نص الخبر', 'على الهاتف وحده. يبقى للقارئ تكبيره وتصغيره', SIZE],
+    ['smPhoto', 'عرض الصورة', 'بعرض الشاشة أو بهامش على الجانبين', { edge: 'بعرض الشاشة', inset: 'بهامش' }],
+    ['smShare', 'أزرار المشاركة', 'أكثر من سطر أو سطر يُسحب باليد', { wrap: 'كلها ظاهرة', scroll: 'سطر واحد يُسحب' }],
+    ['smRel', 'أخبار ذات صلة', 'أسفل الخبر', null, 'مخفية على الهاتف']]],
+]], ['lists', 'قوائم الأخبار', [
+  ['البطاقات', [
+    ['lCard', 'شكل البطاقة', 'في الأقسام والبحث والكتّاب والمفضلة وكل الأخبار', or(HOME, { plain: 'بسيط', lines: 'بخطوط شبكية', border: 'بإطار', fill: 'بخلفية' })],
+    ['lGap', 'المسافة بين البطاقات', 'على الحاسوب والهاتف', or(HOME, FAR)],
+    ['lPhoto', 'ارتفاع صورة البطاقة', 'على الحاسوب والهاتف', or(HOME, TALL)],
+    ['lTitle', 'حجم عنوان البطاقة', 'على الحاسوب والهاتف', or(HOME, SIZE)]]],
+  ['العنوان', [['lHead', 'شكل عنوان الصفحة', 'اسم القسم أو «كل الأخبار»', HEADS]]],
+  ['على الهاتف', [['lmLayout', 'ترتيب البطاقات', 'على الهاتف وحده', PHONE_CARDS]]],
+]], ['info', 'الصفحات الثابتة', [
+  ['من نحن وتواصل معنا والسياسات وبقية صفحات الفوتر', [
+    ['iWidth', 'عرض النص', 'على الشاشات الكبيرة', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }],
+    ['iTitle', 'حجم العنوان', 'على الحاسوب', SIZE],
+    ['iAlign', 'محاذاة العنوان', 'على الحاسوب والهاتف', ALIGN],
+    ['iHeads', 'العناوين داخل النص', 'العناوين الفرعية', SMALL_HEADS]]],
+]]];
 const _rows = (rows, now, call) => rows.map(([title, list]) => `<h2 class="part-title">${title}</h2><div class="part-rows tight">${list.map(([key, name, about, options, off = 'مخفي عن الزوار']) => `
     <section class="side-list-row one-line"><header>
       ${options ? '' : _switch(now[key], `${title}: ${name}`, `${call}('${key}',this.checked)`)}
       <strong class="row-name">${name}</strong>${options ? `<span class="hint">${about}</span>` : now[key] ? _hint('on', about) : _hint('off', off)}
-      ${options ? `<span class="row-tools"><select class="form-select" aria-label="${name}" onchange="${call}('${key}',this.value)">${Object.entries(options).map(([v, label]) => `<option value="${v}"${v === now[key] ? ' selected' : ''}>${label}</option>`).join('')}</select></span>` : ''}
+      ${options === 'number' ? `<span class="row-tools"><input class="form-input" type="number" step="10" min="${DESIGN[key][1]}" max="${DESIGN[key][2]}" aria-label="${title}: ${name}" value="${now[key]}" onchange="${call}('${key}',this.value)"></span>`
+      : options ? `<span class="row-tools"><select class="form-select" aria-label="${title}: ${name}" onchange="${call}('${key}',this.value)">${Object.entries(options).map(([v, label]) => `<option value="${v}"${v === now[key] ? ' selected' : ''}>${label}</option>`).join('')}</select></span>` : ''}
     </header></section>`).join('')}</div>`).join('');
 /** Draw again and stay on the control that was used. */
 function _again(draw, call, key) { draw(); document.querySelector(`[onchange^="${call}('${key}'"]`)?.focus({ preventScroll: true }); }
 
 function renderGeneral() {
   const s = _host.read();
-  $('general-editor').innerHTML = _rows(GENERAL_ROWS, { ...generalSettings(s), scrolltop: s.site_buttons?.['scroll-top'] !== false }, 'saveGeneral');
+  $('general-editor').innerHTML = _rows(GENERAL_ROWS, { ...generalSettings(s, _host.home()), scrolltop: s.site_buttons?.['scroll-top'] !== false }, 'saveGeneral');
 }
 window.saveGeneral = async (key, value) => {
   if (key === 'scrolltop') _host.control(key, value);
-  else await _save({ general: { ...generalSettings(_host.read()), [key]: value } });
+  else await _save({ general: { ..._host.read().general, [key]: value } });
   _again(renderGeneral, 'saveGeneral', key);
 };
 
-/** A small drawing of the home page, with the same classes the site gets. */
-function _designSketch(now) {
-  const card = '<div class="dp-card"><i></i><b></b><b></b></div>', row = '<div class="dp-row"><i></i><b></b></div>';
-  return `<div class="dp ${designClasses(now).join(' ')}"><div class="dp-lead"></div>
-    <div class="dp-part"><span class="dp-title">آخر الأخبار</span><div class="dp-cards">${card.repeat(6)}</div></div>
-    <div class="dp-part dp-more"><div><span class="dp-title">المزيد من الأخبار</span>${row.repeat(4)}</div><div class="dp-side"><em></em>${'<b></b>'.repeat(5)}</div></div></div>`;
+const _design = () => designSettings(_host.read(), _host.home()), _part = { design: 'pc', pages: 'story' };
+/** The buttons that choose a part of a design tab, and its rows. */
+function _designPart(tab, parts, now, call) {
+  const [, , rows] = parts.find(p => p[0] === _part[tab]);
+  $(`${tab}-editor`).innerHTML = `<div class="part-choice" role="group" aria-label="الجزء الذي تضبطه">${parts.map(([id, name]) =>
+    `<button type="button" aria-pressed="${id === _part[tab]}" onclick="showDesignPart('${tab}','${id}')">${name}</button>`).join('')}</div>` + _rows(rows, now, call);
+}
+window.showDesignPart = (tab, part) => {
+  _part[tab] = part; DRAW[tab]();
+  document.querySelector(`#${tab}-editor [aria-pressed="true"]`).focus({ preventScroll: true });
+};
+
+// Small drawings of the pages, with the same classes the site gets
+const _times = (html, n) => html.repeat(n), LINES = n => _times('<b></b>', n);
+const _drawing = (phone, classes, html, more = '') => `<figure class="dp-frame${phone ? ' is-phone' : ''}"><div class="dp ${classes.join(' ')}"${more}>${html}</div><figcaption>${phone ? 'الهاتف' : 'الحاسوب'}</figcaption></figure>`;
+const CARD = `<div class="dp-card"><i></i><span>${LINES(2)}</span></div>`, ROW = '<div class="dp-row"><i></i><b></b></div>';
+function _homeDrawing(now, phone) {
+  const height = phone ? now.mHeight / 4.6 : now.height / 6.4;
+  return _drawing(phone, designClasses(now), `<div class="dp-lead"><i></i><span>${LINES(2)}<small></small></span></div>
+    <div class="dp-part"><span class="dp-title">آخر الأخبار</span><div class="dp-cards">${_times(CARD, phone ? 4 : 6)}</div></div>
+    ${phone ? `<div class="dp-topics">${_times('<b></b>', 7)}</div>` : ''}
+    <div class="dp-part dp-more"><div><span class="dp-title">المزيد من الأخبار</span>${_times(ROW, 4)}</div><div class="dp-side"><em></em>${LINES(5)}</div></div>`, ` style="--lead:${Math.round(height)}px"`);
 }
 function renderDesign() {
-  const now = designSettings(_host.read());
-  $('design-editor').innerHTML = _rows(DESIGN_ROWS, now, 'saveDesign');
-  $('design-preview').innerHTML = _designSketch(now);
+  const now = _design();
+  _designPart('design', DESIGN_PARTS, now, 'saveDesign');
+  $('design-preview').innerHTML = _homeDrawing(now, _part.design === 'phone');
 }
+function _pagesDrawing(now, phone) {
+  const look = [...designClasses(_design()), ...pageClasses(now)];
+  if (_part.pages === 'lists') return _drawing(phone, look, `<div class="dp-list"><span class="dp-title">الفضاء</span><div class="dp-cards">${_times(CARD, phone ? 4 : 9)}</div></div>`);
+  if (_part.pages === 'info') return _drawing(phone, look, `<div class="dp-info"><h4></h4>${LINES(4)}<h5>عنوان</h5>${LINES(5)}<h5>عنوان</h5>${LINES(3)}</div>`);
+  return _drawing(phone, look, `<div class="dp-story"><div class="dp-text"><h4></h4><i></i><p>${LINES(2)}</p><div class="dp-body">${LINES(4)}<h5>عنوان</h5>${LINES(3)}</div>
+    <div class="dp-src">${LINES(2)}</div><div class="dp-tags">${LINES(3)}</div><div class="dp-share">${LINES(6)}</div></div>
+    <div class="dp-rel"><span>ذات صلة</span>${_times(ROW, 4)}</div></div>`);
+}
+function renderPages() {
+  const now = pageDesign(_host.read());
+  _designPart('pages', PAGE_PARTS, now, 'savePageDesign');
+  $('pages-preview').innerHTML = _pagesDrawing(now, false) + _pagesDrawing(now, true);
+}
+
+/** Only what was chosen is kept, so a height saved before stays until another is chosen here. */
+const _saveDesign = (change, said) => _save({ design: { ..._host.read().design, ...change } }, said);
 window.saveDesign = async (key, value) => {
-  await _save({ design: { ...designSettings(_host.read()), [key]: value } });
+  const now = designSettings({ design: { ..._host.read().design, [key]: value } })[key], asked = Number(value);
+  await _saveDesign({ [key]: now }, typeof now === 'number' && asked !== now ? `تم حفظ ${now}. المسموح من ${DESIGN[key][1]} إلى ${DESIGN[key][2]}` : undefined);
   _again(renderDesign, 'saveDesign', key);
 };
+window.savePageDesign = async (key, value) => {
+  await _saveDesign({ pages: { ..._host.read().design?.pages, [key]: value } });
+  _again(renderPages, 'savePageDesign', key);
+};
 window.restoreDesign = async () => {
-  if (!confirm('هل تريد إعادة تصميم الصفحة الرئيسية إلى القيم الافتراضية؟')) return;
-  await _save({ design: designSettings({}) }, 'عاد التصميم إلى القيم الافتراضية');
+  if (!confirm('هل تريد إعادة تصميم الصفحة الرئيسية على الحاسوب والهاتف إلى القيم الافتراضية؟')) return;
+  const { height: [height], mHeight: [mHeight] } = DESIGN, { pages } = _host.read().design || {};
+  await _save({ design: { height, mHeight, ...(pages && { pages }) } }, 'عاد التصميم إلى القيم الافتراضية');
   renderDesign();
+};
+window.restorePageDesign = async () => {
+  const [, name, rows] = PAGE_PARTS.find(p => p[0] === _part.pages);
+  if (!confirm(`هل تريد إعادة تصميم «${name}» إلى القيم الافتراضية؟`)) return;
+  const mine = rows.flatMap(([, list]) => list.map(([key]) => key));
+  await _saveDesign({ pages: Object.fromEntries(Object.entries(_host.read().design?.pages || {}).filter(([key]) => key in PAGE_DESIGN && !mine.includes(key))) }, 'عاد التصميم إلى القيم الافتراضية');
+  renderPages();
 };
 
 // ── THE PAGE ──────────────────────────────────────────────────────
-const DRAW = { cats() {}, nav() { renderNavMenu(); renderHeaderButtons(); }, design: renderDesign, story: renderStoryPage, footer: renderFooter, general: renderGeneral };
+const DRAW = { cats() {}, nav() { renderNavMenu(); renderHeaderButtons(); }, design: renderDesign, pages: renderPages, story: renderStoryPage, footer: renderFooter, general: renderGeneral };
 /** Open a tab, or without a name the one that was open. */
 export const showStructurePart = partTabs('structure', Object.keys(DRAW), part => DRAW[part]());
 /** The settings changed in another place. Whoever is typing here is left alone. */

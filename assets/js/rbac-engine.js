@@ -34,7 +34,7 @@ export const PERMISSIONS = [
   // ── هيكل الموقع: one permission a tab ─────────────────────────
   { id: 'manage_cats',         label: 'الأقسام والتصنيفات',      group: 'هيكل الموقع', icon: '📂' },
   { id: 'manage_nav',          label: 'القائمة العلوية',         group: 'هيكل الموقع', icon: '🔗' },
-  { id: 'manage_design',       label: 'تصميم الصفحة الرئيسية',   group: 'هيكل الموقع', icon: '📐' },
+  { id: 'manage_design',       label: 'تصميم صفحات الموقع',      group: 'هيكل الموقع', icon: '📐' },
   { id: 'manage_interactions', label: 'التفاعل مع الأخبار',      group: 'هيكل الموقع', icon: '👍' },
   { id: 'manage_footer',       label: 'الفوتر والنشرة البريدية',  group: 'هيكل الموقع', icon: '📎' },
   { id: 'manage_general',      label: 'إعدادات عامة',            group: 'هيكل الموقع', icon: '🎛️' },

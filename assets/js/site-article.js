@@ -4,7 +4,7 @@
 //          SEO meta tags, reading progress, comments, related news.
 // ================================================================
 
-import { HOME_SEO } from '/modules/sections.js';
+import { HOME_SEO, generalSettings, hiddenParts } from '/modules/sections.js';
 import { _fb, _reg, getNewsData, pageSettings }  from '/assets/js/site-state.js';
 import { relatedRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
 import { photoSizes }               from '/modules/photos.js';
@@ -211,7 +211,7 @@ const _commentsOpen = article => !article.isFooterPage && _fb.site?.comments_ena
 
 /** The parts of a story page hidden in the panel; main.css does the rest. */
 function _applyParts() {
-  document.getElementById('article-page').dataset.hide = Object.entries(pageSettings().story).filter(([, on]) => !on).map(([part]) => part).join(' ');
+  document.getElementById('article-page').dataset.hide = hiddenParts(generalSettings(_fb.site, _fb.home));
 }
 
 /** Settings changed while a story is open. */
@@ -273,6 +273,8 @@ export function openArticle(article, { fromHistory = false } = {}) {
      ${updated ? `<span class="is-updated">آخر تحديث: <time datetime="${iso(updated)}">${escHtml(fullDate(updated))}</time></span>` : ''}
      ${article.minutes ? `<span class="is-minutes">${escHtml(readTime(article.minutes))}</span>` : ''}
      ${article.showViews !== false ? '<span class="views-pill" hidden></span>' : ''}`;
+
+  document.getElementById('article-page').classList.toggle('is-info', !!article.isFooterPage); // its own look in the panel
 
   // Photo, or the section's picture
   const img = document.getElementById('article-hero-img');

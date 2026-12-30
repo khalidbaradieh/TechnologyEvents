@@ -11,7 +11,7 @@ import {
   getEffectivePerms as _engineGetEffectivePerms,
 } from '/assets/js/rbac-engine.js';
 import {
-  initSections, initAdminSections, homeNow, checkedSections, setStorySections,
+  initSections, initAdminSections, homeNow, savedHome, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
 import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, showStoryPreview, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
@@ -675,7 +675,7 @@ const PAGE_TITLES = {
   comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
   'ads-manager':       ['الإعلانات والرسائل',      'البانرات الإعلانية، والرسالة التي تظهر فوق الصفحة'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
-  'site-structure':    ['هيكل الموقع',             'الأقسام، والقائمة العلوية، وتصميم الصفحة الرئيسية، وأزرار الأخبار، والفوتر، والإعدادات العامة'],
+  'site-structure':    ['هيكل الموقع',             'الأقسام، والقائمة العلوية، وتصميم الصفحات، وأزرار الأخبار، والفوتر، والإعدادات العامة'],
   'custom-sections':   ['أقسام وقوائم الموقع',      'أقسام الصفحة الرئيسية وقوائمها، والأخبار ذات الصلة، وبقية الصفحات'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
   inbox:               ['صندوق الوارد',           'رسائل الزوار من نموذج تواصل معنا'],
@@ -2167,7 +2167,7 @@ initSideLists({
   news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
   views: () => readCounts(),
 });
-initStructure({ read: () => _siteSettingsCache || {}, save: _fbUpdateSite, control: savePageControl });
+initStructure({ read: () => _siteSettingsCache || {}, save: _fbUpdateSite, control: savePageControl, home: savedHome });
 initNotices({
   site: () => _siteSettingsCache, can: _hasPerm, stories: () => newsData, cats: _currentAllowedCats,
   submissions: () => pendingSubmissions(),
@@ -2180,7 +2180,7 @@ initSections({
   news: () => newsData.filter(n => n.status === 'منشور'),
   views: () => readCounts(),
   site: () => _siteSettingsCache || {},
-  homeChanged: () => filterNews(), // the banner label
+  homeChanged: () => { filterNews(); structureChanged(); }, // the banner label, and its height in «هيكل الموقع»
 });
 
 // ── The site's theme colour ('' = the default petrol) ─────────────
@@ -3501,10 +3501,11 @@ function _storyCounts() {
   show('n-content-count', words ? `الكلمات: ${words}، دقائق القراءة: ${Math.max(1, Math.ceil(words / 200))}` : '', false);
 }
 function _formNotes() {
-  const note = (id, off, text) => { document.getElementById(id).textContent = off ? text : ''; }, home = homeNow();
+  const note = (id, off, text) => { document.getElementById(id).textContent = off ? text : ''; }, home = homeNow(), general = generalSettings(_siteSettingsCache, savedHome());
   note('n-comments-note', _siteSettingsCache.comments_enabled === false, '(متوقفة في كل الموقع من صفحة «التعليقات»)');
-  note('n-date-note', !generalSettings(_siteSettingsCache).cardDate, '(مخفي في البطاقات من «هيكل الموقع» ← «إعدادات عامة»)');
-  note('n-views-note', !home.story.views, '(مخفي في كل الأخبار من «أقسام وقوائم الموقع»)');
+  note('n-date-note', !general.cardDate || !general.storyDate, `(مخفي ${general.cardDate ? 'داخل الأخبار' : general.storyDate ? 'في البطاقات' : 'في كل الموقع'} من «هيكل الموقع» ← «إعدادات عامة»)`);
+  note('n-views-note', !general.storyViews, '(مخفي في كل الأخبار من «هيكل الموقع» ← «إعدادات عامة»)');
+  note('n-author-note', !general.storyAuthor, '(مخفي في كل الأخبار من «هيكل الموقع» ← «إعدادات عامة»)');
   const names = { hero: `تثبيت في الخبر الرئيسي (البانر)${home.hero.active ? '' : ': مخفي الآن'}`, latest: `تثبيت في أول «${home.latest.name}»${home.latest.active ? '' : ': مخفية الآن'}` };
   for (const o of document.getElementById('n-pin').options) if (names[o.value]) o.textContent = names[o.value];
   _storyCounts();
