@@ -30,8 +30,7 @@ export const PERMISSIONS = [
   { id: 'import_articles',   label: 'البحث عن أخبار واستيرادها',           group: 'محتوى',  icon: '📥' },
   // ── إدارة الموقع ──────────────────────────────────────────────
   // The names of the menu's pages
-  { id: 'manage_identity',   label: 'الهوية والتخطيط',           group: 'الموقع', icon: '🎨' },
-  { id: 'manage_sections',   label: 'أقسام وقوائم الصفحة الرئيسية',      group: 'الموقع', icon: '📑' },
+  { id: 'manage_sections',   label: 'أقسام وقوائم الموقع',        group: 'الموقع', icon: '📑' },
   // ── هيكل الموقع: one permission a tab ─────────────────────────
   { id: 'manage_cats',         label: 'الأقسام والتصنيفات',      group: 'هيكل الموقع', icon: '📂' },
   { id: 'manage_nav',          label: 'القائمة العلوية',         group: 'هيكل الموقع', icon: '🔗' },
@@ -42,19 +41,22 @@ export const PERMISSIONS = [
   { id: 'manage_homepage',   label: 'الرسالة المنبثقة',          group: 'الإعلانات والرسائل', icon: '🪧' }, // the id is older than the name
   { id: 'manage_ticker',     label: 'شريط أبرز العناوين',        group: 'أشرطة الأخبار', icon: '🗞️' },
   { id: 'manage_breaking',   label: 'شريط الأخبار العاجلة',      group: 'أشرطة الأخبار', icon: '⚡' },
+  // ── إعدادات النظام: the first two tabs, and the other three ──────
+  { id: 'manage_identity',   label: 'الهوية والإعدادات العامة',  group: 'إعدادات النظام', icon: '🎨' },
+  { id: 'system_settings',   label: 'Google والصيانة وشاشة الدخول', group: 'إعدادات النظام', icon: '⚙️' },
+  // ── صندوق الوارد ──────────────────────────────────────────────
+  { id: 'manage_inbox',      label: 'قراءة صندوق الوارد',        group: 'صندوق الوارد', icon: '✉️' },
+  { id: 'reply_inbox',       label: 'الرد على الرسائل وتحويلها',  group: 'صندوق الوارد', icon: '↩️' },
+  { id: 'delete_inbox',      label: 'حذف الرسائل',                group: 'صندوق الوارد', icon: '🗑' },
   // ── الجمهور ───────────────────────────────────────────────────
-  { id: 'manage_inbox',      label: 'قراءة صندوق الرسائل',       group: 'الجمهور', icon: '✉️' },
-  { id: 'reply_inbox',       label: 'الرد على الرسائل وتحويلها',  group: 'الجمهور', icon: '↩️' },
-  { id: 'delete_inbox',      label: 'حذف الرسائل',                group: 'الجمهور', icon: '🗑' },
   { id: 'manage_comments',   label: 'مراجعة التعليقات',          group: 'الجمهور', icon: '💬' },
   { id: 'manage_emails',     label: 'إدارة المشتركين',           group: 'الجمهور', icon: '📧' },
   // ── إدارة النظام ──────────────────────────────────────────────
-  { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'النظام', icon: '👥' },
-  { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'النظام', icon: '🔐' },
-  { id: 'view_analytics',    label: 'التحليلات والإحصاءات',      group: 'النظام', icon: '📊' },
-  { id: 'view_audit_log',    label: 'سجل تغييرات الأخبار',            group: 'النظام', icon: '📋' },
-  { id: 'system_settings',   label: 'إعدادات النظام',            group: 'النظام', icon: '⚙️' },
-  { id: 'view_notices',      label: 'جرس الإشعارات في اللوحة',    group: 'النظام', icon: '🔔' },
+  { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'الإدارة', icon: '👥' },
+  { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'الإدارة', icon: '🔐' },
+  { id: 'view_analytics',    label: 'التحليلات والإحصاءات',      group: 'الإدارة', icon: '📊' },
+  { id: 'view_audit_log',    label: 'سجل تغييرات الأخبار',            group: 'الإدارة', icon: '📋' },
+  { id: 'view_notices',      label: 'جرس الإشعارات في اللوحة',    group: 'الإدارة', icon: '🔔' },
 ];
 
 // Raised when a permission is added or removed. The members page then brings
@@ -164,7 +166,7 @@ export const PERM_PAGE_MAP = {
   manage_nav:        ['site-structure'],
   manage_interactions: ['site-structure'],
   manage_footer:     ['site-structure'],
-  manage_identity:   ['identity'],
+  manage_identity:   ['settings'], // two tabs there
   manage_sections:   ['custom-sections'],
   manage_users:      ['editors'],
   manage_roles:      ['editors'],

@@ -209,7 +209,9 @@
     <h1 class="day-title" id="cat-filter-title"></h1>
     <button class="text-btn" data-do="clearCatFilter">العودة للرئيسية</button>
   </div>
+  <p class="results-desc" id="cat-filter-desc" hidden></p>
   <div class="story-grid" id="cat-filter-grid"></div>
+  <div class="more-row" id="cat-filter-more" hidden><button class="btn" data-do="showMoreResults">عرض المزيد</button></div>
   <p class="empty" id="cat-empty" hidden></p>
 </section>
 
@@ -260,7 +262,7 @@
   </div>
   <div class="wrap">
     <div class="results-head">
-      <h1 class="day-title">كل الأخبار <span id="all-news-count"></span></h1>
+      <h1 class="day-title"><b id="all-news-title">كل الأخبار</b> <span id="all-news-count"></span></h1>
       <div class="all-news-toolbar">
         <select id="all-news-cat-filter" aria-label="القسم"><option value="">كل الأقسام</option></select>
         <input id="all-news-search" type="search" aria-label="ابحث في كل الأخبار" placeholder="ابحث">
@@ -268,6 +270,7 @@
     </div>
     <div class="ad-banner" id="ad-allnews"><div class="ad-banner-inner" id="ad-allnews-inner"></div></div>
     <div class="story-grid" id="all-news-grid"></div>
+    <div class="more-row" id="all-news-more" hidden><button class="btn" data-do="showMoreAllNews">عرض المزيد</button></div>
     <p class="empty" id="all-news-empty" hidden>لا توجد أخبار تطابق بحثك.</p>
   </div>
 </div>
@@ -315,7 +318,7 @@
     <button type="button" class="contact-modal-close" data-do="closeSubmitModal" aria-label="إغلاق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <form class="contact-modal-body" id="submit-form" novalidate>
-      <p class="form-hint">اكتب مقالة في العلوم أو التقنية. يراجعها فريق التحرير، ثم تُنشر باسمك في «مشاركات القراء».</p>
+      <p class="form-hint" id="submit-intro">اكتب مقالة في العلوم أو التقنية. يراجعها فريق التحرير، ثم تُنشر باسمك في «مشاركات القراء».</p>
       <div class="contact-field"><label for="sf-title">عنوان المقالة <span class="req">*</span></label><input id="sf-title" name="title" maxlength="160"></div>
       <div class="contact-field"><label for="sf-cat">القسم <span class="req">*</span></label><select id="sf-cat" name="cat"></select></div>
       <div class="contact-field"><label for="sf-text">نص المقالة <span class="req">*</span></label><textarea id="sf-text" name="text" rows="10" maxlength="20000" placeholder="افصل بين الفقرات بسطر جديد، واذكر مصادرك في النهاية"></textarea></div>
@@ -341,7 +344,7 @@
   <div class="maintenance-inner">
     <img id="maintenance-image" src="" alt="" style="display:none">
     <div id="maintenance-text">الموقع تحت الصيانة... نعود قريباً</div>
-    <div lang="en" dir="ltr">We're currently performing maintenance. We'll be back shortly.</div>
+    <div lang="en" dir="ltr" id="maintenance-text-en">We're currently performing maintenance. We'll be back shortly.</div>
   </div>
 </div>
 

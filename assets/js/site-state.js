@@ -6,6 +6,7 @@
 
 import { VERSION, STORE } from '/config.js';
 import { getCachedNews, getCachedLatest, getCachedSite, getCachedBreaking, getCachedCats } from '/modules/storage.js';
+import { homeBlocks } from '/modules/sections.js';
 import { lsRemove, lsGet, jsonParse } from '/modules/helpers.js';
 
 // ── In-memory Firebase data cache ────────────────────────────────
@@ -16,9 +17,12 @@ export const _fb = {
   site:     null,
   cats:     null,
   sections: null, // the panel's own news blocks
-  home:     jsonParse(lsGet('atq_cache_home'), {}), // the settings of the home page's fixed blocks
+  home:     jsonParse(lsGet('atq_cache_home'), {}), // the settings of the home page's fixed blocks and of the other pages
   views:    {},   // read counts of the most read stories
 };
+
+/** Those settings, complete, whatever was saved. */
+export const pageSettings = () => homeBlocks(_fb.home, _fb.site);
 
 // ── Global article store — safe click handling without JSON in HTML ──
 window._store = window._store || {};

@@ -98,7 +98,7 @@ export function storyCard(n, variant = 'g', { date = false } = {}) {
   return `<article class="story story-${variant}"><a ${storyLink(n)}>
     ${photoImg(n, variant)}
     <div class="story-text">
-      ${variant === 'r' ? latestMeta(n) : `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}${escHtml(n.cat || '')}</p>`}
+      ${variant === 'r' ? latestMeta(n) : `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}<span class="cat-name">${escHtml(n.cat || '')}</span></p>`}
       <h3>${escHtml(n.title)}</h3>
       ${excerpt ? `<p class="story-excerpt">${escHtml(excerpt)}</p>` : ''}
       ${when ? `<p class="story-date">${escHtml(when)}</p>` : ''}
@@ -120,9 +120,9 @@ export function storyRow(n) {
 export function relatedRow(n) {
   _reg(n);
   const when = n.showDate === false ? '' : fullDate(storyDay(n));
-  const clock = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>';
-  const meta = [when && `${clock}<span>${escHtml(when)}</span>`, n.cat && `<span>${escHtml(n.cat)}</span>`]
-    .filter(Boolean).join('<span aria-hidden="true">·</span>');
+  const clock = '<svg class="when" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>';
+  const meta = [when && `${clock}<span class="when">${escHtml(when)}</span>`, n.cat && `<span class="cat-name">${escHtml(n.cat)}</span>`]
+    .filter(Boolean).join('<span class="when cat-name" aria-hidden="true">·</span>');
   return `<article class="story story-row"><a ${storyLink(n)}>
     ${photoImg(n, 'row')}
     <div class="story-text">

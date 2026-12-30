@@ -1,7 +1,7 @@
 // ================================================================
 // modules/sections.js — «الأقسام المخصصة»: blocks of stories the panel
-// adds to the home page, and the settings of its fixed blocks.
-// Kept in settings/custom_sections { items, home: { hero, latest, topics, more } }.
+// adds to the home page, and the settings of its fixed blocks and of the other pages.
+// Kept in settings/custom_sections { items, home: { hero, latest, … , related, story, all, … } }.
 // Shared by the site (shows them) and the panel (edits them).
 // ================================================================
 
@@ -11,21 +11,40 @@ export const SECTION_SOURCES = [
   { value: 'cat',    label: 'أخبار قسم معين' },
   { value: 'marked', label: 'أخبار أختارها عند إضافة الخبر' },
 ];
-/** The fixed blocks of the home page: what can be set for each, with its usual value and limits. */
+/** The home page in Google, unless the panel says otherwise (settings/site → seo). As in site.html. */
+export const HOME_SEO = { title: 'العلوم والتقنية', desc: 'موقع إخباري عربي يتابع أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة' };
+/** What every page follows (settings/site → general); the first of a list is the usual. The size is a step of the «أ+» buttons. */
+export const GENERAL = { progress: true, head: ['hide', 'stay'], size: ['1', '0', '2', '3'], cardDate: true, cardCat: true };
+export const generalSettings = site => Object.fromEntries(Object.entries(GENERAL).map(([k, usual]) => {
+  const v = site?.general?.[k];
+  return [k, Array.isArray(usual) ? (usual.includes(v) ? v : usual[0]) : typeof v === 'boolean' ? v : usual];
+}));
+export const TEXT_MAX = { name: 40, intro: 300 };
+/** The fixed blocks of the home page, then the other pages: what can be set for each, with its usual value and limits.
+ *  A list of texts is a choice, and its first one is the usual. A count that may be 0 means «all» there. */
 export const HOME_BLOCKS = {
   hero:   { active: true, excerpt: true, height: [500, 300, 640] },
   latest: { active: true, name: 'آخر الأخبار', count: [6, 1, 15], columns: [3, 2, 4] },
   topics: { active: true, name: 'تابع ما يهمك' },
   more:   { active: true, name: 'المزيد من الأخبار', count: [10, 1, 30] }, // the count is also what each press of «عرض المزيد» adds
+  related: { active: true, name: 'أخبار ذات صلة', count: [8, 1, 20], source: ['first', 'only', 'newest', 'views'], photos: true },
+  story:  { summary: true, updated: true, minutes: true, views: true, tags: true, textsize: true },
+  all:    { name: 'كل الأخبار', count: [0, 0, 60], columns: [3, 2, 4], tools: true, button: true },
+  lists:  { count: [0, 0, 60], columns: [3, 2, 4], desc: false },
+  saved:  { name: 'المفضلة' },
+  contact: { active: true, name: 'تواصل معنا', mobile: true, subject: true },
+  submit: { active: true, name: 'شارك مقالتك', intro: 'اكتب مقالة في العلوم أو التقنية. يراجعها فريق التحرير، ثم تُنشر باسمك في «مشاركات القراء».' },
 };
 /** Every setting of the fixed blocks, whatever was saved. `site` holds the choices made before they were kept here. */
 export function homeBlocks(saved, site) {
   const old = { hero: { active: site?.site_buttons?.['site-hero'], height: site?.layout?.heroHeight },
-    topics: { active: site?.site_buttons?.['cats-strip'] }, more: { name: site?.section_title } };
+    topics: { active: site?.site_buttons?.['cats-strip'] }, more: { name: site?.section_title },
+    related: { active: site?.interactions?.related, name: site?.related_title, count: site?.related_count } };
   return Object.fromEntries(Object.entries(HOME_BLOCKS).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([field, usual]) => {
     const v = saved?.[id]?.[field] ?? old[id]?.[field];
     if (typeof usual === 'boolean') return [field, typeof v === 'boolean' ? v : usual];
-    if (typeof usual === 'string') return [field, String(v ?? '').trim().slice(0, 40) || usual];
+    if (typeof usual === 'string') return [field, String(v ?? '').trim().slice(0, TEXT_MAX[field]) || usual];
+    if (typeof usual[0] === 'string') return [field, usual.includes(v) ? v : usual[0]];
     const [normal, min, max] = usual;
     return [field, Math.min(max, Math.max(min, Math.round(Number(v)) || normal))];
   }))]));

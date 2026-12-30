@@ -19,6 +19,7 @@ import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initStructure, showStructurePart, structureChanged } from '/assets/js/admin-structure.js';
 import { partTabs } from '/assets/js/admin-tabs.js';
+import { HOME_SEO, generalSettings } from '/modules/sections.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, pendingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
 import { initComments, watchComments, renderComments } from '/assets/js/admin-comments.js';
@@ -584,9 +585,6 @@ function applyRolePermissions() {
     }
   });
 
-  // Shortcuts to pages the member cannot open
-  document.querySelectorAll('[data-goto]').forEach(el => el.classList.toggle('rbac-hidden', allowed !== null && !allowed.includes(el.dataset.goto)));
-
   // ── 3. News sub-tabs ───────────────────────────────────────
   ['fetch-news'].forEach(tab => {
     const btn = document.getElementById('ntab-' + tab);
@@ -600,6 +598,7 @@ function applyRolePermissions() {
   if (open === 'page-site-structure') structureChanged();
   if (open === 'page-ads-manager' && document.querySelector('#ads-tabs [aria-selected="true"]')?.classList.contains('rbac-hidden')) showAdsPart();
   if (open === 'page-tickers' && document.querySelector('#tickers-tabs [aria-selected="true"]')?.classList.contains('rbac-hidden')) showTickersPart();
+  if (open === 'page-settings' && document.querySelector('#system-tabs [aria-selected="true"]')?.classList.contains('rbac-hidden')) showSystemPart();
 
   // ── 4. Redirect if on forbidden page ──────────────────────
   if (allowed !== null && _curUser) {
@@ -755,21 +754,29 @@ const PAGE_TITLES = {
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
   tickers:             ['أشرطة الأخبار',            'شريط أبرز العناوين المتحرك، والشريط الأحمر للأخبار العاجلة'],
-  identity:            ['الهوية والتخطيط',         'الشعار واسم الموقع والألوان وزر العودة للأعلى'],
-  settings:            ['إعدادات النظام',           'وضع الصيانة وشاشة تسجيل الدخول'],
+  settings:            ['إعدادات النظام',           'هوية الموقع، والإعدادات العامة، وظهوره في Google، ووضع الصيانة، وشاشة تسجيل الدخول'],
   account:             ['حسابي',                    'بياناتك وكلمة المرور'],
   comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
   'ads-manager':       ['الإعلانات والرسائل',      'البانرات الإعلانية، والرسالة التي تظهر فوق الصفحة'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
   'site-structure':    ['هيكل الموقع',             'الأقسام، والقائمة والأزرار أعلى الموقع، وأزرار الأخبار، والفوتر والنشرة'],
-  'custom-sections':   ['أقسام وقوائم الصفحة الرئيسية',      'أقسام الصفحة الرئيسية وقوائمها وطريقة عرضها على الموقع'],
+  'custom-sections':   ['أقسام وقوائم الموقع',      'أقسام الصفحة الرئيسية وقوائمها، والأخبار ذات الصلة، وبقية الصفحات'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
-  inbox:               ['صندوق الرسائل',           'رسائل الزوار من نموذج تواصل معنا'],
+  inbox:               ['صندوق الوارد',           'رسائل الزوار من نموذج تواصل معنا'],
 };
 
 // Pages in tabs, one permission a tab
 const showAdsPart = partTabs('ads', ['banners', 'popup'], part => { if (part === 'banners') { renderAdsManager(); renderCustomBanners(); } });
 const showTickersPart = partTabs('tickers', ['top', 'breaking'], part => { if (part === 'breaking') _showPushCount(); });
+// The sign-in screen settings exist in the page only while their tab is open
+const _loginTab = on => {
+  const slot = document.getElementById('login-screen-slot');
+  if (!on) slot.replaceChildren();
+  else if (!slot.firstElementChild) slot.append(document.getElementById('login-screen-tpl').content.cloneNode(true));
+};
+const SYSTEM = { identity: () => { renderThemeColors(); loadIdentitySettings(); }, general: () => renderGeneral(), google: () => loadSeo(), maintenance: () => loadMaintenance(), login: () => loadLoginScreenControls() };
+const showSystemPart = partTabs('system', Object.keys(SYSTEM), part => { _loginTab(part === 'login'); SYSTEM[part](); });
+window.showSystemPart = showSystemPart;
 window.showAdsPart = showAdsPart;
 window.showTickersPart = showTickersPart;
 
@@ -802,13 +809,8 @@ function showPage(id, el) {
   if (id === 'site-structure') { renderCats(); showStructurePart(); }
   if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
-  // The sign-in screen settings exist in the page only while «الإعدادات» is open
-  const loginSlot = document.getElementById('login-screen-slot');
-  if (id !== 'settings') loginSlot?.replaceChildren();
-  else if (loginSlot && !loginSlot.firstElementChild) loginSlot.append(document.getElementById('login-screen-tpl').content.cloneNode(true));
-  if (id === 'settings') { loadMaintenance(); loadLoginScreenControls(); }
+  if (id === 'settings') showSystemPart(); else _loginTab(false);
   if (id === 'account') showAccount()
-  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); }
   if (id !== 'analytics') stopVisitStats();
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
@@ -2403,7 +2405,7 @@ function setSiteTheme(theme) {
 }
 
 function loadPageControls() {
-  document.getElementById('ctrl-scrolltop').checked = JSON.parse(localStorage.getItem('atq_site_buttons') || '{}')['scroll-top'] !== false;
+  renderGeneral();
   const speed = localStorage.getItem('atq_ticker_speed') || '20';
   const spEl  = document.getElementById('ctrl-ticker-speed');
   const spLbl = document.getElementById('speed-label');
@@ -2718,10 +2720,64 @@ function removeLogoImage() {
   showToast('تم إزالة الشعار — سيتم استخدام الأيقونة البديلة');
 }
 
+// ─── GENERAL SETTINGS: settings/site → general, and site_buttons for the first ───
+const GENERAL_ROWS = [
+  ['التنقل في الصفحة', [
+    ['scrolltop', 'زر العودة للأعلى', 'يظهر عند النزول في الصفحة'],
+    ['progress', 'شريط التقدم في القراءة', 'خط رفيع أعلى الخبر يبيّن كم بقي منه'],
+    ['head', 'رأس الموقع عند النزول', 'الشعار والقائمة العلوية', { hide: 'يختفي ويعود عند الصعود', stay: 'يبقى ظاهراً' }]]],
+  ['بطاقات الأخبار', [
+    ['cardCat', 'اسم القسم', 'في البانر والبطاقات والقوائم'],
+    ['cardDate', 'التاريخ', 'في البانر والبطاقات والقوائم']]],
+  ['القراءة', [
+    ['size', 'حجم خط الخبر عند فتحه', 'يبقى للقارئ اختياره إن غيّره بنفسه', { 0: 'صغير', 1: 'عادي', 2: 'كبير', 3: 'كبير جداً' }]]],
+];
+function renderGeneral() {
+  const now = { ...generalSettings(_siteSettingsCache), scrolltop: _siteSettingsCache?.site_buttons?.['scroll-top'] !== false };
+  document.getElementById('general-editor').innerHTML = GENERAL_ROWS.map(([title, rows]) => `<h2 class="part-title">${title}</h2><div class="part-rows tight">${rows.map(([key, name, about, options]) => `
+    <section class="side-list-row one-line"><header>
+      ${options ? '' : `<label class="switch"><input type="checkbox" role="switch" data-general="${key}" aria-label="${name}" ${now[key] ? 'checked' : ''} onchange="saveGeneral('${key}',this.checked)"><span></span></label>`}
+      <strong class="row-name">${name}</strong><span class="hint" data-state="${now[key] === false ? 'off' : 'on'}">${now[key] === false ? 'مخفي عن الزوار' : about}</span>
+      ${options ? `<span class="row-tools"><select class="form-select" data-general="${key}" aria-label="${name}" onchange="saveGeneral('${key}',this.value)">${Object.entries(options).map(([v, label]) => `<option value="${v}"${v === now[key] ? ' selected' : ''}>${label}</option>`).join('')}</select></span>` : ''}
+    </header></section>`).join('')}</div>`).join('');
+}
+async function saveGeneral(key, value) {
+  if (key === 'scrolltop') savePageControl(key, value);
+  else if (await _fbUpdateSite({ general: { ...generalSettings(_siteSettingsCache), [key]: value } })) showToast('تم الحفظ');
+  renderGeneral();
+  document.querySelector(`[data-general="${key}"]`)?.focus({ preventScroll: true });
+}
+window.saveGeneral = saveGeneral;
+
+// ─── THE HOME PAGE IN GOOGLE: settings/site → seo ─────────────────
+const _seoField = id => document.getElementById(`seo-${id}`);
+function loadSeo() {
+  if (document.getElementById('system-part-google').contains(document.activeElement)) return;
+  const s = _siteSettingsCache?.seo || {};
+  _seoField('title').placeholder = _siteSettingsCache?.identity?.brandName || HOME_SEO.title;
+  _seoField('desc').placeholder  = HOME_SEO.desc;
+  _seoField('title').value = s.title || '';
+  _seoField('desc').value  = s.desc || '';
+  previewSeo();
+}
+function previewSeo() {
+  const text = id => _seoField(id).value.trim() || _seoField(id).placeholder;
+  _seoField('show-title').textContent = text('title');
+  _seoField('show-desc').textContent  = text('desc');
+  _seoField('count').textContent      = `(الآن ${text('desc').length})`;
+}
+async function saveSeo() {
+  const seo = { title: _seoField('title').value.trim(), desc: _seoField('desc').value.trim() };
+  if (await _fbUpdateSite({ seo })) showToast('تم الحفظ');
+}
+window.previewSeo = previewSeo;
+window.saveSeo = saveSeo;
+
 // ─── MAINTENANCE MODE ─────────────────────────────────────────────
 const _MAINT_DEFAULTS = {
   active: false,
   text:   'الموقع تحت الصيانة... نعود قريباً',
+  textEn: "We're currently performing maintenance. We'll be back shortly.", // as in site.html
   image:  '',
 };
 function loadMaintenance() {
@@ -2731,6 +2787,8 @@ function loadMaintenance() {
   const prevEl   = document.getElementById('maint-image-preview');
   if (activeEl) activeEl.checked = !!m.active;
   if (textEl)   textEl.value     = m.text != null ? m.text : _MAINT_DEFAULTS.text;
+  document.getElementById('maint-text-en').value   = m.textEn ?? _MAINT_DEFAULTS.textEn;
+  document.getElementById('maint-contact').checked = m.contact !== false;
   if (prevEl) {
     if (m.image) {
       prevEl.style.backgroundImage = `url("${m.image}")`;
@@ -2748,6 +2806,8 @@ function saveMaintenance() {
   const payload = {
     active: !!(activeEl && activeEl.checked),
     text:   (textEl && textEl.value != null) ? textEl.value : _MAINT_DEFAULTS.text,
+    textEn: document.getElementById('maint-text-en').value.trim(),
+    contact: document.getElementById('maint-contact').checked,
     image:  prev.image || '',  // image is only updated via handleMaintImageUpload/clearMaintImage
   };
   if (!_siteSettingsCache) _siteSettingsCache = {};
@@ -2793,6 +2853,8 @@ function restoreMaintDefaults() {
   const activeEl = document.getElementById('maint-active');
   const textEl   = document.getElementById('maint-text');
   if (textEl)   textEl.value = _MAINT_DEFAULTS.text;
+  document.getElementById('maint-text-en').value = _MAINT_DEFAULTS.textEn;
+  document.getElementById('maint-contact').checked = true;
   if (activeEl) activeEl.checked = false;
   clearMaintImage(); // resets image + triggers save
   showToast('تم استعادة القيم الافتراضية');
@@ -4017,7 +4079,7 @@ window._setupNewsModalButtons = _setupNewsModalButtons;
 // Login-screen customization (called from oninput handlers in page controls)
 window.saveLoginScreen            = saveLoginScreen;
 window.loadLoginScreenControls    = loadLoginScreenControls;
-// Identity & Layout page (الهوية والتخطيط)
+// Identity & Layout (إعدادات النظام ← الهوية والتخطيط)
 window.loadIdentitySettings    = loadIdentitySettings;
 window.saveIdentitySettings    = saveIdentitySettings;
 window.restoreIdentityDefaults = restoreIdentityDefaults;

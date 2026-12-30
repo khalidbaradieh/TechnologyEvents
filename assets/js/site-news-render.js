@@ -3,19 +3,18 @@
 // category results and the all-news page.
 // ================================================================
 
-import { _fb, _reg, getNewsData }        from '/assets/js/site-state.js';
+import { _fb, _reg, getNewsData, pageSettings } from '/assets/js/site-state.js';
 import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoImg, sectionUrl, sectionFromSlug,
          authorUrl, searchUrl, articleIdFromUrl, siteCats } from '/assets/js/site-cards.js';
 import { stripTags, lsGet, lsSet, jsonParse, showToast, searchKey } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
-import { homeBlocks }                    from '/modules/sections.js';
 import { sideLists, listStories, listEvents, dayBox, eventDays } from '/modules/side-lists.js';
 import { setBasePage, openArticle }      from '/assets/js/site-article.js';
 import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
-const _blocks = () => homeBlocks(_fb.home, _fb.site); // the settings of the blocks, chosen in the panel
+const _blocks = pageSettings; // chosen in the panel
 let _added = 0; // rows the reader added to the "more news" list
 
 const $         = id => document.getElementById(id);
@@ -118,12 +117,12 @@ function _renderSide(pub) {
   const html = sideLists(_fb.site).filter(l => l.active).map(l => {
     const stories = listStories(l, pub, _fb.views);
     const events = listEvents(l);
-    const invite = l.id === 'readers'; // readers can add to this one, so it is shown even when empty
+    const submit = _blocks().submit, invite = l.id === 'readers' && submit.active; // readers can add to this one, so it is shown even when empty
     if (!stories.length && !events.length && !invite) return '';
     const color = l.color ? ` style="--title-bg:${l.color};--title-text:${window.siteTheme.textOn(l.color)}"` : '';
     if (events.length) return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2><ul class="side-events">${events.map(_eventRow).join('')}</ul></section>`;
     return `<section data-list="${escHtml(l.id)}"><h2 class="side-title"${color}>${escHtml(l.name)}</h2>${
-      invite ? '<button class="side-btn" data-do="openSubmitModal">شارك مقالتك</button>' : ''}${
+      invite ? '<button class="side-btn" data-do="openSubmitModal">' + escHtml(submit.name) + '</button>' : ''}${
       stories.length ? `<ol>${stories.map(n => `<li><a ${storyLink(n)}>${escHtml(n.title)}</a></li>`).join('')}</ol>` : '<p>اكتب في العلوم أو التقنية، وننشر مقالتك هنا باسمك بعد مراجعتها.</p>'}</section>`;
   }).join('');
   _setHtml($('home-side'), html);
@@ -171,10 +170,31 @@ function _showResults(on) {
   $('home').hidden = on;
 }
 
-function _results(title, items, emptyText) {
+/** Cards of a page, with «عرض المزيد» when the panel limits how many are shown at first (0 = all). */
+function _cards(grid, more, items, { count, columns }, added) {
+  const wanted = count ? count + added : items.length;
+  $(grid).style.setProperty('--columns', columns);
+  _setHtml($(grid), items.slice(0, wanted).map(n => storyCard(n, 'g', { date: true })).join(''));
+  $(more).hidden = items.length <= wanted;
+}
+function _addCards(grid, draw) {
+  const before = $(grid).children.length;
+  draw();
+  $(grid).children[before]?.querySelector('a')?.focus({ preventScroll: true });
+}
+
+let _found = [], _foundAdded = 0; // the open results, and what the reader added to them
+const _drawFound = () => _cards('cat-filter-grid', 'cat-filter-more', _found, _blocks().lists, _foundAdded);
+export const showMoreResults = () => _addCards('cat-filter-grid', () => { _foundAdded += _blocks().lists.count; _drawFound(); });
+
+function _results(title, items, emptyText, about = '') {
   _showResults(true);
   $('cat-filter-title').textContent = title;
-  _setHtml($('cat-filter-grid'), items.map(n => storyCard(n, 'g', { date: true })).join(''));
+  const desc = _blocks().lists.desc ? about : '';
+  $('cat-filter-desc').textContent = desc;
+  $('cat-filter-desc').hidden = !desc;
+  _found = items; _foundAdded = 0;
+  _drawFound();
   const empty = $('cat-empty');
   empty.hidden = items.length > 0;
   empty.textContent = emptyText;
@@ -216,7 +236,7 @@ export function filterByCat(cat) {
   const isToday = cat === 'اليوم', today = todayKey();
   _results(isToday ? 'أخبار اليوم' : cat,
     published().filter(n => isToday ? storyDay(n)?.key === today : n.cat === cat).sort(byNewest),
-    isToday ? 'لم تُنشر أخبار اليوم بعد.' : 'لا توجد أخبار في هذا القسم حالياً.');
+    isToday ? 'لم تُنشر أخبار اليوم بعد.' : 'لا توجد أخبار في هذا القسم حالياً.', siteCats().find(c => c.name === cat)?.desc);
 }
 
 export function openAuthor(name, opts) {
@@ -227,9 +247,10 @@ export function openAuthor(name, opts) {
 // ── SAVED ARTICLES (kept on this device) ──────────────────────────
 const SAVED = '@saved';
 export function openSaved(opts) {
-  _open(SAVED, '/saved', 'المفضلة', '', opts);
+  const { name } = _blocks().saved;
+  _open(SAVED, '/saved', name, '', opts);
   const live = published();
-  _results('المفضلة', getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
+  _results(name, getBookmarks().map(b => live.find(n => String(n.id) === String(b.id))).filter(Boolean),
     'لم تحفظ أي خبر بعد. افتح خبراً واضغط «حفظ» ليظهر هنا.');
 }
 
@@ -273,11 +294,12 @@ export function openAllNewsPage(opts) {
   const page = $('all-news-page');
   if (!page) return;
   if ($('article-page')?.style.display === 'block') window.closeArticle?.({ fromHistory: true });
-  setBasePage('/latest', 'كل الأخبار', 'كل أخبار العلوم والتقنية، الأحدث أولاً.', opts);
+  setBasePage('/latest', _blocks().all.name, 'كل أخبار العلوم والتقنية، الأحدث أولاً.', opts);
   const cats = [...new Set(published().map(n => n.cat).filter(Boolean))].sort();
   _setHtml($('all-news-cat-filter'), '<option value="">كل الأقسام</option>' +
     cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join(''));
-  renderAllNewsPage();
+  _allAdded = 0;
+  _drawAll();
   page.style.display = 'block';
   page.scrollTop = 0;
   document.body.style.overflow = 'hidden';
@@ -300,12 +322,21 @@ export function closeAllNewsPage() {
   setBasePage('/');
 }
 
-export function renderAllNewsPage() {
+let _allAdded = 0;
+export const showMoreAllNews = () => _addCards('all-news-grid', () => { _allAdded += _blocks().all.count; _drawAll(); });
+/** Another search or section starts from the first stories again. */
+export function searchAllNews() { _allAdded = 0; _drawAll(); }
+export const renderAllNewsPage = () => _drawAll();
+function _drawAll() {
+  const set = _blocks().all;
+  $('all-news-title').textContent = set.name;
+  if (!set.tools) { $('all-news-search').value = ''; $('all-news-cat-filter').value = ''; }
+  document.querySelector('.all-news-toolbar').hidden = !set.tools;
   const q    = ($('all-news-search')?.value || '').trim();
   const cat  = $('all-news-cat-filter')?.value || '';
   const list = published().filter(n => (!cat || n.cat === cat) && (!q || _matches(n, q))).sort(byNewest);
   $('all-news-count').textContent = `(${list.length.toLocaleString('ar-EG')})`;
-  _setHtml($('all-news-grid'), list.map(n => storyCard(n, 'g', { date: true })).join(''));
+  _cards('all-news-grid', 'all-news-more', list, set, _allAdded);
   $('all-news-empty').hidden = list.length > 0;
 }
 

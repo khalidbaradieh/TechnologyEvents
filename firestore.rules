@@ -168,8 +168,8 @@ service cloud.firestore {
     function siteKeys() {
       let mine = myPerms();
       return ('manage_homepage' in mine ? ['popup'] : [])
-        .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons'] : [])
-        .concat('manage_interactions' in mine ? ['interactions', 'interaction_labels', 'interaction_order', 'related_count', 'related_title'] : [])
+        .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons', 'general'] : [])
+        .concat('manage_interactions' in mine ? ['interactions', 'interaction_labels', 'interaction_order'] : [])
         .concat('manage_footer' in mine ? ['site_buttons', 'social_media', 'footer_desc', 'footer_copy', 'footer_company', 'footer_more', 'footer_cols',
                 'newsletter_title', 'newsletter_sub'] : [])
         .concat('manage_nav' in mine ? ['nav_menu', 'site_buttons', 'subscribe_text'] : [])
@@ -178,7 +178,7 @@ service cloud.firestore {
         .concat('manage_breaking' in mine ? ['breaking_active', 'breaking_start', 'breaking_duration'] : [])
         .concat('manage_sections' in mine ? ['side_lists'] : [])
         .concat('manage_comments' in mine ? ['comments_enabled'] : [])
-        .concat('system_settings' in mine ? ['maintenance', 'login_screen'] : []);
+        .concat('system_settings' in mine ? ['maintenance', 'login_screen', 'seo'] : []);
     }
     match /settings/site {
       allow read: if true;

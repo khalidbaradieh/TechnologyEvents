@@ -39,6 +39,9 @@ const menu = new Set(all(admin, /class="nav-item[^>]*data-page="([^"]+)"/g)), ma
 check('menu and permissions name the same pages', [...[...menu].filter(p => p !== 'overview' && !mapped.has(p)).map(p => `only in the menu: ${p}`), ...[...mapped].filter(p => !menu.has(p)).map(p => `only in the permissions: ${p}`)]);
 check('every page of the menu exists', [...menu].filter(p => p !== 'editors' && !admin.includes(`id="page-${p}"`)));
 
+const tabs = [...admin.matchAll(/role="tab"[^>]*data-perm="([^"]+)"[^>]*>([^<]+)</g)], alone = tabs.filter(t => tabs.filter(x => x[1] === t[1]).length === 1);
+check('tabs and permissions have the same names', alone.filter(([, p, name]) => engine.PERMISSIONS.find(x => x.id === p)?.label !== name.trim()).map(([, p, name]) => `${p}: ${name}`));
+
 // Buttons
 const missing = (html, code) => [...new Set(all(html, /\son[a-z]+="(?:if\([^)]*\))?(\w+)\(/g))].filter(f => !/^(if|document|event|history|confirm)$/.test(f) && !new RegExp(`window\\.${f}\\s*=|window\\['${f}'\\]|\\b${f},`).test(code));
 check('panel buttons work', missing(admin + panel, panel));

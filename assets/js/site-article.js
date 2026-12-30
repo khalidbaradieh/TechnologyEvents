@@ -4,7 +4,8 @@
 //          SEO meta tags, reading progress, comments, related news.
 // ================================================================
 
-import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
+import { HOME_SEO } from '/modules/sections.js';
+import { _fb, _reg, getNewsData, pageSettings }  from '/assets/js/site-state.js';
 import { relatedRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
 import { photoSizes }               from '/modules/photos.js';
 import { showHead }                 from '/assets/js/site-head.js';
@@ -103,8 +104,9 @@ export function setBasePage(path, title = '', desc = '', { fromHistory = false, 
 
 export function _resetArticleMetaTags() {
   const brand = window._brandName || 'العلوم والتقنية';
-  const title = _base.title ? `${_base.title} — ${brand}` : brand;
-  const desc  = _base.desc || 'موقع إخباري عربي يتابع أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة';
+  const seo   = _fb.site?.seo || {}; // the home page in Google, written in the panel
+  const title = _base.title ? `${_base.title} — ${brand}` : _base.path === '/' && seo.title || brand;
+  const desc  = _base.desc || seo.desc || HOME_SEO.desc;
   document.title = title;
   const set = (id, attr, val) => { const el = document.getElementById(id); if (el) el.setAttribute(attr, val); };
   set('meta-description', 'content', desc);
@@ -142,8 +144,6 @@ export function _applyInteractionToggles() {
   const wanted = [..._buttonOrder].sort((a, b) => place(a.dataset.int) - place(b.dataset.int));
   if (wanted.some((b, i) => b !== buttons[i])) bar.append(...wanted);
   if (window._currentArticle) _updateBookmarkBtn(window._currentArticle);
-  window._relatedEnabled = settings.related !== false;
-  window._relatedCount   = Number((_fb && _fb.site && _fb.site.related_count)) || 8;
 }
 
 // ─── ARTICLE BODY ─────────────────────────────────────────────────
@@ -209,11 +209,17 @@ async function _loadBody(article, fromServer = false) {
 
 const _commentsOpen = article => !article.isFooterPage && _fb.site?.comments_enabled !== false && article.commentsEnabled !== false;
 
+/** The parts of a story page hidden in the panel; main.css does the rest. */
+function _applyParts() {
+  document.getElementById('article-page').dataset.hide = Object.entries(pageSettings().story).filter(([, on]) => !on).map(([part]) => part).join(' ');
+}
+
 /** Settings changed while a story is open. */
 export function refreshOpenArticle() {
   const article = window._currentArticle;
   if (!article || document.getElementById('article-page').style.display !== 'block') return;
   _applyInteractionToggles();
+  _applyParts();
   document.getElementById('article-comments-section').hidden = !_commentsOpen(article);
   if (!article.isFooterPage) renderSuggestedNews(article);
 }
@@ -224,6 +230,7 @@ export function openArticle(article, { fromHistory = false } = {}) {
   const page = document.getElementById('article-page');
   const fromServer = page.dataset.ssr === String(article.id);
   delete page.dataset.ssr;
+  _applyParts();
   showHead();
   // Close all-news page if open
   const anp = document.getElementById('all-news-page');
@@ -263,8 +270,8 @@ export function openArticle(article, { fromHistory = false } = {}) {
   document.getElementById('article-meta').innerHTML = article.isFooterPage ? '' :
     `${showAuthor ? `<a class="by" href="${escHtml(authorUrl(article.author))}" data-author="${escHtml(article.author)}">${escHtml(article.author)}</a>` : ''}
      ${day ? `<time datetime="${iso(day)}">${escHtml(fullDate(day))}</time>` : ''}
-     ${updated ? `<span>آخر تحديث: <time datetime="${iso(updated)}">${escHtml(fullDate(updated))}</time></span>` : ''}
-     ${article.minutes ? `<span>${escHtml(readTime(article.minutes))}</span>` : ''}
+     ${updated ? `<span class="is-updated">آخر تحديث: <time datetime="${iso(updated)}">${escHtml(fullDate(updated))}</time></span>` : ''}
+     ${article.minutes ? `<span class="is-minutes">${escHtml(readTime(article.minutes))}</span>` : ''}
      ${article.showViews !== false ? '<span class="views-pill" hidden></span>' : ''}`;
 
   // Photo, or the section's picture
@@ -484,19 +491,29 @@ export function changeTextSize(step) {
   _applySize();
 }
 _applySize();
+/** The size chosen in the panel, for readers who have not chosen their own. */
+export function startTextSize(size) {
+  if (lsGet('atq_text_size') !== null || size === _size) return;
+  _size = size;
+  _applySize();
+}
 
 // ─── RELATED NEWS ─────────────────────────────────────────────────
 export function renderSuggestedNews(article) {
   const wrap   = document.getElementById('article-suggested');
   const scroll = document.getElementById('suggested-scroll');
   if (!wrap || !scroll) return;
-  if (window._relatedEnabled === false) { wrap.style.display = 'none'; return; }
+  const set = pageSettings().related;
+  if (!set.active) { wrap.style.display = 'none'; return; }
+  document.getElementById('related-title').textContent = set.name;
+  wrap.classList.toggle('no-photos', !set.photos);
   const pub      = getNewsData().filter(n => n.status === 'منشور' && String(n.id) !== String(article.id))
     .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
   const sameCat  = pub.filter(n => n.cat === article.cat);
   const others   = pub.filter(n => n.cat !== article.cat);
-  const count    = Math.max(1, Math.min(20, Number(window._relatedCount) || 8));
-  const pool     = [...sameCat, ...others].slice(0, count);
+  const reads    = n => Number(_fb.views?.[n.id]) || 0;
+  const pool     = (set.source === 'only' ? sameCat : set.source === 'newest' ? pub
+    : set.source === 'views' ? [...pub].sort((a, b) => reads(b) - reads(a)) : [...sameCat, ...others]).slice(0, set.count);
   if (!pool.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
   scroll.innerHTML = pool.map(relatedRow).join('');

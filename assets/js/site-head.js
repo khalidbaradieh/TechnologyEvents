@@ -13,7 +13,10 @@ const pages = ['article-page', 'all-news-page'].map(id => document.getElementByI
 const _busy = () => !document.getElementById('nav-menu')?.hidden || !document.getElementById('search-row')?.hidden
   || !!head?.querySelector(':focus-visible');
 
-export function showHead(on = true) { document.body.classList.toggle('head-hidden', !on); }
+export function showHead(on = true) { document.body.classList.toggle('head-hidden', !on && !_stays); }
+let _stays = false;
+/** The panel can keep it in place. */
+export function keepHead(on) { _stays = on; if (on) showHead(); }
 
 function _watch(target, position) {
   let last = position(), ups = [];

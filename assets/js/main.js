@@ -10,8 +10,8 @@ import { loadAll, loadStory, forgetStories, watchChanges } from '/assets/js/site
 import { articleIdFromUrl }                 from '/assets/js/site-cards.js';
 import '/assets/js/site-head.js';
 import { renderSite, renderAllNewsPage, openAllNewsPage, closeAllNewsPage, navFilter, openSaved,
-         clearCatFilter, liveSearch, showMoreNews, _applyCatsStrip, syncActiveNav, openAuthor, tryRoute } from '/assets/js/site-news-render.js';
-import { closeArticle, openById, shareArticle, toggleArticleLike, toggleBookmark, changeTextSize, refreshOpenArticle } from '/assets/js/site-article.js';
+         clearCatFilter, liveSearch, showMoreNews, showMoreResults, showMoreAllNews, searchAllNews, _applyCatsStrip, syncActiveNav, openAuthor, tryRoute } from '/assets/js/site-news-render.js';
+import { closeArticle, openById, shareArticle, toggleArticleLike, toggleBookmark, changeTextSize, refreshOpenArticle, _resetArticleMetaTags } from '/assets/js/site-article.js';
 import '/assets/js/site-comments.js';
 import { openSubmitModal, closeSubmitModal } from '/assets/js/site-submit.js';
 import { checkBreaking, closeBreaking }     from '/assets/js/site-breaking.js';
@@ -20,7 +20,7 @@ import { _applyAdBanner, _applyCustomBanners } from '/assets/js/site-ads.js';
 import { renderCustomSections }             from '/assets/js/site-sections.js';
 import { applyPopup }                       from '/assets/js/site-popup.js';
 import { applyPushButton }                  from '/assets/js/site-push.js';
-import { toggleTheme, syncThemeBtn, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
+import { toggleTheme, syncThemeBtn, applyPages, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
          openContactModal, closeContactModal, _applySocialMedia, _applyFooterCol,
          _applyFooterTitles, _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
 
@@ -38,6 +38,7 @@ function _applySite(s) {
   window.siteTheme.apply(s.theme_color); // before the logo, which uses it
   applySiteButtons(s.site_buttons || {});
   applyPushButton(s.site_buttons || {});
+  applyPages();
   _text('subscribe-btn', s.subscribe_text);
   _text('footer-desc', s.footer_desc);
   if (s.footer_copy) _text('footer-copy', _thisYear(s.footer_copy));
@@ -45,11 +46,11 @@ function _applySite(s) {
   renderNav(); syncActiveNav();
   _applyMaintenance(s.maintenance);
   if (s.identity) _applyIdentitySettings(s.identity);
+  if ($('article-page').style.display !== 'block') _resetArticleMetaTags(); // the title and description for Google
   _fitNav(); // the name, logo and buttons above change the room left for sections
   _applyFooterCol('footer-col-company', s.footer_company);
   _applyFooterCol('footer-col-more',    s.footer_more);
   _applyFooterTitles(s.footer_cols);
-  _text('related-title', s.related_title || 'أخبار ذات صلة');
   _text('newsletter-title-el', s.newsletter_title);
   _text('newsletter-sub-el', s.newsletter_sub);
   for (const slot of ['top', 'bottom', 'grid', 'allnews', 'article']) _applyAdBanner(slot, s['ad_' + slot]);
@@ -120,7 +121,7 @@ setInterval(checkBreaking, 10_000);
 const ACTIONS = {
   changeTextSize: arg => changeTextSize(Number(arg)), clearCatFilter: () => { clearCatFilter(); window.scrollTo(0, 0); },
   closeAllNewsPage, closeArticle, closeBreaking, closeContactModal, closeSubmitModal, goNewsletter, openAllNewsPage, openContactModal, openSubmitModal,
-  print: () => window.print(), scrollToTop, shareArticle, showMoreNews, toggleArticleLike, toggleBookmark, toggleTheme,
+  print: () => window.print(), scrollToTop, shareArticle, showMoreNews, showMoreResults, showMoreAllNews, toggleArticleLike, toggleBookmark, toggleTheme,
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-do]');
@@ -129,8 +130,8 @@ document.addEventListener('click', e => {
   ACTIONS[el.dataset.do]?.(...('arg' in el.dataset ? [el.dataset.arg] : []));
 });
 document.querySelector('#search-row input').addEventListener('input', e => liveSearch(e.target.value));
-$('all-news-cat-filter').addEventListener('change', renderAllNewsPage);
-$('all-news-search').addEventListener('input', renderAllNewsPage);
+$('all-news-cat-filter').addEventListener('change', searchAllNews);
+$('all-news-search').addEventListener('input', searchAllNews);
 document.addEventListener('keydown', e => { // «/» opens the search, as on most news sites
   if (e.key !== '/' || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   e.preventDefault();

@@ -53,7 +53,7 @@ function _readers() {
   if (inbox.length) {
     const newest = inbox.reduce((a, b) => ms(b.createdAt) > ms(a.createdAt) ? b : a);
     out.push({ id: `inbox|${inbox.map(m => m.id).sort().join(',')}`, at: ms(newest.createdAt), open: () => _host.openPage('inbox'),
-      title: inbox.length === 1 ? `رسالة جديدة من ${newest.name || 'زائر'} في صندوق الرسائل` : `رسائل جديدة في صندوق الرسائل: ${num(inbox.length)}`,
+      title: inbox.length === 1 ? `رسالة جديدة من ${newest.name || 'زائر'} في صندوق الوارد` : `رسائل جديدة في صندوق الوارد: ${num(inbox.length)}`,
       detail: [newest.subject && `«${newest.subject}»`, _when(ms(newest.createdAt))].filter(Boolean).join('، ') });
   }
   return out;

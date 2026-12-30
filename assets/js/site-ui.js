@@ -5,13 +5,15 @@
 // identity, maintenance, social media, site buttons.
 // ================================================================
 
+import { generalSettings } from '/modules/sections.js';
+import { keepHead } from '/assets/js/site-head.js';
 import { pageSlug, openInfoPage }       from '/assets/js/site-pages.js';
 import { sectionUrl }                   from '/assets/js/site-cards.js';
-import { _fb }                         from '/assets/js/site-state.js';
+import { _fb, pageSettings }                         from '/assets/js/site-state.js';
 import { _applyAdBanner,
          _applyCustomBanners }          from '/assets/js/site-ads.js';
 import { _applyInteractionToggles,
-         _resetArticleMetaTags }        from '/assets/js/site-article.js';
+         _resetArticleMetaTags, startTextSize }      from '/assets/js/site-article.js';
 import { db }                           from '/modules/firebase.js';
 import { escHtml, escJs, safeUrl }      from '/modules/sanitize.js';
 import { lsGet, jsonParse }             from '/modules/helpers.js';
@@ -34,6 +36,24 @@ export function syncThemeBtn() {
   const btn   = document.getElementById('theme-btn');
   const label = document.body.classList.contains('light') ? 'الوضع الداكن' : 'الوضع الفاتح';
   if (btn) { btn.setAttribute('aria-label', label); btn.title = label; }
+}
+
+// ─── THE OTHER PAGES: names and parts chosen in the panel ─────────
+export function applyPages() {
+  const { all, saved, contact, submit } = pageSettings(), $ = id => document.getElementById(id);
+  document.querySelectorAll('#home [data-do="openAllNewsPage"]').forEach(b => { b.textContent = all.name; b.hidden = !all.button; });
+  $('saved-btn').textContent = saved.name;
+  $('contact-btn').textContent = $('contact-title').textContent = contact.name;
+  $('contact-btn').hidden = !contact.active;
+  for (const field of ['mobile', 'subject']) $(`cf-${field}`).closest('.contact-field').hidden = !contact[field];
+  $('submit-title').textContent = submit.name;
+  $('submit-intro').textContent = submit.intro;
+  const general = generalSettings(_fb.site), root = document.documentElement.classList;
+  root.toggle('no-progress', !general.progress);
+  root.toggle('no-card-date', !general.cardDate);
+  root.toggle('no-card-cat', !general.cardCat);
+  keepHead(general.head === 'stay');
+  startTextSize(Number(general.size));
 }
 
 // ─── SITE BUTTONS VISIBILITY ─────────────────────────────────────
@@ -115,6 +135,8 @@ export function _applyMaintenance(m) {
     const textEl = document.getElementById('maintenance-text');
     const imgEl  = document.getElementById('maintenance-image');
     if (textEl) textEl.textContent = m.text || 'الموقع تحت الصيانة... نعود قريباً';
+    const english = document.getElementById('maintenance-text-en');
+    if (m.textEn !== undefined) english.textContent = m.textEn;
     if (imgEl) {
       if (m.image) { imgEl.src = m.image; imgEl.style.display = 'block'; }
       else         { imgEl.src = '';      imgEl.style.display = 'none';  }
@@ -122,7 +144,7 @@ export function _applyMaintenance(m) {
     overlay.style.display = 'block';
     document.body.style.overflow = 'hidden';
     if (contactFloat) {
-      contactFloat.style.display    = 'flex';
+      contactFloat.style.display    = m.contact === false ? '' : 'flex';
       contactFloat.style.alignItems = 'center';
       contactFloat.style.gap        = '6px';
       contactFloat.style.zIndex     = '9100';
@@ -144,6 +166,7 @@ export function renderNav() {
   const cats  = (_fb.cats || jsonParse(lsGet('atq_cache_cats'), []) || []).filter(c => c?.name);
   const links = _fb.site?.nav_menu || [];
   if (!cats.length) return;
+  const { contact, saved } = pageSettings();
   const cat   = c => `<li><a href="${escHtml(sectionUrl(c.name))}" data-cat="${escHtml(c.name)}">${escHtml(c.name)}</a></li>`;
   const home  = links.find(l => l.type === 'home')?.label?.trim() || 'الرئيسية';
   const other = links.filter(l => l.active !== false).map(l => {
@@ -155,8 +178,8 @@ export function renderNav() {
   const bar = document.getElementById('nav-links');
   if (bar) bar.innerHTML = `<li><a href="/" data-cat="الكل">${escHtml(home)}</a></li>` +
     cats.filter(c => c.inMenu !== false).map(cat).join('') + other +
-    '<li class="phone-only first"><a href="/contact" data-act="contact">تواصل معنا</a></li>' +
-    '<li class="phone-only" id="saved-item" hidden><a href="/saved" data-saved>المفضلة</a></li>' +
+    (contact.active ? `<li class="phone-only first"><a href="/contact" data-act="contact">${escHtml(contact.name)}</a></li>` : '') +
+    `<li class="phone-only${contact.active ? '' : ' first'}" id="saved-item" hidden><a href="/saved" data-saved>${escHtml(saved.name)}</a></li>` +
     '<li class="phone-only"><a href="/#site-newsletter" data-act="newsletter">النشرة البريدية</a></li>';
   const foot = document.getElementById('footer-col-sections');
   if (foot) foot.innerHTML = cats.filter(c => c.inFooter !== false).map(cat).join('');

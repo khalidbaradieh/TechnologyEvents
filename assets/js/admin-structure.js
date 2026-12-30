@@ -114,7 +114,7 @@ function _keepFocus(draw) {
   }, 200);
 }
 
-// ── THE STORY PAGE: interactions, interaction_labels, interaction_order, related_* ──
+// ── THE STORY PAGE: interactions, interaction_labels, interaction_order ──
 const BUTTONS = { // the names as site.html has them
   like: ['إعجاب', 'مع عدد الإعجابات'], bookmark: ['حفظ', 'يحفظ الخبر في «المفضلة»'], share: ['مشاركة', 'قائمة المشاركة في جهاز القارئ'],
   whatsapp: ['واتساب', 'مشاركة على واتساب'], twitter: ['X', 'مشاركة على إكس'], facebook: ['فيسبوك', 'مشاركة على فيسبوك'],
@@ -133,15 +133,6 @@ function renderStoryPage() {
       ${_moves(step => `moveInteraction('${k}',${step})`, i, order.length - 1, BUTTONS[k][0])}</span>
     </header>
   </section>`).join('');
-  $('related-editor').innerHTML = `<section class="side-list-row">
-    <header>${_switch(on.related !== false, 'إظهار الأخبار ذات الصلة', "updateInteraction('related',this)")}
-      <strong class="row-name">أخبار ذات صلة</strong>
-      ${on.related === false ? _hint('off', 'مخفية عن الزوار') : _hint('on', 'بجانب الخبر، وعلى الهاتف أسفله. تبدأ بأخبار القسم نفسه')}</header>
-    <div class="fields">
-      ${_field('العنوان', _input(s.related_title, 'updateRelated(\'related_title\',this)', 'maxlength="40" placeholder="أخبار ذات صلة"'))}
-      ${_field('عدد الأخبار (1 إلى 20)', _input(s.related_count || 8, 'updateRelated(\'related_count\',this)', 'type="number" min="1" max="20"'))}
-    </div>
-  </section>`;
 }
 window.updateInteraction = (key, el) => {
   _save({ interactions: { ..._host.read().interactions, [key]: el.checked } }, el.checked ? 'ظاهر الآن في صفحة الخبر' : 'أُخفي من صفحة الخبر');
@@ -152,14 +143,10 @@ window.updateInteractionLabel = (key, el) => {
   _save({ interaction_labels: { ..._host.read().interaction_labels, [key]: v === BUTTONS[key][0] ? '' : v } });
 };
 window.moveInteraction = (key, step) => { const order = _order(); if (_swap(order, order.indexOf(key), step)) { _save({ interaction_order: order }, 'تم حفظ الترتيب'); renderStoryPage(); } };
-window.updateRelated = (field, el) => {
-  const v = field === 'related_count' ? Math.max(1, Math.min(20, Math.round(Number(el.value)) || 8)) : el.value.trim();
-  el.value = v;
-  _save({ [field]: v });
-};
 window.restoreInteractionDefaults = () => {
   if (!confirm('هل تريد إظهار كل الأزرار وإعادة أسمائها وترتيبها إلى الأصل؟')) return;
-  _save({ interactions: {}, interaction_labels: {}, interaction_order: [], related_count: 8, related_title: '' }, 'أُعيد الضبط');
+  const { related } = _host.read().interactions || {}; // an older choice for «أخبار ذات صلة», which is on another page now
+  _save({ interactions: related === undefined ? {} : { related }, interaction_labels: {}, interaction_order: [] }, 'أُعيد الضبط');
   renderStoryPage();
 };
 

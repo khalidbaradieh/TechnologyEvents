@@ -25,7 +25,7 @@ module.exports = async function handler(req, res) {
       const front = news.filter(n => !n.fromReader || n.pin);
       const lead = front.find(n => n.pin === 'hero') || front.find(n => n.pin !== 'latest') || front[0]; // as in site-news-render.js
       return render(res, {
-        title: 'العلوم والتقنية', fullTitle: true, url: `${site}/`, image, summary: '', data: [],
+        title: text(settings?.seo?.title) || 'العلوم والتقنية', fullTitle: true, url: `${site}/`, image, summary: text(settings?.seo?.desc), data: [],
         head: lead && banner ? preloadPhoto(photoUrl(lead, site, items).replace(site, ''), '(max-width: 900px) 100vw, 1176px') : '',
         body: `<h1>العلوم والتقنية</h1>${links(news.slice(0, 50))}`,
       });

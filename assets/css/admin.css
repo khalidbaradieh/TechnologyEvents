@@ -940,8 +940,13 @@
 .side-list-row > header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .side-list-row .title-sample { padding: 5px 12px; border-radius: var(--radius); font-size: 14px; font-weight: 700; background: var(--title-bg, var(--brand)); color: var(--title-text, var(--dark)); }
 .side-list-row .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; align-items: end; }
-#builtin-sections-list .fields, #nav-menu-editor .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* the same columns in every row */
-.side-list-row .form-input[dir="ltr"] { direction: ltr; text-align: left; }
+/* How the home page looks in Google */
+.seo-preview { max-width: 640px; padding: 18px 20px; border: 1px solid var(--border-dim); border-radius: var(--radius); background: var(--dark-3); }
+.seo-preview span { display: block; font-size: 12px; text-align: right; color: var(--text-dim); }
+.seo-preview strong { display: block; margin: 4px 0; font-size: 18px; color: var(--brand); }
+.seo-preview p { margin: 0; font-size: 13px; line-height: 1.8; color: var(--text-muted); }
+.home-blocks .fields, #nav-menu-editor .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* the same columns in every row */
+:is(.side-list-row, #page-settings) .form-input[dir="ltr"] { direction: ltr; text-align: left; }
 .side-list-row .form-group { margin: 0; min-width: 0; }
 .row-name { font-size: 14px; color: var(--text); }
 .row-tools { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
@@ -1055,7 +1060,6 @@ body:not(.light) .login-logo-icon img { content: url(/assets/img/logo-dark.svg);
 .account-facts { display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; padding: 18px 20px; font-size: 14px; }
 .account-facts dt { color: var(--text-dim); }
 .account-facts dd { font-weight: 600; overflow-wrap: anywhere; }
-.settings-links { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 20px; }
 
 /* ── SEVERAL STORIES AT ONCE ─────────────────────────── */
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 20px; background: var(--dark-3); border-bottom: 1px solid var(--border-dim); font-size: 13px; font-weight: 600; }
