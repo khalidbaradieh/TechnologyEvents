@@ -73,10 +73,6 @@
           قائمة الاعتماد
           <span class="nav-badge" id="approval-queue-badge" style="display:none;background:var(--orange)">0</span>
         </a>
-        <a class="nav-item" onclick="showPage('categories', this)" data-page="categories">
-          الأقسام والتصنيفات
-        </a>
-        <!-- Fix: Custom Sections moved to الموقع section, below الهوية والتخطيط -->
         <a class="nav-item" onclick="showPage('latest', this)" data-page="latest">
           شريط أبرز العناوين
         </a>
@@ -89,23 +85,17 @@
         <a class="nav-item" onclick="showPage('identity', this)" data-page="identity">
           الهوية والتخطيط
         </a>
+        <a class="nav-item" onclick="showPage('site-structure', this)" data-page="site-structure">
+          هيكل الموقع
+        </a>
         <a class="nav-item" onclick="showPage('custom-sections', this)" data-page="custom-sections">
           أقسام وقوائم الصفحة الرئيسية
         </a>
         <a class="nav-item" onclick="showPage('pagecontrols', this)" data-page="pagecontrols">
           تحكم في الصفحة
         </a>
-        <a class="nav-item" onclick="showPage('general-settings', this)" data-page="general-settings">
-          التفاعل مع الأخبار
-        </a>
-        <a class="nav-item" onclick="showPage('footer-control', this)" data-page="footer-control">
-          إدارة الفوتر
-        </a>
         <a class="nav-item" onclick="showPage('ads-manager', this)" data-page="ads-manager">
           إدارة الإعلانات
-        </a>
-        <a class="nav-item" onclick="showPage('nav-links-manager', this)" data-page="nav-links-manager">
-          روابط القائمة
         </a>
         <a class="nav-item" onclick="showPage('settings', this)" data-page="settings">
           إعدادات النظام
@@ -395,7 +385,7 @@
         <!-- ══ PAGE: APPROVAL QUEUE ══ -->
         <!-- ══ PAGE: HOME PAGE SECTIONS AND LISTS — rows by admin-sections.js and admin-side-lists.js ══ -->
         <div id="page-custom-sections" class="page">
-          <div class="home-parts" role="tablist" aria-label="أقسام وقوائم الصفحة الرئيسية">
+          <div class="home-parts" id="home-tabs" role="tablist" aria-label="أقسام وقوائم الصفحة الرئيسية">
             <button type="button" role="tab" id="home-tab-main" aria-controls="home-part-main" aria-selected="true" tabindex="0" onclick="showHomePart('main')">الأقسام الأساسية</button>
             <button type="button" role="tab" id="home-tab-side" aria-controls="home-part-side" aria-selected="false" tabindex="-1" onclick="showHomePart('side')">القوائم الجانبية</button>
             <button type="button" role="tab" id="home-tab-own" aria-controls="home-part-own" aria-selected="false" tabindex="-1" onclick="showHomePart('own')">الأقسام المخصصة</button>
@@ -578,65 +568,48 @@
 
 
         <!-- ══ PAGE: FOOTER CONTROL ══ -->
-        <div id="page-footer-control" class="page">
-
-          <!-- Social Media -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">وسائل التواصل الاجتماعي</div>
-          <div class="card" style="margin-bottom:24px">
-            <div class="card-head">
-              <div class="card-head-title">حسابات التواصل الاجتماعي</div>
-              <button class="btn-secondary" onclick="addSocialMedia()" style="font-size:12px;padding:5px 12px">＋ إضافة حساب</button>
-            </div>
-            <div id="social-media-list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-            <div style="padding:8px 16px 14px;display:flex;gap:8px">
-              <button class="btn-primary" onclick="_saveSocialMedia(_getSocialMedia())" style="font-size:12px">حفظ الكل</button>
-            </div>
+        <div id="page-site-structure" class="page">
+          <div class="home-parts" id="structure-tabs" role="tablist" aria-label="هيكل الموقع">
+            <button type="button" role="tab" id="structure-tab-cats" aria-controls="structure-part-cats" data-perm="manage_cats" onclick="showStructurePart('cats')">الأقسام والتصنيفات</button>
+            <button type="button" role="tab" id="structure-tab-nav" aria-controls="structure-part-nav" data-perm="manage_nav" onclick="showStructurePart('nav')">روابط القائمة الرئيسية</button>
+            <button type="button" role="tab" id="structure-tab-story" aria-controls="structure-part-story" data-perm="manage_interactions" onclick="showStructurePart('story')">التفاعل مع الأخبار</button>
+            <button type="button" role="tab" id="structure-tab-footer" aria-controls="structure-part-footer" data-perm="manage_footer" onclick="showStructurePart('footer')">إدارة الفوتر</button>
+            <a class="btn-secondary" href="/" target="_blank" rel="noopener">فتح الموقع</a>
           </div>
-
-          <!-- Footer Description + Copyright -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">هوية الفوتر</div>
-          <div class="card" style="margin-bottom:24px">
-            <div class="card-head"><div class="card-head-title">وصف الموقع ونص حقوق النشر</div></div>
-            <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
-              <div class="form-group" style="margin:0">
-                <label class="form-label">وصف الموقع في الفوتر</label>
-                <textarea class="form-textarea" id="ctrl-footer-desc" placeholder="منصة إخبارية..." style="min-height:70px" oninput="saveFooterSettings()"></textarea>
-              </div>
-              <div class="form-group" style="margin:0">
-                <label class="form-label">نص حقوق النشر</label>
-                <input class="form-input" id="ctrl-footer-copy" placeholder="© ٢٠٢٥ العلوم والتقنية" oninput="saveFooterSettings()">
-              </div>
-              <button class="btn-primary" onclick="saveFooterSettings()" style="font-size:13px;align-self:flex-end">حفظ</button>
+          <div role="tabpanel" id="structure-part-cats" aria-labelledby="structure-tab-cats">
+            <div class="part-head">
+              <p>الترتيب هنا هو ترتيب الأقسام في القائمة العلوية والفوتر. إذا غيّرت اسم قسم انتقلت أخباره معه.</p>
+              <button class="btn-primary" data-perm="manage_cats" onclick="resetCatModal();openModal('cat-modal')">＋ إضافة قسم جديد</button>
             </div>
+            <div class="card cats-list" id="cats-grid"></div>
           </div>
-
-          <!-- Company Links -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">روابط قسم "الشركة"</div>
-          <div class="card" style="margin-bottom:24px">
-            <div class="card-head">
-              <div class="card-head-title">روابط الشركة</div>
-              <button class="btn-secondary" onclick="addFooterLink('company')" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
+          <div role="tabpanel" id="structure-part-nav" aria-labelledby="structure-tab-nav" hidden>
+            <div class="part-head">
+              <p>تبدأ القائمة العلوية بالرئيسية ثم الأقسام، وبعدها الروابط التي تضيفها هنا. وعلى الهاتف يُضاف إليها «تواصل معنا» و«المفضلة» و«النشرة البريدية». يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
+              <button class="btn-primary" onclick="addNavMenuItem()">＋ إضافة رابط</button>
             </div>
-            <div id="footer-company-editor" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-            <div style="padding:0 16px 14px">
-              <button class="btn-primary" onclick="saveFooterCol('company')" style="font-size:12px">حفظ روابط الشركة</button>
-            </div>
+            <div id="nav-menu-editor" class="part-rows"></div>
           </div>
-
-          <!-- More Links -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">روابط قسم "المزيد"</div>
-          <div class="card" style="margin-bottom:24px">
-            <div class="card-head">
-              <div class="card-head-title">روابط المزيد</div>
-              <button class="btn-secondary" onclick="addFooterLink('more')" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
+          <div role="tabpanel" id="structure-part-story" aria-labelledby="structure-tab-story" hidden>
+            <div class="part-head">
+              <p>الأزرار أسفل كل خبر، بترتيبها على الموقع، والأخبار ذات الصلة. اترك نص الزر فارغاً ليبقى اسمه الأصلي. يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
+              <button class="btn-secondary" onclick="restoreInteractionDefaults()">القيم الافتراضية</button>
             </div>
-            <div id="footer-more-editor" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-            <div style="padding:0 16px 14px">
-              <button class="btn-primary" onclick="saveFooterCol('more')" style="font-size:12px">حفظ روابط المزيد</button>
-            </div>
+            <div id="interactions-editor" class="part-rows tight"></div>
+            <h2 class="part-title">بعد الخبر</h2>
+            <div id="related-editor" class="part-rows"></div>
           </div>
-
-        </div>
+          <div role="tabpanel" id="structure-part-footer" aria-labelledby="structure-tab-footer" hidden>
+            <div class="part-head">
+              <p>الجزء الذي يظهر أسفل كل صفحة. يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
+            </div>
+            <div id="footer-main" class="part-rows"></div>
+            <h2 class="part-title">الأعمدة والروابط</h2>
+            <div id="footer-columns" class="part-rows"></div>
+            <div class="part-head part-title-row"><h2 class="part-title">حسابات التواصل الاجتماعي</h2><button class="btn-secondary" onclick="addSocial()">＋ إضافة حساب</button></div>
+            <div id="social-media-list" class="part-rows tight"></div>
+          </div>
+        </div><!-- /page-site-structure -->
 
         <!-- ══ PAGE: ADS MANAGER ══ -->
         <div id="page-ads-manager" class="page">
@@ -661,42 +634,6 @@
         </div>
 
         <!-- ══ PAGE: NAV LINKS MANAGER ══ -->
-        <div id="page-nav-links-manager" class="page">
-          <div style="font-size:13px;color:var(--text-muted);margin-bottom:20px">
-            الأقسام تظهر في القائمة العلوية من صفحة <a href="#" onclick="showPage('categories',document.querySelector('[data-page=categories]'));return false" style="color:var(--brand);text-decoration:underline">الأقسام والتصنيفات</a>. أضف هنا الروابط الأخرى، وتظهر بعد الأقسام.
-          </div>
-
-          <div class="card" style="margin-bottom:20px">
-            <div class="card-head">
-              <div class="card-head-title">روابط القائمة الرئيسية</div>
-              <button class="btn-secondary" onclick="addNavMenuItem()" style="font-size:12px;padding:5px 12px">＋ إضافة رابط</button>
-            </div>
-            <div id="nav-menu-editor" style="padding:16px;display:flex;flex-direction:column;gap:8px"></div>
-            <div style="padding:0 16px 14px;display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn-primary"   onclick="saveNavMenu()"  style="font-size:12px;padding:7px 16px">حفظ القائمة</button>
-              <button class="btn-secondary" onclick="resetNavMenu()" style="font-size:12px;padding:7px 14px">إعادة الضبط</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><div class="card-head-title">أنواع الروابط</div></div>
-            <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:var(--text-muted)">
-              <div><strong style="color:var(--text)">الرئيسية</strong> — يعود للصفحة الرئيسية</div>
-              <div><strong style="color:var(--text)">كل الأخبار</strong> — يفتح صفحة جميع الأخبار</div>
-              <div><strong style="color:var(--text)">رابط خارجي</strong> — يفتح URL في نافذة جديدة</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ══ PAGE: CATEGORIES ══ -->
-        <div id="page-categories" class="page">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px">
-            <p style="font-size:14px;color:var(--text-muted);margin:0">الترتيب هنا هو ترتيب الأقسام في القائمة العلوية والفوتر. إذا غيّرت اسم قسم انتقلت أخباره معه.</p>
-            <button class="btn-primary" data-perm="manage_cats" onclick="resetCatModal();openModal('cat-modal')">＋ إضافة قسم جديد</button>
-          </div>
-          <div class="card cats-list" id="cats-grid"></div>
-        </div>
-
         <!-- ══ PAGE: LATEST NEWS TICKER ══ -->
         <div id="page-latest" class="page">
           <div class="filter-bar">
@@ -982,16 +919,6 @@
               </div>
             </div>
 
-            <div class="card">
-              <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="flex:1">
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">الفوتر</div>
-                  <div style="font-size:12px;color:var(--text-dim)">أسفل الصفحة</div>
-                </div>
-                <label class="toggle-switch"><input type="checkbox" id="ctrl-footer" checked onchange="savePageControl('footer',this.checked)"><span class="toggle-slider"></span></label>
-              </div>
-            </div>
-
           </div>
 
           <!-- Section: Pop-up message (site-popup.js) -->
@@ -1102,13 +1029,6 @@
           <div class="card" style="margin-bottom:24px">
             <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
               <div class="form-group" style="margin:0">
-                <label class="form-label">عنوان قائمة «المزيد من الأخبار»</label>
-                <div style="display:flex;gap:8px">
-                  <input class="form-input" id="ctrl-section-title" placeholder="المزيد من الأخبار" style="flex:1" oninput="saveSiteAppearance()">
-                  <button class="btn-secondary" onclick="saveSiteAppearance()" style="white-space:nowrap;font-size:12px">حفظ</button>
-                </div>
-              </div>
-              <div class="form-group" style="margin:0">
                 <label class="form-label">عنوان النشرة البريدية</label>
                 <input class="form-input" id="ctrl-newsletter-title" placeholder="النشرة البريدية" oninput="saveSiteAppearance()">
               </div>
@@ -1116,29 +1036,6 @@
                 <label class="form-label">نص النشرة البريدية</label>
                 <textarea class="form-textarea" id="ctrl-newsletter-sub" style="min-height:50px" placeholder="اشترك في نشرتنا..." oninput="saveSiteAppearance()"></textarea>
               </div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- ══ PAGE: GENERAL SETTINGS (اعدادات عامه) ══ -->
-        <div id="page-general-settings" class="page">
-
-          <!-- Article interactions (like, share buttons) -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أزرار التفاعل في صفحة الخبر</div>
-          <div class="card" style="margin-bottom:24px">
-            <div id="interactions-editor" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"></div>
-            <div style="border-top:1px solid var(--border-dim);padding:14px 16px;display:grid;grid-template-columns:2fr 1fr auto;gap:10px;align-items:end;background:var(--dark-3)">
-              <div class="form-group" style="margin:0">
-                <label class="form-label">عدد الأخبار ذات الصلة المعروضة</label>
-                <input class="form-input" id="ctrl-related-count" type="number" min="1" max="20" step="1" value="8" oninput="saveInteractionToggles()">
-                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">من 1 إلى 20 خبر (الافتراضي 8).</div>
-              </div>
-              <div class="form-group" style="margin:0;display:flex;align-items:center;gap:10px;padding-bottom:4px">
-                <input type="checkbox" id="ctrl-int-related" checked onchange="saveInteractionToggles()" style="width:16px;height:16px">
-                <span style="font-size:12px">تفعيل قسم الأخبار ذات الصلة</span>
-              </div>
-              <button class="btn-secondary" onclick="restoreInteractionDefaults()" style="font-size:12px;padding:9px 14px;white-space:nowrap">القيم الافتراضية</button>
             </div>
           </div>
 
@@ -1329,7 +1226,7 @@
           <div class="card"><div class="card-head"><div class="card-head-title">إعدادات أخرى</div></div>
             <div class="settings-links">
               <button class="btn-secondary" data-goto="identity" onclick="openPage('identity')">الاسم والشعار والألوان</button>
-              <button class="btn-secondary" data-goto="footer-control" onclick="openPage('footer-control')">الفوتر وحسابات التواصل</button>
+              <button class="btn-secondary" data-perm="manage_footer" onclick="openPage('site-structure');showStructurePart('footer')">الفوتر وحسابات التواصل</button>
               <button class="btn-secondary" data-goto="pagecontrols" onclick="openPage('pagecontrols')">عناصر الصفحة الرئيسية</button>
               <button class="btn-secondary" data-goto="account" onclick="openPage('account')">كلمة المرور</button>
             </div>

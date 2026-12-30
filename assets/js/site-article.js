@@ -120,6 +120,7 @@ export function _resetArticleMetaTags() {
 }
 
 // ─── INTERACTION TOGGLES ──────────────────────────────────────────
+let _buttonOrder = null; // as in site.html
 export function _applyInteractionToggles() {
   const bar = document.getElementById('article-interactions');
   if (!bar) return;
@@ -129,14 +130,18 @@ export function _applyInteractionToggles() {
     const key     = btn.getAttribute('data-int');
     const enabled = settings[key] !== false; // default ON
     btn.style.display = enabled ? '' : 'none';
-    const custom = labels[key];
-    if (custom && typeof custom === 'string' && key !== 'like') {
-      btn.textContent = custom;
-    } else if (custom && key === 'like') {
-      const countHtml = document.getElementById('like-count')?.outerHTML || '<span id="like-count">٠</span>';
-      btn.innerHTML = escHtml(custom) + ' ' + countHtml;
-    }
+    const custom = String(labels[key] || '').trim();
+    btn.dataset.name ??= key === 'like' ? 'إعجاب' : btn.textContent; // the button's own name
+    if (key === 'like') btn.firstChild.data = `${custom || btn.dataset.name} `; // the count comes after it
+    else if (key !== 'bookmark') btn.textContent = custom || btn.dataset.name;
   });
+  // The order chosen in the panel; a button it does not name keeps its place at the end
+  const order = _fb.site?.interaction_order || [], buttons = [...bar.querySelectorAll('[data-int]')];
+  const place = key => { const at = order.indexOf(key); return at < 0 ? order.length : at; };
+  _buttonOrder ??= buttons;
+  const wanted = [..._buttonOrder].sort((a, b) => place(a.dataset.int) - place(b.dataset.int));
+  if (wanted.some((b, i) => b !== buttons[i])) bar.append(...wanted);
+  if (window._currentArticle) _updateBookmarkBtn(window._currentArticle);
   window._relatedEnabled = settings.related !== false;
   window._relatedCount   = Number((_fb && _fb.site && _fb.site.related_count)) || 8;
 }
@@ -440,11 +445,12 @@ export async function toggleArticleLike() {
 }
 
 // ─── BOOKMARKS ────────────────────────────────────────────────────
+const _saveName = () => String(_fb.site?.interaction_labels?.bookmark || '').trim() || 'حفظ';
 export function _updateBookmarkBtn(article) {
   const btn = document.getElementById('bookmark-btn');
   if (!btn) return;
   const saved = getBookmarks();
-  btn.textContent = saved.find(x => String(x.id) === String(article.id)) ? 'محفوظ' : 'حفظ';
+  btn.textContent = saved.find(x => String(x.id) === String(article.id)) ? 'محفوظ' : _saveName();
 }
 
 export function toggleBookmark() {
@@ -455,7 +461,7 @@ export function toggleBookmark() {
   const btn    = document.getElementById('bookmark-btn');
   if (exists) {
     saved = saved.filter(x => String(x.id) !== String(art.id));
-    if (btn) btn.textContent = 'حفظ';
+    if (btn) btn.textContent = _saveName();
     showToast('أُزيل الخبر من المفضلة');
   } else {
     saved.unshift({ id: art.id, title: art.title, cat: art.cat, date: art.date, thumbnail: art.thumbnail || '' });

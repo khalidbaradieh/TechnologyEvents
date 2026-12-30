@@ -29,14 +29,18 @@ export const PERMISSIONS = [
   { id: 'schedule_articles', label: 'جدولة النشر',                group: 'محتوى',  icon: '🗓' },
   { id: 'import_articles',   label: 'البحث عن أخبار واستيرادها',           group: 'محتوى',  icon: '📥' },
   // ── إدارة الموقع ──────────────────────────────────────────────
-  { id: 'manage_homepage',   label: 'الصفحة الرئيسية',           group: 'الموقع', icon: '🏠' },
-  { id: 'manage_cats',       label: 'إدارة الأقسام',             group: 'الموقع', icon: '📂' },
-  { id: 'manage_breaking',   label: 'الأخبار العاجلة',           group: 'الموقع', icon: '⚡' },
-  { id: 'manage_ticker',     label: 'شريط الأخبار',              group: 'الموقع', icon: '🗞️' },
-  { id: 'manage_ads',        label: 'إدارة الإعلانات',           group: 'الموقع', icon: '📣' },
-  { id: 'manage_nav',        label: 'قوائم التنقل',              group: 'الموقع', icon: '🔗' },
-  { id: 'manage_identity',   label: 'هوية الموقع',               group: 'الموقع', icon: '🎨' },
+  // The names of the menu's pages
+  { id: 'manage_identity',   label: 'الهوية والتخطيط',           group: 'الموقع', icon: '🎨' },
   { id: 'manage_sections',   label: 'أقسام وقوائم الصفحة الرئيسية',      group: 'الموقع', icon: '📑' },
+  { id: 'manage_homepage',   label: 'تحكم في الصفحة',            group: 'الموقع', icon: '🏠' },
+  { id: 'manage_ads',        label: 'إدارة الإعلانات',           group: 'الموقع', icon: '📣' },
+  { id: 'manage_ticker',     label: 'شريط أبرز العناوين',        group: 'الموقع', icon: '🗞️' },
+  { id: 'manage_breaking',   label: 'شريط الأخبار العاجلة',      group: 'الموقع', icon: '⚡' },
+  // ── هيكل الموقع: one permission a tab ─────────────────────────
+  { id: 'manage_cats',         label: 'الأقسام والتصنيفات',      group: 'هيكل الموقع', icon: '📂' },
+  { id: 'manage_nav',          label: 'روابط القائمة الرئيسية',  group: 'هيكل الموقع', icon: '🔗' },
+  { id: 'manage_interactions', label: 'التفاعل مع الأخبار',      group: 'هيكل الموقع', icon: '👍' },
+  { id: 'manage_footer',       label: 'إدارة الفوتر',            group: 'هيكل الموقع', icon: '📎' },
   // ── إدارة النظام ──────────────────────────────────────────────
   { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'النظام', icon: '👥' },
   { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'النظام', icon: '🔐' },
@@ -53,8 +57,16 @@ export const PERMISSIONS = [
 
 // Raised when a permission is added or removed. The members page then brings
 // saved roles up to date once (upgradeRoles), so none is left behind.
-export const CATALOG_VERSION = 4;
+export const CATALOG_VERSION = 5;
 const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'], 4: ['reply_inbox', 'delete_inbox', 'view_notices'] };
+// Taken out of a wider permission: whoever had that one keeps this part of it.
+const SPLIT = { 5: { manage_footer: 'manage_identity', manage_interactions: 'manage_homepage' } };
+
+/** A saved list of permissions with the split ones added beside the permission they came from. */
+export function upgradePerms(perms, from = 1) {
+  const parts = Object.keys(SPLIT).filter(v => v > from).flatMap(v => Object.entries(SPLIT[v]));
+  return [...new Set([...perms, ...parts.filter(([, old]) => perms.includes(old)).map(([part]) => part)])];
+}
 
 /** Saved roles without permissions that no longer exist, and with new ones where the built-in role has them. */
 export function upgradeRoles(roles, from = 1) {
@@ -65,7 +77,7 @@ export function upgradeRoles(roles, from = 1) {
     const own = DEFAULT_ROLES.find(d => d.id === r.id)?.perms || [];
     // «التقارير» was a second name for the statistics page
     const perms = (r.perms || []).map(p => p === 'view_reports' ? 'view_analytics' : p).filter(p => known.has(p));
-    return { ...r, perms: [...new Set([...perms, ...fresh.filter(p => own.includes(p))])] };
+    return { ...r, perms: upgradePerms([...new Set([...perms, ...fresh.filter(p => own.includes(p))])], from) };
   });
 }
 
@@ -87,7 +99,7 @@ export const DEFAULT_ROLES = [
       'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
       'import_articles',
       'manage_homepage', 'manage_cats', 'manage_breaking', 'manage_ticker',
-      'manage_ads', 'manage_nav', 'manage_identity', 'manage_sections',
+      'manage_ads', 'manage_nav', 'manage_interactions', 'manage_footer', 'manage_identity', 'manage_sections',
       'manage_users',
       'view_analytics', 'view_audit_log',
       'manage_emails', 'manage_comments', 'manage_inbox', 'reply_inbox', 'view_notices',
@@ -101,7 +113,7 @@ export const DEFAULT_ROLES = [
       'add_articles', 'edit_articles', 'edit_any_article',
       'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
       'import_articles',
-      'manage_homepage', 'manage_breaking', 'manage_ticker', 'manage_sections', 'manage_comments',
+      'manage_homepage', 'manage_interactions', 'manage_breaking', 'manage_ticker', 'manage_sections', 'manage_comments',
       'view_analytics', 'view_audit_log',
     ],
   },
@@ -142,13 +154,15 @@ export const PERM_PAGE_MAP = {
   assign_articles:   ['news', 'approval-queue'],
   schedule_articles: ['news'],
   import_articles:   ['news'],
-  manage_homepage:   ['pagecontrols', 'general-settings'],
-  manage_cats:       ['categories'],
+  manage_homepage:   ['pagecontrols'],
+  manage_cats:       ['site-structure'], // each opens its own tab there
   manage_breaking:   ['breaking'],
   manage_ticker:     ['latest'],
   manage_ads:        ['ads-manager'],
-  manage_nav:        ['nav-links-manager'],
-  manage_identity:   ['identity', 'footer-control'],
+  manage_nav:        ['site-structure'],
+  manage_interactions: ['site-structure'],
+  manage_footer:     ['site-structure'],
+  manage_identity:   ['identity'],
   manage_sections:   ['custom-sections'],
   manage_users:      ['editors'],
   manage_roles:      ['editors'],

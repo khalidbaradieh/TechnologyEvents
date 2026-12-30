@@ -9,6 +9,7 @@ import {
   DEFAULT_ROLES,
   CATALOG_VERSION,
   upgradeRoles,
+  upgradePerms,
   getEffectivePerms as _engineGetEffectivePerms,
   canAccessRbacPanel,
   canManageUser,
@@ -19,7 +20,7 @@ import {
   MEMBERS, MIN_PASSWORD, memberFromSnap, signInMember, currentMember, buildSession, watchMembership, watchSignOut,
   signOutMember, createSignIn, randomPassword, sendReset, requestReset, authMessage,
 } from '/modules/auth.js';
-import { doc, setDoc, getDoc, deleteDoc, updateDoc, onSnapshot, collection }
+import { doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, collection }
          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 // The control panel, open in another tab, reloads what changes here.
@@ -106,7 +107,7 @@ async function loadData() {
   }
   // First run, or roles saved before the permission list changed
   const saved = rbacSnap.data()?.permsByRole ? Number(rbacSnap.data().catalog) || 1 : 0;
-  if (_isManager() && saved < CATALOG_VERSION) { rbacRoles = upgradeRoles(rbacRoles, saved); await saveRoles(); }
+  if (_isManager() && saved < CATALOG_VERSION) { await upgradeMembers(saved); rbacRoles = upgradeRoles(rbacRoles, saved); await saveRoles(); }
 
   // Load users via snapshot listener (live updates)
   onSnapshot(collection(_db, MEMBERS), snap => {
@@ -127,6 +128,23 @@ async function loadData() {
 async function saveMember(uid, member) {
   const { uid: _u, pass, ...data } = member;
   await setDoc(doc(_db, MEMBERS, uid), JSON.parse(JSON.stringify(data)));
+}
+
+/** Permissions given to, or taken from, one member follow a permission that was split. */
+async function upgradeMembers(from) {
+  const lists = ['customPerms', 'addPerms', 'denyPerms'];
+  for (const d of (await getDocs(collection(_db, MEMBERS))).docs) {
+    const now = {};
+    for (const k of lists) {
+      const perms = d.data()[k];
+      if (!Array.isArray(perms)) continue;
+      const next = upgradePerms(perms, from);
+      if (next.length > perms.length) now[k] = next;
+    }
+    if (!Object.keys(now).length) continue;
+    try { await updateDoc(d.ref, now); }
+    catch (e) { console.warn('[Members] upgrade:', e); toast(`راجع صلاحيات العضو «${d.data().name}»: لم تُحدَّث`); }
+  }
 }
 
 async function saveRoles() {

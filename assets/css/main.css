@@ -402,6 +402,9 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
 .newsletter-form input:placeholder-shown { direction: rtl; }
 .newsletter-form .btn-subscribe { height: 52px; padding-inline: 24px; }
 .footer-top { display: grid; grid-template-columns: 1.5fr 1.9fr 1fr 1fr; gap: 48px; padding-block: 44px; }
+.footer-top[data-columns="3"] { grid-template-columns: 1.5fr 1.9fr 1fr; }
+.footer-top[data-columns="2"] { grid-template-columns: 1fr 1fr; }
+.footer-top[data-columns="1"] { grid-template-columns: 1fr; }
 .newsletter + .footer-top { border-top: 1px solid var(--line); }
 .footer-brand .nav-logo-text { font-size: 24px; }
 .footer-brand .nav-logo-icon { width: 40px; height: 40px; font-size: 22px; }
@@ -486,7 +489,7 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .day-top { grid-template-columns: 1fr; }
   .article-hero-img { margin-inline: 0; }
   .newsletter { gap: 40px; }
-  .footer-top { grid-template-columns: 1fr 1fr; gap: 40px; }
+  .footer-top, .footer-top[data-columns="3"] { grid-template-columns: 1fr 1fr; gap: 40px; }
 }
 
 @media (max-width: 940px) {

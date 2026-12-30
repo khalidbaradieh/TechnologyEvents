@@ -10,6 +10,7 @@ import { siteChanged }     from '/modules/rev.js';
 import { doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { DB }              from '/config.js';
 import { escHtml, escJs }  from '/modules/sanitize.js';
+import { partTabs }        from '/assets/js/admin-tabs.js';
 import { customSections, sectionStories, inSection, homeBlocks, HOME_BLOCKS, SECTION_SOURCES, SECTION_MAX } from '/modules/sections.js';
 
 const LAYOUTS = [
@@ -255,22 +256,7 @@ export function initAdminSections() {
 }
 
 // ── THE THREE PARTS OF THE PAGE ───────────────────────────────────
-const PARTS = ['main', 'side', 'own'];
-export function showHomePart(part) {
-  for (const p of PARTS) {
-    const tab = $(`home-tab-${p}`), on = p === part;
-    tab.setAttribute('aria-selected', on);
-    tab.tabIndex = on ? 0 : -1;
-    $(`home-part-${p}`).hidden = !on;
-  }
-}
-document.querySelector('.home-parts')?.addEventListener('keydown', e => {
-  const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key], at = PARTS.findIndex(p => e.target.id === `home-tab-${p}`); // right to left
-  if (!step || at < 0) return;
-  e.preventDefault();
-  const next = PARTS[(at + step + PARTS.length) % PARTS.length];
-  showHomePart(next); $(`home-tab-${next}`).focus();
-});
+export const showHomePart = partTabs('home', ['main', 'side', 'own']);
 
 window.showHomePart = showHomePart;
 window.updateHomeBlock = updateHomeBlock;

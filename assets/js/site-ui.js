@@ -137,17 +137,20 @@ export function _applyMaintenance(m) {
 // ─── SECTIONS IN THE HEADER BAR AND THE FOOTER ───────────────────
 // Sections, their order and their names come from the panel's categories
 // page. The menu page adds other links (all news, outside links).
+/** Links to other sites open in a new tab; pages of this site in the same one. */
+const _newTab = url => /^https?:/i.test(url) && new URL(url).origin !== location.origin ? ' target="_blank" rel="noopener"' : '';
+
 export function renderNav() {
   const cats  = (_fb.cats || jsonParse(lsGet('atq_cache_cats'), []) || []).filter(c => c?.name);
   const links = _fb.site?.nav_menu || [];
   if (!cats.length) return;
   const cat   = c => `<li><a href="${escHtml(sectionUrl(c.name))}" data-cat="${escHtml(c.name)}">${escHtml(c.name)}</a></li>`;
   const home  = links.find(l => l.type === 'home')?.label?.trim() || 'الرئيسية';
-  const other = links.map(l => {
+  const other = links.filter(l => l.active !== false).map(l => {
     const label = escHtml(l.label || '');
     if (l.type === 'allnews') return `<li><a href="/latest" data-allnews>${label}</a></li>`;
     const url = l.type === 'url' && safeUrl(l.cat);
-    return url ? `<li><a href="${escHtml(url)}" target="_blank" rel="noopener">${label}</a></li>` : '';
+    return url && label ? `<li><a href="${escHtml(url)}"${_newTab(url)}>${label}</a></li>` : '';
   }).join('');
   const bar = document.getElementById('nav-links');
   if (bar) bar.innerHTML = `<li><a href="/" data-cat="الكل">${escHtml(home)}</a></li>` +
@@ -156,7 +159,7 @@ export function renderNav() {
     '<li class="phone-only" id="saved-item" hidden><a href="/saved" data-saved>المفضلة</a></li>' +
     '<li class="phone-only"><a href="/#site-newsletter" data-act="newsletter">النشرة البريدية</a></li>';
   const foot = document.getElementById('footer-col-sections');
-  if (foot) foot.innerHTML = cats.map(cat).join('');
+  if (foot) foot.innerHTML = cats.filter(c => c.inFooter !== false).map(cat).join('');
   document.getElementById('nav-menu')?.replaceChildren(); // the bar has the full list again
   updateSavedLink();
 }
@@ -259,7 +262,9 @@ export function _applySocialMedia(socials) {
 }
 
 // ─── FOOTER COLUMN RENDERER ──────────────────────────────────────
-const _legalLinks = {};
+// Those written in site.html stay until the panel has saved their column
+const _ownLegal = [...document.querySelectorAll('#footer-legal li')].map(li => li.outerHTML);
+const _legalLinks = { company: _ownLegal.slice(0, 1).join(''), more: _ownLegal.slice(1).join('') };
 
 export function _applyFooterCol(colId, items) {
   const ul = document.getElementById(colId);
@@ -271,7 +276,7 @@ export function _applyFooterCol(colId, items) {
     let a;
     if (slug === 'site-map' && url === '/sitemap.xml') a = 'href="/site-map" data-page="site-map"'; // the page for people
     else if (/^#filter:/.test(url)) { const cat = url.slice(8); a = `href="${escHtml(sectionUrl(cat))}" data-cat="${escHtml(cat)}"`; }
-    else if (url && url !== '#')    a = `href="${escHtml(url)}"${/^https?:/i.test(url) ? ' target="_blank" rel="noopener"' : ''}`;
+    else if (url && url !== '#')    a = `href="${escHtml(url)}"${_newTab(url)}`;
     else if ((item.label || '').trim() === 'النشرة البريدية') a = 'href="/#site-newsletter" data-act="newsletter"'; // the form itself
     else { const page = slug || `${colTag}-${item.id || 0}`; a = `href="/${slug ? '' : 'page/'}${escHtml(page)}" data-page="${escHtml(page)}"`; }
     return `<li><a ${a}>${label}</a></li>`;
@@ -282,6 +287,19 @@ export function _applyFooterCol(colId, items) {
   _legalLinks[colTag] = shown.filter(isLegal).map(link).join('');
   const legal = document.getElementById('footer-legal');
   if (legal) legal.innerHTML = Object.values(_legalLinks).join('');
+}
+
+/** The names of the footer's columns, and which are shown. An empty one is never shown. */
+export function _applyFooterTitles(cols) {
+  const names = { sections: 'الأقسام', company: 'الموقع', more: 'المزيد' };
+  for (const [col, name] of Object.entries(names)) {
+    const title = document.getElementById(`footer-${col}-title`), list = document.getElementById(`footer-col-${col}`);
+    if (!title || !list) continue;
+    title.textContent = cols?.[col]?.name || name;
+    title.parentElement.hidden = cols?.[col]?.active === false || !list.children.length;
+  }
+  const top = document.querySelector('.footer-top');
+  top.dataset.columns = [...top.children].filter(el => !el.hidden).length;
 }
 
 // ─── SCROLL TO TOP ────────────────────────────────────────────────

@@ -17,6 +17,7 @@ import {
 import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
+import { initStructure, showStructurePart, structureChanged } from '/assets/js/admin-structure.js';
 import { initVisitStats, loadVisitStats, stopVisitStats, loadReadCounts, readCount, readCounts } from '/assets/js/admin-stats.js';
 import { initSubmissions, watchSubmissions, waitingSubmissions, pendingSubmissions, submissionsHtml } from '/assets/js/admin-submissions.js';
 import { initComments, watchComments, renderComments } from '/assets/js/admin-comments.js';
@@ -146,8 +147,8 @@ let _siteSettingsCache = {};
 // Writes only the changed settings, so a second open panel cannot undo them
 async function _fbUpdateSite(updates) {
   Object.assign(_siteSettingsCache, updates);
-  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); siteChanged(copyFollows); }
-  catch(e) { _fbWriteFailed('setSetting site', e); }
+  try { await setDoc(doc(_db, DB.SETTINGS, DB.S.SITE), updates, { mergeFields: Object.keys(updates) }); siteChanged(copyFollows); return true; }
+  catch(e) { _fbWriteFailed('setSetting site', e); return false; }
 }
 
 
@@ -593,6 +594,9 @@ function applyRolePermissions() {
     else btn.classList.remove('rbac-hidden');
   });
 
+  // Another tab, if the open one is no longer allowed
+  if (document.getElementById('page-site-structure').classList.contains('active')) structureChanged();
+
   // ── 4. Redirect if on forbidden page ──────────────────────
   if (allowed !== null && _curUser) {
     const activePage = document.querySelector('.page.active');
@@ -721,7 +725,6 @@ function initDashboard() {
   refreshAuthorSelect();
   loadPageControls();
   loadAdBanners();
-  renderNavMenuEditor();
   _startInboxListener();
   watchComments(); watchSubmissions();
   // Update approval queue badge on load
@@ -747,19 +750,16 @@ const PAGE_TITLES = {
   overview:            ['نظرة عامة',              'مرحباً بك في لوحة تحكم العلوم والتقنية'],
   news:                ['إدارة الأخبار',           'إضافة وتعديل وحذف الأخبار'],
   'approval-queue':    ['قائمة الاعتماد',         'المقالات المقدمة للمراجعة والنشر'],
-  categories:          ['الأقسام والتصنيفات',      'أسماء الأقسام وترتيبها وظهورها في الموقع'],
   latest:              ['شريط أبرز العناوين',        'النصوص التي تظهر في الشريط المتحرك'],
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
-  'general-settings':  ['التفاعل مع الأخبار',      'أزرار صفحة الخبر والأخبار ذات الصلة'],
   identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، والألوان'],
   settings:            ['إعدادات النظام',           'وضع الصيانة وشاشة تسجيل الدخول'],
   account:             ['حسابي',                    'بياناتك وكلمة المرور'],
   comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
-  'footer-control':    ['إدارة الفوتر',            'تحكم كامل في عناصر الفوتر'],
   'ads-manager':       ['إدارة الإعلانات',         'تفعيل وتخصيص جميع البانرات الإعلانية'],
-  'nav-links-manager': ['روابط القائمة الرئيسية',  'إدارة روابط شريط التنقل العلوي'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
+  'site-structure':    ['هيكل الموقع',             'الأقسام والقائمة العلوية وأزرار الأخبار والفوتر'],
   'custom-sections':   ['أقسام وقوائم الصفحة الرئيسية',      'أقسام الصفحة الرئيسية وقوائمها وطريقة عرضها على الموقع'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
   inbox:               ['صندوق الرسائل',           'رسائل الزوار من نموذج تواصل معنا'],
@@ -789,12 +789,10 @@ function showPage(id, el) {
   if (id === 'approval-queue') renderApprovalQueue();
   if (id === 'subscribers') loadSubscribers();
   if (id === 'analytics' || id === 'overview') { loadAnalytics(); buildChart(); } // Fix 5: both trigger analytics
-  if (id === 'footer-control') { renderFooterColEditor('company'); renderFooterColEditor('more'); renderSocialMedia(); loadPageControls(); }
   if (id === 'ads-manager') { renderAdsManager(); renderCustomBanners(); }
-  if (id === 'nav-links-manager') renderNavMenuEditor();
   if (id === 'breaking') _showPushCount();
+  if (id === 'site-structure') { renderCats(); showStructurePart(); }
   if (id === 'custom-sections') { renderSideLists(); initAdminSections(); }
-  if (id === 'general-settings') loadInteractionToggles();
   if (id === 'comments') { loadCommentsControl(); renderComments(); }
   // The sign-in screen settings exist in the page only while «الإعدادات» is open
   const loginSlot = document.getElementById('login-screen-slot');
@@ -1692,8 +1690,11 @@ function renderCats() {
         <div class="cat-stat"><strong>${escHtml(_catCount(c.name))}</strong> خبر</div>
       </div>
       ${canEdit ? `
+      <label class="cat-menu"><span>في الفوتر</span>
+        <span class="toggle-switch"><input type="checkbox" ${c.inFooter !== false ? 'checked' : ''} onchange="setCatShown(${toNum(c.id)},'inFooter',this.checked)"><span class="toggle-slider"></span></span>
+      </label>
       <label class="cat-menu"><span>في القائمة العلوية</span>
-        <span class="toggle-switch"><input type="checkbox" ${c.inMenu !== false ? 'checked' : ''} onchange="setCatInMenu(${toNum(c.id)},this.checked)"><span class="toggle-slider"></span></span>
+        <span class="toggle-switch"><input type="checkbox" ${c.inMenu !== false ? 'checked' : ''} onchange="setCatShown(${toNum(c.id)},'inMenu',this.checked)"><span class="toggle-slider"></span></span>
       </label>
       <div class="cat-actions">
         <button class="btn-view" onclick="moveCat(${toNum(c.id)},-1)" ${i === 0 ? 'disabled' : ''} aria-label="تقديم ${escHtml(c.name)}" title="تقديم">↑</button>
@@ -1783,10 +1784,12 @@ async function moveCat(id, step) {
   if (await _saveCats(items)) showToast('تم حفظ الترتيب');
 }
 
-async function setCatInMenu(id, inMenu) {
-  const saved = await _saveCats(catsData.map(c => c.id === id ? { ...c, inMenu } : c));
+/** `where` is inMenu (the top menu) or inFooter. */
+async function setCatShown(id, where, on) {
+  const saved = await _saveCats(catsData.map(c => c.id === id ? { ...c, [where]: on } : c));
   if (!saved) { renderCats(); return; }
-  showToast(inMenu ? 'القسم ظاهر في القائمة العلوية' : 'القسم مخفي من القائمة العلوية');
+  const place = where === 'inMenu' ? 'القائمة العلوية' : 'الفوتر';
+  showToast(on ? `القسم ظاهر في ${place}` : `القسم مخفي من ${place}`);
 }
 
 async function askDeleteCat(id) {
@@ -2327,6 +2330,7 @@ initSideLists({
   news: () => newsData.filter(n => n.status === 'منشور' || n.status === 'مجدول - تم النشر' || (n.status === 'مجدول' && new Date(n.scheduledAt || NaN) <= Date.now())),
   views: () => readCounts(),
 });
+initStructure({ read: () => _siteSettingsCache || {}, save: _fbUpdateSite, control: savePageControl });
 initNotices({
   site: () => _siteSettingsCache, can: _hasPerm, stories: () => newsData, cats: _currentAllowedCats,
   submissions: () => pendingSubmissions(),
@@ -2427,8 +2431,8 @@ function loadPageControls() {
   if (tickOn) tickOn.checked = localStorage.getItem('atq_ticker_visible') !== '0';
   // Breaking toggle is on the breaking news page, not here
   // New controls
-  ['ctrl-ticker-bar','ctrl-footer','ctrl-breaking-bar-ctrl'].forEach(ctrlId => {
-    const key = { 'ctrl-ticker-bar':'site-ticker', 'ctrl-footer':'site-footer', 'ctrl-breaking-bar-ctrl':'breaking-bar-wrap' }[ctrlId];
+  ['ctrl-ticker-bar','ctrl-breaking-bar-ctrl'].forEach(ctrlId => {
+    const key = { 'ctrl-ticker-bar':'site-ticker', 'ctrl-breaking-bar-ctrl':'breaking-bar-wrap' }[ctrlId];
     const el = document.getElementById(ctrlId);
     if (el && key) el.checked = controls[key] !== false;
   });
@@ -2443,19 +2447,9 @@ function loadPageControls() {
   if (nlTEl)  nlTEl.value  = footerData.newsletter_title || '';
   if (nlSEl)  nlSEl.value  = footerData.newsletter_sub   || '';
 
-  // Footer fields — load from cache or localStorage
-  const fd = document.getElementById('ctrl-footer-desc');
-  const fc = document.getElementById('ctrl-footer-copy');
-  if (fd)  fd.value  = footerData.footer_desc      || localStorage.getItem('atq_footer_desc')      || '';
-  if (fc)  fc.value  = footerData.footer_copy      || localStorage.getItem('atq_footer_copy')      || '© ٢٠٢٥ العلوم والتقنية · جميع الحقوق محفوظة';
   // Load ad banners
   loadAdBanners();
-  // Render social media manager
-  renderSocialMedia();
-  // Render nav menu editor
-  renderNavMenuEditor();
-  // Load article interaction toggles
-  loadInteractionToggles();
+  structureChanged();
   loadPopupControls();
 }
 
@@ -2583,20 +2577,6 @@ function saveLoginScreen() {
   window._loginScrToast = setTimeout(() => showToast('تم حفظ شاشة تسجيل الدخول'), 900);
 }
 
-function saveFooterSettings() {
-  const desc      = document.getElementById('ctrl-footer-desc')?.value      || '';
-  const copy      = document.getElementById('ctrl-footer-copy')?.value      || '';
-
-  // Cache locally
-  localStorage.setItem('atq_footer_desc',      desc);
-  localStorage.setItem('atq_footer_copy',       copy);
-
-  // Push to Firebase so index.html picks it up instantly
-  _fbUpdateSite({ footer_desc: desc, footer_copy: copy });
-
-  showToast('تم حفظ إعدادات الفوتر');
-}
-
 // ─── API KEY MANAGEMENT ────────────────────────────────────────
 function _getApiKeys() {
   try { return JSON.parse(localStorage.getItem('atq_api_keys')) || []; }
@@ -2673,140 +2653,6 @@ function _updateApiStatus() {
   if (ind) ind.style.background = active ? 'var(--green)' : 'var(--text-dim)';
   if (txt) txt.textContent = active ? `مفتاح API نشط (${active.substring(0,10)}...)` : 'لم يتم تعيين مفتاح API بعد — الاستيراد غير متاح';
 }
-// ─── DYNAMIC SOCIAL MEDIA MANAGER ────────────────────────────────
-function _getSocialMedia() {
-  const SOCIAL_DEFAULTS = [
-    {name:'تويتر/X',  icon:'𝕏',  url:''},
-    {name:'لينكدإن',  icon:'in', url:''},
-    {name:'يوتيوب',   icon:'▶',  url:''},
-    {name:'إنستغرام', icon:'📷', url:''},
-    {name:'فيسبوك',   icon:'f',  url:''},
-    {name:'تيك توك',  icon:'♪',  url:''},
-  ];
-  const saved = _siteSettingsCache && _siteSettingsCache.social_media;
-  if (!saved || !saved.length) return SOCIAL_DEFAULTS;
-  // Merge: ensure new defaults (Facebook, TikTok) always present
-  const savedNames = new Set(saved.map(s => s.name));
-  const missing = SOCIAL_DEFAULTS.filter(d => !savedNames.has(d.name));
-  return [...saved, ...missing];
-}
-
-function renderSocialMedia() {
-  const list = document.getElementById('social-media-list');
-  if (!list) return;
-  const socials = _getSocialMedia();
-  list.innerHTML = socials.map((s,i) => `
-    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:8px 10px">
-      <input type="text" value="${escHtml(s.icon||'')}" oninput="updateSocialMedia(${toNum(i)},'icon',this.value)"
-        style="width:40px;text-align:center;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px;font-size:14px;color:var(--text);outline:none" placeholder="أيقونة">
-      <input type="text" value="${escHtml(s.name||'')}" oninput="updateSocialMedia(${toNum(i)},'name',this.value)"
-        style="width:90px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-size:12px;color:var(--text);font-family:inherit;outline:none" placeholder="الاسم">
-      <input type="text" value="${escHtml(s.url||'')}" oninput="updateSocialMedia(${toNum(i)},'url',this.value)"
-        style="flex:1;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-size:12px;color:var(--text);font-family:inherit;outline:none" placeholder="https://...">
-      <button onclick="deleteSocialMedia(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
-    </div>`).join('') || '<div style="font-size:12px;color:var(--text-dim);padding:8px">لا توجد حسابات. أضف بالزر أعلاه.</div>';
-}
-
-function addSocialMedia() {
-  const socials = _getSocialMedia();
-  socials.push({name:'', icon:'🔗', url:''});
-  _siteSettingsCache.social_media = socials;
-  renderSocialMedia();
-  _saveSocialMedia(socials);
-}
-function deleteSocialMedia(i) {
-  const socials = _getSocialMedia();
-  socials.splice(i,1);
-  _siteSettingsCache.social_media = socials;
-  renderSocialMedia();
-  _saveSocialMedia(socials);
-}
-function updateSocialMedia(i, field, val) {
-  const socials = _getSocialMedia();
-  if (socials[i]) socials[i][field] = val;
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.social_media = [...socials];
-  // Debounce: wait 800ms after last keystroke before saving
-  clearTimeout(window._socTimer);
-  window._socTimer = setTimeout(() => {
-    _saveSocialMedia(socials);
-    renderSocialMedia();
-  }, 800);
-}
-function _saveSocialMedia(socials) {
-  _fbUpdateSite({ social_media: socials });
-  showToast('تم حفظ حسابات التواصل');
-}
-
-// ─── DISABLE/ENABLE ALL COMMENTS ─────────────────────────────────
-// ─── STATS BAR ────────────────────────────────────────────────────
-// ─── NAV MENU EDITOR ──────────────────────────────────────────────
-const _defaultNavItems = [{ label:'الرئيسية', cat:'الكل', type:'home' }];
-
-// Sections are managed on the categories page; older saved menus still list them.
-function _getNavItems() {
-  return (_siteSettingsCache?.nav_menu || _defaultNavItems).filter(l => l.type !== 'cat');
-}
-
-function renderNavMenuEditor() {
-  const items = _getNavItems();
-  const html = items.map((item, i) => `
-    <div style="display:flex;gap:8px;align-items:center;background:var(--dark-3);border-radius:var(--radius);padding:8px 10px">
-      <span style="font-size:12px;color:var(--text-dim);min-width:20px;text-align:center">${escHtml(i+1)}</span>
-      <input type="text" value="${escHtml(item.label||'')}" onchange="updateNavItem(${toNum(i)},'label',this.value)"
-        style="flex:1;background:none;border:none;border-bottom:1px solid var(--border-dim);padding:4px 6px;font-family:inherit;font-size:13px;color:var(--text);outline:none" placeholder="اسم الرابط">
-      <select onchange="updateNavItem(${toNum(i)},'type',this.value)"
-        style="background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 6px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
-        <option value="home" ${escHtml(item.type==='home'?'selected':'')}>الرئيسية</option>
-        <option value="url"  ${escHtml(item.type==='url'?'selected':'')}>رابط خارجي</option>
-        <option value="allnews" ${escHtml(item.type==='allnews'?'selected':'')}>كل الأخبار</option>
-      </select>
-      <input type="text" value="${escHtml(item.cat||item.url||'')}" onchange="updateNavItem(${toNum(i)},'cat',this.value)"
-        style="width:130px;background:none;border:1px solid var(--border-dim);border-radius:var(--radius);padding:4px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none" placeholder="https://" ${item.type==='url'?'':'hidden'}>
-      <button onclick="deleteNavItem(${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
-    </div>`).join('') || '<div style="color:var(--text-dim);font-size:13px;padding:8px">لا توجد روابط — أضف بالزر أعلاه.</div>';
-  // Render into both legacy and new identity-page containers
-  const editor = document.getElementById('nav-menu-editor');
-  if (editor) editor.innerHTML = html;
-  const idNav = document.getElementById('id-nav-menu-list');
-  if (idNav) idNav.innerHTML = html;
-}
-// Alias used when the identity page opens
-function addNavMenuItem() {
-  const items = _getNavItems();
-  items.push({label:'رابط جديد', cat:'', type:'url'});
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.nav_menu = items;
-  renderNavMenuEditor();
-}
-function deleteNavItem(i) {
-  const items = _getNavItems();
-  items.splice(i,1);
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.nav_menu = items;
-  renderNavMenuEditor();
-}
-function updateNavItem(i, field, val) {
-  const items = _getNavItems();
-  if (items[i]) items[i][field] = val;
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.nav_menu = items;
-  if (field === 'type') renderNavMenuEditor(); // only outside links need an address
-}
-function saveNavMenu() {
-  const items = _getNavItems();
-  _fbUpdateSite({ nav_menu: items });
-  showToast('تم حفظ القائمة — ستظهر على الموقع فوراً');
-}
-function resetNavMenu() {
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.nav_menu = _defaultNavItems.map(l => ({ ...l }));
-  _fbUpdateSite({ nav_menu: _defaultNavItems });
-  renderNavMenuEditor();
-  showToast('تم إعادة ضبط القائمة');
-}
-
-
 // ─── IDENTITY SETTINGS (logo + brand name) ─────────────────────────
 const _IDENTITY_DEFAULTS = { logoIcon: 'ت', brandName: 'العلوم والتقنية', logoImage: '/assets/img/logo.svg' };
 
@@ -3443,160 +3289,6 @@ function exportSubscribers() {
 }
 
 
-// ─── FOOTER COLUMN EDITOR ─────────────────────────────────────────
-const _defaultFooterCompany = [
-  {id:1, label:'من نحن',           icon:'',  url:'', active:true, content:''},
-  {id:2, label:'فريق التحرير',     icon:'',  url:'', active:true, content:''},
-  {id:6, label:'سياسة التحرير',    icon:'',  url:'', active:true, content:''},
-  {id:7, label:'التصحيحات',        icon:'',  url:'', active:true, content:''},
-  {id:3, label:'أعلن معنا',        icon:'',  url:'', active:true, content:''},
-  {id:4, label:'سياسة الخصوصية',  icon:'',  url:'', active:true, content:''},
-  {id:5, label:'تواصل معنا',       icon:'',  url:'', active:true},
-];
-const _defaultFooterMore = [
-  {id:1, label:'النشرة البريدية',  icon:'📧', url:'', active:true},
-  {id:2, label:'خلاصة RSS',        icon:'📡', url:'/rss.xml', active:true},
-  {id:3, label:'خريطة الموقع',     icon:'🗺️', url:'/sitemap.xml', active:true},
-  {id:4, label:'شروط الاستخدام',   icon:'📋', url:'', active:true},
-  {id:5, label:'سياسة الكوكيز',    icon:'🍪', url:'', active:true},
-  {id:6, label:'إمكانية الوصول',   icon:'♿', url:'', active:true},
-];
-
-function _getFooterCol(col) {
-  if (col === 'company') return _siteSettingsCache.footer_company || JSON.parse(JSON.stringify(_defaultFooterCompany));
-  return _siteSettingsCache.footer_more || JSON.parse(JSON.stringify(_defaultFooterMore));
-}
-
-function renderFooterColEditor(col) {
-  const editorId = col === 'company' ? 'footer-company-editor' : 'footer-more-editor';
-  const el = document.getElementById(editorId);
-  if (!el) return;
-  const items = _getFooterCol(col);
-  el.innerHTML = items.map((item, i) => `
-    <details style="background:var(--dark-3);border-radius:var(--radius);margin-bottom:6px;border:1px solid var(--border-dim)">
-      <summary style="padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none;user-select:none">
-        <label class="toggle-switch" style="flex-shrink:0" onclick="event.stopPropagation()">
-          <input type="checkbox" ${escHtml(item.active!==false?'checked':'')} onchange="updateFooterLink('${escJs(col)}',${toNum(i)},'active',this.checked)">
-          <span class="toggle-slider"></span>
-        </label>
-        <span style="font-size:16px">${escHtml(item.icon||'🔗')}</span>
-        <span style="flex:1;font-size:13px;font-weight:600;color:var(--text)">${escHtml(item.label||'رابط')}</span>
-        <span style="font-size:12px;color:var(--text-dim)">تفاصيل ▾</span>
-        <button onclick="event.stopPropagation();deleteFooterLink('${escJs(col)}',${toNum(i)})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
-      </summary>
-      <div style="padding:12px;border-top:1px solid var(--border-dim);display:flex;flex-direction:column;gap:10px">
-        <div style="display:grid;grid-template-columns:60px 1fr 1fr;gap:8px">
-          <div>
-            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">أيقونة</div>
-            <input type="text" value="${escHtml(item.icon||'')}" placeholder="🔗" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'icon',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px;text-align:center;font-size:16px;color:var(--text);outline:none">
-          </div>
-          <div>
-            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">الاسم *</div>
-            <input type="text" value="${escHtml(item.label||'')}" placeholder="اسم الرابط" oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'label',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 8px;font-family:inherit;font-size:13px;color:var(--text);outline:none">
-          </div>
-          <div>
-            <div style="font-size:12px;color:var(--text-dim);margin-bottom:3px">رابط خارجي (اختياري)</div>
-            <input type="text" value="${escHtml(item.url||'')}" placeholder="https://..." oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'url',this.value)"
-              style="width:100%;background:var(--dark-4);border:1px solid var(--border-dim);border-radius:var(--radius);padding:5px 8px;font-family:inherit;font-size:12px;color:var(--text);outline:none">
-          </div>
-        </div>
-        <div>
-          <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">محتوى الصفحة. اتركه فارغاً ليظهر النص الجاهز للصفحات المعروفة مثل «من نحن» و«سياسة الخصوصية»</div>
-          <!-- Mini RTE toolbar -->
-          <div style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 8px 0 0;padding:6px 8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="rte-btn" title="عريض" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'bold')"><b>B</b></button>
-            <button type="button" class="rte-btn" title="مائل" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'italic')"><i>I</i></button>
-            <button type="button" class="rte-btn" title="تسطير" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'underline')"><u>U</u></button>
-            <div style="width:1px;height:18px;background:var(--border-dim);margin:0 3px"></div>
-            <select class="rte-select" title="حجم الخط" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'fontSize',this.value);this.value=''">
-              <option value="">حجم</option>
-              <option value="1">صغير جداً</option><option value="2">صغير</option>
-              <option value="3">عادي</option><option value="4">كبير</option>
-              <option value="5">كبير جداً</option><option value="6">ضخم</option>
-            </select>
-            <select class="rte-select" title="نوع الخط" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'fontName',this.value);this.value=''">
-              <option value="">نوع الخط</option>
-              <option value="Tajawal">Tajawal</option>
-              <option value="Cairo">Cairo</option>
-              <option value="Amiri">Amiri</option>
-              <option value="Noto Kufi Arabic">Kufi</option>
-              <option value="Arial">Arial</option>
-              <option value="Georgia">Georgia</option>
-            </select>
-            <select class="rte-select" title="لون النص" onchange="footerRteCmd('${escJs(col)}',${toNum(i)},'foreColor',this.value);this.value=''">
-              <option value="">لون</option>
-              <option value="#F0EDE6">أبيض</option><option value="#C9A84C">ذهبي</option>
-              <option value="#4A9EFF">أزرق</option><option value="#3DDC84">أخضر</option>
-              <option value="#FF5252">أحمر</option><option value="#A078FF">بنفسجي</option>
-              <option value="#FF9A3C">برتقالي</option>
-            </select>
-            <div style="width:1px;height:18px;background:var(--border-dim);margin:0 3px"></div>
-            <button type="button" class="rte-btn" title="قائمة نقطية" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'insertUnorderedList')">≡</button>
-            <button type="button" class="rte-btn" title="قائمة مرقمة" onclick="footerRteCmd('${escJs(col)}',${toNum(i)},'insertOrderedList')">1.</button>
-          </div>
-          <div contenteditable="true"
-            id="footer-content-${escHtml(col)}-${escHtml(i)}"
-            oninput="updateFooterLink('${escJs(col)}',${toNum(i)},'content',this.innerHTML)"
-            style="width:100%;min-height:100px;background:var(--dark-4);border:1px solid var(--border-dim);border-top:none;border-radius:0 0 8px 8px;padding:10px;font-family:inherit;font-size:13px;color:var(--text);outline:none;direction:rtl;line-height:1.6">${cleanHtml(item.content||'')}</div>
-        </div>
-        <button onclick="saveFooterCol('${escJs(col)}')" class="btn-primary" style="font-size:12px;align-self:flex-end">حفظ</button>
-      </div>
-    </details>`).join('');
-}
-
-function addFooterLink(col) {
-  const items = _getFooterCol(col);
-  items.push({id: Date.now(), label:'رابط جديد', icon:'', url:'', active:true});
-  _cacheFooterCol(col, items);
-  renderFooterColEditor(col);
-}
-function deleteFooterLink(col, i) {
-  const items = _getFooterCol(col);
-  items.splice(i, 1);
-  _cacheFooterCol(col, items);
-  renderFooterColEditor(col);
-}
-function updateFooterLink(col, i, field, val) {
-  const items = _getFooterCol(col);
-  if (items[i]) items[i][field] = val;
-  _cacheFooterCol(col, items);
-  // Auto-save immediately for toggles (no need to click save button)
-  if (field === 'active') {
-    const key = col === 'company' ? 'footer_company' : 'footer_more';
-    _fbUpdateSite({[key]: items});
-    showToast(val ? 'تم تفعيل الرابط' : 'تم إيقاف الرابط');
-    return;
-  }
-  // Debounce auto-save for text inputs (icon/label/url/content/descStyle) so user doesn't need to click save
-  if (!window._footerSaveTimer) window._footerSaveTimer = {};
-  clearTimeout(window._footerSaveTimer[col]);
-  window._footerSaveTimer[col] = setTimeout(() => {
-    const key = col === 'company' ? 'footer_company' : 'footer_more';
-    _fbUpdateSite({[key]: items});
-  }, 800);
-}
-function _cacheFooterCol(col, items) {
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache[col === 'company' ? 'footer_company' : 'footer_more'] = items;
-}
-function footerRteCmd(col, i, cmd, val) {
-  const editor = document.getElementById('footer-content-' + col + '-' + i);
-  if (!editor) return;
-  editor.focus();
-  try { document.execCommand(cmd, false, val || null); } catch(_) {}
-  // Persist the new content
-  updateFooterLink(col, i, 'content', editor.innerHTML);
-}
-function saveFooterCol(col) {
-  const items = _getFooterCol(col);
-  const key   = col === 'company' ? 'footer_company' : 'footer_more';
-  _fbUpdateSite({[key]: items});
-  showToast('تم حفظ الروابط');
-}
-
-
 // ─── ADS MANAGER ──────────────────────────────────────────────────
 const ADS_CONFIG = [
   {slot:'top',     label:'📢 بانر أعلى الأخبار الرئيسية',  desc:'يظهر فوق الخبر الرئيسي'},
@@ -3709,112 +3401,6 @@ function loadCommentsControl() {
   if (el) el.checked = !(_siteSettingsCache && _siteSettingsCache.comments_enabled === false);
 }
 window.loadCommentsControl = loadCommentsControl;
-
-// ─── ARTICLE INTERACTIONS (like/share/facebook/...) ────────────────
-const _INTERACTION_KEYS = ['share','facebook','twitter','whatsapp','copy','print','bookmark','like','related'];
-const _INTERACTION_DEFAULTS = {
-  share:    { label: 'مشاركة',    desc: 'زر مشاركة عام (قائمة النظام)' },
-  facebook: { label: '📘 Facebook',  desc: 'مشاركة على فيسبوك' },
-  twitter:  { label: '𝕏 X',         desc: 'مشاركة على X (تويتر)' },
-  whatsapp: { label: '💬 WhatsApp',  desc: 'مشاركة على واتساب' },
-  copy:     { label: 'نسخ الرابط', desc: 'نسخ رابط الخبر' },
-  print:    { label: 'طباعة',     desc: 'طباعة المقال' },
-  bookmark: { label: 'حفظ',       desc: 'حفظ للقراءة لاحقاً' },
-  like:     { label: 'إعجاب',     desc: 'زر الإعجاب مع العداد' },
-  related:  { label: 'أخبار ذات صلة', desc: 'قائمة الأخبار بجانب المقال، وأسفله على الهاتف' },
-};
-
-function _renderInteractionsEditor() {
-  const host = document.getElementById('interactions-editor');
-  if (!host) return;
-  const s      = (_siteSettingsCache && _siteSettingsCache.interactions) || {};
-  const labels = (_siteSettingsCache && _siteSettingsCache.interaction_labels) || {};
-  // The `related` key is a section toggle with its own count, rendered below, not here
-  const buttonKeys = _INTERACTION_KEYS.filter(k => k !== 'related');
-  host.innerHTML = buttonKeys.map(k => {
-    const def = _INTERACTION_DEFAULTS[k];
-    const active = (s[k] !== false);
-    const customLabel = (labels[k] != null ? labels[k] : def.label);
-    return `
-    <div style="display:grid;grid-template-columns:auto 1fr 1.5fr;gap:10px;align-items:center;background:var(--dark-3);padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border-dim)">
-      <label class="toggle-switch" style="position:relative;display:inline-block;width:44px;height:22px;flex-shrink:0;cursor:pointer">
-        <input type="checkbox" ${escHtml(active?'checked':'')} onchange="updateInteractionToggle('${escJs(k)}', this.checked)" style="opacity:0;width:0;height:0">
-        <span style="position:absolute;cursor:pointer;inset:0;background:${escHtml(active?'var(--green)':'var(--dark-4)')};border-radius:22px;transition:.3s">
-          <span style="position:absolute;height:16px;width:16px;right:${escHtml(active?'22px':'3px')};bottom:3px;background:white;border-radius:50%;transition:.3s"></span>
-        </span>
-      </label>
-      <div style="font-size:12px;color:var(--text-dim)">${escHtml(def.desc)}</div>
-      <input class="form-input" style="font-size:13px;padding:6px 10px" placeholder="${escHtml(def.label)}" value="${escHtml(customLabel||'')}" oninput="updateInteractionLabel('${escJs(k)}', this.value)">
-    </div>`;
-  }).join('');
-}
-
-function updateInteractionToggle(key, enabled) {
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  if (!_siteSettingsCache.interactions) _siteSettingsCache.interactions = {};
-  _siteSettingsCache.interactions[key] = !!enabled;
-  _fbUpdateSite({ interactions: _siteSettingsCache.interactions });
-  _renderInteractionsEditor(); // refresh to update switch color
-  clearTimeout(window._intTogToast);
-  window._intTogToast = setTimeout(() => showToast('تم الحفظ'), 400);
-}
-
-function updateInteractionLabel(key, val) {
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  if (!_siteSettingsCache.interaction_labels) _siteSettingsCache.interaction_labels = {};
-  _siteSettingsCache.interaction_labels[key] = val;
-  clearTimeout(window._intLabelTimer);
-  window._intLabelTimer = setTimeout(() => {
-    _fbUpdateSite({ interaction_labels: _siteSettingsCache.interaction_labels });
-    showToast('تم الحفظ');
-  }, 700);
-}
-
-function saveInteractionToggles() {
-  // Also called when the related-count input or related-toggle checkbox changes.
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  if (!_siteSettingsCache.interactions) _siteSettingsCache.interactions = {};
-  const relEl = document.getElementById('ctrl-int-related');
-  if (relEl) _siteSettingsCache.interactions.related = !!relEl.checked;
-  const countEl = document.getElementById('ctrl-related-count');
-  const countV  = Number(countEl?.value) || 8;
-  _fbUpdateSite({
-    interactions: _siteSettingsCache.interactions,
-    related_count: Math.max(1, Math.min(20, countV)),
-  });
-  clearTimeout(window._intTogToast);
-  window._intTogToast = setTimeout(() => showToast('تم الحفظ'), 500);
-}
-
-function loadInteractionToggles() {
-  _renderInteractionsEditor();
-  const s = (_siteSettingsCache && _siteSettingsCache.interactions) || {};
-  const relEl = document.getElementById('ctrl-int-related');
-  if (relEl) relEl.checked = (s.related !== false);
-  const countEl = document.getElementById('ctrl-related-count');
-  if (countEl) countEl.value = (_siteSettingsCache && _siteSettingsCache.related_count) || 8;
-}
-
-function restoreInteractionDefaults() {
-  if (!confirm('هل تريد إعادة ضبط كل أزرار التفاعل إلى القيم الافتراضية؟')) return;
-  if (!_siteSettingsCache) _siteSettingsCache = {};
-  _siteSettingsCache.interactions       = {};
-  _siteSettingsCache.interaction_labels = {};
-  _siteSettingsCache.related_count      = 8;
-  _fbUpdateSite({
-    interactions:       {},
-    interaction_labels: {},
-    related_count:      8,
-  });
-  loadInteractionToggles();
-  showToast('تم إعادة الضبط');
-}
-
-window.saveInteractionToggles     = saveInteractionToggles;
-window.loadInteractionToggles     = loadInteractionToggles;
-window.updateInteractionToggle    = updateInteractionToggle;
-window.updateInteractionLabel     = updateInteractionLabel;
-window.restoreInteractionDefaults = restoreInteractionDefaults;
 
 function saveAdBanner(slot) {
   const active   = document.getElementById('ad-' + slot + '-active')?.checked || false;
@@ -4384,15 +3970,6 @@ window.deleteApiKey          = deleteApiKey;
 window.updateApiKey          = updateApiKey;
 window.setActiveApiKey       = setActiveApiKey;
 window.refreshCatDropdowns   = refreshCatDropdowns;
-window.addSocialMedia        = addSocialMedia;
-window.deleteSocialMedia     = deleteSocialMedia;
-window.updateSocialMedia     = updateSocialMedia;
-window.renderSocialMedia     = renderSocialMedia;
-window.renderFooterColEditor = renderFooterColEditor;
-window.addFooterLink         = addFooterLink;
-window.deleteFooterLink      = deleteFooterLink;
-window.updateFooterLink      = updateFooterLink;
-window.saveFooterCol         = saveFooterCol;
 window.renderAdsManager      = renderAdsManager;
 window.loadSubscribers       = loadSubscribers;
 window.loadAnalytics         = loadAnalytics;
@@ -4404,12 +3981,6 @@ window.toggleSubSelect       = toggleSubSelect;
 window.filterSubscribers     = filterSubscribers;
 window.deleteSubscriber      = deleteSubscriber;
 window.exportSubscribers     = exportSubscribers;
-window.addNavMenuItem        = addNavMenuItem;
-window.deleteNavItem         = deleteNavItem;
-window.updateNavItem         = updateNavItem;
-window.saveNavMenu           = saveNavMenu;
-window.resetNavMenu          = resetNavMenu;
-window.renderNavMenuEditor   = renderNavMenuEditor;
 window.loadAdBanners         = loadAdBanners;
 window.addCustomBanner       = addCustomBanner;
 window.updateCustomBanner    = updateCustomBanner;
@@ -4417,7 +3988,6 @@ window.deleteCustomBanner    = deleteCustomBanner;
 window.renderCustomBanners   = renderCustomBanners;
 window.showNewsSubTab        = showNewsSubTab;
 window.toggleNewsComments    = toggleNewsComments;
-window.saveFooterSettings  = saveFooterSettings;
 window.addNewsToBreaking = addNewsToBreaking;
 window.addNewsToLatest = addNewsToLatest;
 window.addToBreakingById = addToBreakingById;
@@ -4429,7 +3999,7 @@ window.doLogout = doLogout;
 window.editBreaking = editBreaking;
 window.editCat = editCat;
 window.moveCat = moveCat;
-window.setCatInMenu = setCatInMenu;
+window.setCatShown = setCatShown;
 window.askDeleteCat = askDeleteCat;
 window.editLatest = editLatest;
 window.editNews = editNews;
@@ -4468,10 +4038,7 @@ window.updateTickerSpeed = updateTickerSpeed;
 // or inline onclick/oninput/onchange handlers will throw ReferenceError silently.
 window.resetNewsForm         = resetNewsForm;
 window.resetCatModal         = resetCatModal;
-window.footerRteCmd          = footerRteCmd;
 window.applyRolePermissions  = applyRolePermissions;
-window._getSocialMedia       = _getSocialMedia;
-window._saveSocialMedia      = _saveSocialMedia;
 window._currentAllowedCats   = _currentAllowedCats;
 // Expose new RBAC helpers
 window._hasPerm              = _hasPerm;
@@ -4494,11 +4061,7 @@ window.restoreIdentityDefaults = restoreIdentityDefaults;
 window.uploadLogoImage         = uploadLogoImage;
 window.removeLogoImage         = removeLogoImage;
 // Footer-column helpers (already exposed above but making sure)
-if (!window.updateFooterLink) window.updateFooterLink = updateFooterLink;
-if (!window.addFooterLink)    window.addFooterLink    = addFooterLink;
-if (!window.deleteFooterLink) window.deleteFooterLink = deleteFooterLink;
-if (!window.saveFooterCol)    window.saveFooterCol    = saveFooterCol;
-
+if (!window.updateFooterLink) if (!window.addFooterLink)    if (!window.deleteFooterLink) if (!window.saveFooterCol)    
 
 
 // ── Members added or removed in the members page, open in another tab ──
