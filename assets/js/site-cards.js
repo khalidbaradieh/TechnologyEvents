@@ -65,7 +65,7 @@ export const searchUrl = text => `/search?q=${encodeURIComponent(text)}`;
 
 export const photoOf = n => n.thumbnail || defaultPhoto(siteCats(), n.cat, n.id);
 // How wide a photo is shown, for each kind of card.
-const SIZES = { row: '(max-width: 768px) 124px, 210px', a: '(max-width: 1024px) 100vw, 60vw', b: '200px',
+const SIZES = { row: '(max-width: 768px) 160px, 200px', a: '(max-width: 1024px) 100vw, 60vw', b: '200px',
   lead: '(max-width: 900px) 100vw, 1176px', article: '(max-width: 900px) 100vw, 824px', card: '(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px' };
 /** The photo of a story. If its own photo fails to load, the section's picture takes its place (site-ui.js). */
 export function photoImg(n, kind = 'card') {

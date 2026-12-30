@@ -163,10 +163,10 @@ a.lead:hover h1, .story a:hover h3 { color: var(--hover); }
 .lead:has(img) { position: relative; grid-template-columns: 1fr; }
 .lead:has(img) img { position: absolute; inset: 0; height: 100%; max-height: none; }
 .lead:has(img) .lead-text { position: relative; align-self: end; padding: 130px 40px 34px;
-  background: linear-gradient(to top, rgba(3,28,31,.95), rgba(3,28,31,.74) calc(100% - 130px), rgba(3,28,31,0)); }
+  background: linear-gradient(to top, color-mix(in srgb, var(--photo-shade) 95%, transparent), color-mix(in srgb, var(--photo-shade) 78%, transparent) calc(100% - 130px), transparent); }
 .lead:has(img) :is(h1, .lead-excerpt, .cat, .ago) { color: #fff; }
 .lead:has(img) :is(h1, .lead-excerpt) { max-width: 780px; }
-a.lead:has(img):hover h1 { color: #9FE0D3; }
+a.lead:has(img):hover h1 { color: var(--mint); }
 .lead.skeleton { animation: wait 1.4s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .55; } }
 .is-loading .latest-head, .is-loading .topics, .is-loading .more-title, .is-loading .more-row { visibility: hidden; }
@@ -202,10 +202,11 @@ a.lead:has(img):hover h1 { color: #9FE0D3; }
 .story-r img { height: 215px; }
 .story-r.no-photo a { height: 100%; background: var(--dark-3); padding: 24px 26px 28px; }
 .story-r .story-excerpt { -webkit-line-clamp: 4; }
-.story-r .story-cat, .story-row .story-cat, .lead .story-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.story-r .story-cat, .story-row .story-cat, .lead .story-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
+.story-cat .cat:not(:empty) + .ago::before { content: '·'; margin-inline-end: 7px; font-weight: 700; }
 .story-cat .cat { font-weight: 600; color: var(--brand); }
 .story-cat .ago { font-weight: 400; color: var(--text-dim); }
-.story-cat .urgent { margin: 0; }
+.story-cat .urgent { margin: 0; margin-inline-end: 5px; }
 
 /* ─── MORE NEWS ─── */
 .home-side { display: grid; gap: 40px; align-content: start; }
@@ -241,18 +242,20 @@ body.is-routing main { visibility: hidden; }
 .more-layout { margin-top: 52px; }
 .more-title { margin-bottom: 24px; }
 .story-rows { display: grid; gap: 28px; }
-.story-row a { --row-h: 136px; display: grid; grid-template-columns: 220px 1fr; gap: 30px; align-items: start; }
+/* A line between stories, so a photo is never taken for the title above or below it. */
+.story-rows:not(.article-related *) { gap: 0; }
+.story-rows:not(.article-related *) .story-row { padding-block: 14px; border-top: 1px solid var(--border-dim); }
+.story-rows:not(.article-related *) .story-row:first-child { padding-top: 0; border-top: 0; }
+.story-row a { --row-h: 104px; display: grid; grid-template-columns: 176px 1fr; gap: 26px; align-items: start; }
 .story-row .story-text { box-sizing: border-box; padding-block: 4px 6px; }
 .story-row img, .row-tile { box-sizing: border-box; width: 100%; height: var(--row-h); margin: 0; }
-/* With a mouse, the highlight is exactly as tall as the photo: the text sets the height and the photo fills it. */
-@media (min-width: 901px) {
-  .story-rows:not(.article-related *) .story-row a { align-items: stretch; }
-  .story-rows:not(.article-related *) .story-text { min-height: var(--row-h); }
-  .story-rows:not(.article-related *) :is(img, .row-tile) { height: 0; min-height: 100%; }
-}
+/* The photo is exactly as tall as its text (and the highlight under the mouse): the text sets the height and the photo fills it. */
+.story-rows:not(.article-related *) .story-row a { align-items: stretch; }
+.story-rows:not(.article-related *) .story-text { min-height: var(--row-h); }
+.story-rows:not(.article-related *) :is(img, .row-tile) { height: 0; min-height: 100%; }
 .row-tile { display: grid; place-items: center; text-align: center; padding: 12px; background: var(--lead); color: var(--brand); font: 600 18px/1.6 var(--font-head); }
-.story-row h3 { font-size: 24px; margin-top: 0; }
-.more-layout .story-row h3 { font-size: 21px; }
+.story-row h3 { font-size: 21px; margin-top: 0; }
+.more-layout .story-row h3 { font-size: 19px; }
 .story-row .story-date { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 16px; font-weight: 500; }
 .story-row .urgent { font-size: 15px; }
 
@@ -507,7 +510,7 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .lead { grid-template-columns: 1fr; margin-inline: -18px; min-height: min(var(--hero-height, 500px), 400px); }
   .lead-text { padding: 22px 18px 30px; }
   .lead:has(img) .lead-text { padding: 100px 18px 22px;
-    background: linear-gradient(to top, rgba(3,28,31,.95), rgba(3,28,31,.74) calc(100% - 100px), rgba(3,28,31,0)); }
+    background: linear-gradient(to top, color-mix(in srgb, var(--photo-shade) 95%, transparent), color-mix(in srgb, var(--photo-shade) 78%, transparent) calc(100% - 100px), transparent); }
   .lead h1, .lead:has(img) h1 { font-size: clamp(23px, 6.7vw, 26px); } /* the largest title on the page */
   .lead:has(img) .story-cat { font-size: 13px; margin-bottom: 6px; }
   .lead:has(img) .lead-excerpt { margin-top: 10px; font-size: 15px; line-height: 1.7; -webkit-line-clamp: 2; }
@@ -526,12 +529,14 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .more-layout { margin-top: 36px; }
   .more-title { margin-bottom: 18px; }
   .story-rows { gap: 20px; }
-  .story-row a { --row-h: 88px; grid-template-columns: 124px 1fr; gap: 14px; }
+  .story-rows:not(.article-related *) .story-row { padding-block: 12px; }
+  .story-row a { --row-h: 80px; grid-template-columns: clamp(88px, 28.7vw, 112px) 1fr; gap: 12px; }
+  .story-rows:not(.article-related *) .story-text { padding-block: 0; }
   .row-tile { font-size: 15px; padding: 8px; }
-  .story-row h3 { font-size: 17px; }
-  .more-layout .story-row h3 { font-size: 16px; }
+  .story-row h3, .more-layout .story-row h3 { font-size: 15px; line-height: 1.55; }
   .story-row .story-date { font-size: 14px; }
-  .story-row .story-cat { font-size: 13px; gap: 0 12px; }
+  .story-row .story-cat { font-size: 12px; flex-wrap: nowrap; white-space: nowrap; }
+  .story-row .cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .day-title { font-size: 25px; }
   .day-top.alone .story-a a, .story-grid { grid-template-columns: 1fr; }
   .day-top.alone .story-a a { gap: 0; }

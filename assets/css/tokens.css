@@ -10,6 +10,7 @@
   --font-body: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
   --petrol: #063B3F;            /* bands that stay petrol in both themes */
   --mint: #D9EFEA;
+  --photo-shade: color-mix(in srgb, var(--petrol) 70%, #000); /* behind white text on a photo; follows the theme colour */
   --radius: 4px;
 
   /* Dark theme. --dark … --dark-5 are surfaces, from the page upwards. */
