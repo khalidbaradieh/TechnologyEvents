@@ -393,7 +393,7 @@ function openUserModal(userId) {
   updateAvatarPreview();
   buildRoleSelector();
   buildCatsList([]);
-  buildPermsList([], false, [], []);
+  buildPermsList([], false);
   document.getElementById('user-modal').classList.add('open');
 }
 window.openUserModal = openUserModal;
@@ -414,7 +414,7 @@ function editUser(id) {
   buildCatsList(u.allowedCats || []);
   const hasCustom = Array.isArray(u.customPerms);
   document.getElementById('u-use-custom-perms').checked = hasCustom;
-  buildPermsList(u.customPerms || [], hasCustom, u.addPerms || [], u.denyPerms || []);
+  buildPermsList(u.customPerms || [], hasCustom);
   document.getElementById('user-modal').classList.add('open');
 }
 window.editUser = editUser;
@@ -471,12 +471,8 @@ function buildCatsList(selected) {
     </label>`).join('') || '<span style="font-size:12px;color:var(--text-dim)">لا توجد أقسام</span>';
 }
 
-function buildPermsList(selected, enabled, addSelected, denySelected) {
-  addSelected  = addSelected  || [];
-  denySelected = denySelected || [];
+function buildPermsList(selected, enabled) {
   const set     = new Set(selected);
-  const addSet  = new Set(addSelected);
-  const denySet = new Set(denySelected);
   const grps    = [...new Set(PERMISSIONS.map(p => p.group))];
 
   // Helper: render one permission row with optional manage_roles lock
@@ -500,36 +496,6 @@ function buildPermsList(selected, enabled, addSelected, denySelected) {
   document.getElementById('u-perms-list').innerHTML = html;
   const btns = document.getElementById('perm-select-btns');
   if (btns) btns.style.display = enabled ? 'flex' : 'none';
-
-  // ── addPerms panel ────────────────────────────────────────────
-  const addEl = document.getElementById('u-add-perms-list');
-  if (addEl) {
-    let addHtml = '';
-    grps.forEach(g => {
-      addHtml += `<div class="section-label" style="grid-column:1/-1;font-size:12px;color:var(--green)">${escHtml(g)}</div>`;
-      PERMISSIONS.filter(p => p.group === g).forEach(p => {
-        addHtml += _permRow(p, 'perm-add-cb', addSet.has(p.id), true, 'var(--green)');
-      });
-    });
-    addEl.innerHTML = addHtml;
-  }
-
-  // ── denyPerms panel ───────────────────────────────────────────
-  const denyEl = document.getElementById('u-deny-perms-list');
-  if (denyEl) {
-    let denyHtml = '';
-    grps.forEach(g => {
-      denyHtml += `<div class="section-label" style="grid-column:1/-1;font-size:12px;color:var(--red)">${escHtml(g)}</div>`;
-      PERMISSIONS.filter(p => p.group === g).forEach(p => {
-        // manage_roles: non-managers CAN deny it (denying is always safe); only granting is restricted
-        denyHtml += `<label class="check-row">
-          <input type="checkbox" class="perm-deny-cb" value="${escHtml(p.id)}" ${escHtml(denySet.has(p.id) ? 'checked' : '')} style="accent-color:var(--red)">
-          <span style="font-size:12px">${escHtml(p.icon)} ${escHtml(p.label)}</span>
-        </label>`;
-      });
-    });
-    denyEl.innerHTML = denyHtml;
-  }
 }
 
 window.togglePermOverride = function() {
@@ -587,9 +553,10 @@ async function saveUser() {
     ? Array.from(document.querySelectorAll('.perm-custom-cb:checked')).map(c => c.value)
     : null;
 
-  // addPerms and denyPerms
-  let addPerms  = Array.from(document.querySelectorAll('.perm-add-cb:checked')).map(c => c.value);
-  const denyPerms = Array.from(document.querySelectorAll('.perm-deny-cb:checked')).map(c => c.value);
+  // Permissions added to or taken from this member alone have no fields here: they stay as they were
+  const before = users.find(u => u.id == eid);
+  let addPerms = before?.addPerms || [];
+  const denyPerms = before?.denyPerms || [];
 
   // Security: strip manage_roles from any perm list if editor is not manager
   if (customPerms) customPerms = _sanitizePerms(customPerms);

@@ -34,15 +34,17 @@ export const PERMISSIONS = [
   // ── هيكل الموقع: one permission a tab ─────────────────────────
   { id: 'manage_cats',         label: 'الأقسام والتصنيفات',      group: 'هيكل الموقع', icon: '📂' },
   { id: 'manage_nav',          label: 'القائمة العلوية',         group: 'هيكل الموقع', icon: '🔗' },
+  { id: 'manage_design',       label: 'تصميم الصفحة الرئيسية',   group: 'هيكل الموقع', icon: '📐' },
   { id: 'manage_interactions', label: 'التفاعل مع الأخبار',      group: 'هيكل الموقع', icon: '👍' },
   { id: 'manage_footer',       label: 'الفوتر والنشرة البريدية',  group: 'هيكل الموقع', icon: '📎' },
+  { id: 'manage_general',      label: 'إعدادات عامة',            group: 'هيكل الموقع', icon: '🎛️' },
   // ── الإعلانات والرسائل، أشرطة الأخبار: one permission a tab ────
   { id: 'manage_ads',        label: 'الإعلانات',                 group: 'الإعلانات والرسائل', icon: '📣' },
   { id: 'manage_homepage',   label: 'الرسالة المنبثقة',          group: 'الإعلانات والرسائل', icon: '🪧' }, // the id is older than the name
   { id: 'manage_ticker',     label: 'شريط أبرز العناوين',        group: 'أشرطة الأخبار', icon: '🗞️' },
   { id: 'manage_breaking',   label: 'شريط الأخبار العاجلة',      group: 'أشرطة الأخبار', icon: '⚡' },
-  // ── إعدادات النظام: the first two tabs, and the other three ──────
-  { id: 'manage_identity',   label: 'الهوية والإعدادات العامة',  group: 'إعدادات النظام', icon: '🎨' },
+  // ── إعدادات النظام: the first tab, and the other three ──────────
+  { id: 'manage_identity',   label: 'الهوية والألوان',           group: 'إعدادات النظام', icon: '🎨' },
   { id: 'system_settings',   label: 'Google والصيانة وشاشة الدخول', group: 'إعدادات النظام', icon: '⚙️' },
   // ── صندوق الوارد ──────────────────────────────────────────────
   { id: 'manage_inbox',      label: 'قراءة صندوق الوارد',        group: 'صندوق الوارد', icon: '✉️' },
@@ -61,10 +63,10 @@ export const PERMISSIONS = [
 
 // Raised when a permission is added or removed. The members page then brings
 // saved roles up to date once (upgradeRoles), so none is left behind.
-export const CATALOG_VERSION = 5;
+export const CATALOG_VERSION = 6;
 const ADDED = { 2: ['manage_comments'], 3: ['assign_articles'], 4: ['reply_inbox', 'delete_inbox', 'view_notices'] };
 // Taken out of a wider permission: whoever had that one keeps this part of it.
-const SPLIT = { 5: { manage_footer: 'manage_identity', manage_interactions: 'manage_homepage' } };
+const SPLIT = { 5: { manage_footer: 'manage_identity', manage_interactions: 'manage_homepage' }, 6: { manage_design: 'manage_identity', manage_general: 'manage_identity' } };
 
 /** A saved list of permissions with the split ones added beside the permission they came from. */
 export function upgradePerms(perms, from = 1) {
@@ -103,7 +105,7 @@ export const DEFAULT_ROLES = [
       'publish_articles', 'approve_articles', 'review_articles', 'assign_articles', 'schedule_articles',
       'import_articles',
       'manage_homepage', 'manage_cats', 'manage_breaking', 'manage_ticker',
-      'manage_ads', 'manage_nav', 'manage_interactions', 'manage_footer', 'manage_identity', 'manage_sections',
+      'manage_ads', 'manage_nav', 'manage_design', 'manage_interactions', 'manage_footer', 'manage_general', 'manage_identity', 'manage_sections',
       'manage_users',
       'view_analytics', 'view_audit_log',
       'manage_emails', 'manage_comments', 'manage_inbox', 'reply_inbox', 'view_notices',
@@ -166,7 +168,9 @@ export const PERM_PAGE_MAP = {
   manage_nav:        ['site-structure'],
   manage_interactions: ['site-structure'],
   manage_footer:     ['site-structure'],
-  manage_identity:   ['settings'], // two tabs there
+  manage_design:     ['site-structure'],
+  manage_general:    ['site-structure'],
+  manage_identity:   ['settings'],
   manage_sections:   ['custom-sections'],
   manage_users:      ['editors'],
   manage_roles:      ['editors'],
@@ -179,11 +183,6 @@ export const PERM_PAGE_MAP = {
   reply_inbox:       ['inbox'],
   delete_inbox:      ['inbox'],
   view_notices:      [], // the bell at the top of the panel, on every page
-};
-
-// ── News Sub-Tab Permissions ──────────────────────────────────────
-export const NEWS_SUBTAB_PERMS = {
-  'fetch-news': ['import_articles'],
 };
 
 // ── RBAC Panel Access Requirements ───────────────────────────────
@@ -265,30 +264,13 @@ export function hasPerm(perm, session, roles) {
  * @returns {string[]|null}
  */
 export function getAllowedPages(session, roles) {
-  if (!session || !session.roleId) return ['overview', 'account']; // no session → no access
+  if (!session || !session.roleId) return ['account']; // no session → no access
   const perms = getEffectivePerms(session, roles);
-  if (!perms.length) return ['overview', 'account'];
+  if (!perms.length) return ['account'];
   if (perms.includes('*')) return null; // wildcard → full access
-  const pages = new Set(['overview', 'account']);
+  const pages = new Set(['account']);
   perms.forEach(p => (PERM_PAGE_MAP[p] || []).forEach(pg => pages.add(pg)));
   return [...pages];
-}
-
-/**
- * Check if a session can access a specific news sub-tab.
- *
- * @param {string} tabId    - 'fetch-news'
- * @param {object} session  - RBAC session
- * @param {object[]} roles  - loaded roles
- * @returns {boolean}
- */
-export function canAccessNewsSubTab(tabId, session, roles) {
-  if (!session) return false;
-  const perms = getEffectivePerms(session, roles);
-  if (perms.includes('*')) return true;
-  const required = NEWS_SUBTAB_PERMS[tabId];
-  if (!required) return true;
-  return required.some(p => perms.includes(p));
 }
 
 /**
@@ -432,12 +414,10 @@ export const RBAC = {
   PERMISSIONS,
   DEFAULT_ROLES,
   PERM_PAGE_MAP,
-  NEWS_SUBTAB_PERMS,
   RBAC_ACCESS_PERMS,
   getEffectivePerms,
   hasPerm,
   getAllowedPages,
-  canAccessNewsSubTab,
   canAccessRbacPanel,
   canManageRoles,
   isSuperAdmin,

@@ -168,7 +168,9 @@ service cloud.firestore {
     function siteKeys() {
       let mine = myPerms();
       return ('manage_homepage' in mine ? ['popup'] : [])
-        .concat('manage_identity' in mine ? ['identity', 'layout', 'theme_color', 'site_buttons', 'general'] : [])
+        .concat('manage_identity' in mine ? ['identity', 'theme_color', 'site_buttons'] : [])
+        .concat('manage_general' in mine ? ['general', 'site_buttons'] : [])
+        .concat('manage_design' in mine ? ['design'] : [])
         .concat('manage_interactions' in mine ? ['interactions', 'interaction_labels', 'interaction_order'] : [])
         .concat('manage_footer' in mine ? ['site_buttons', 'social_media', 'footer_desc', 'footer_copy', 'footer_company', 'footer_more', 'footer_cols',
                 'newsletter_title', 'newsletter_sub'] : [])

@@ -373,15 +373,15 @@ export const historyButton = n => canSeeHistory(n) ? `<button class="flow-btn is
 // ── PREVIEW ───────────────────────────────────────────────────────
 /** Reading a story that is not on the site yet. The writer has it even while the story is locked for review. */
 export const previewButton = n => n.status === 'منشور' ? '' : `<button class="flow-btn" onclick="previewStory(${toNum(n.id)})">معاينة</button>`;
-window.previewStory = id => {
-  const n = _host.stories().find(x => x.id === id);
-  if (!n) return;
-  const box = document.getElementById('preview-dialog'), photo = safeUrl(n.thumbnail) || defaultPhoto([n.cat], n.title, n.id);
+window.previewStory = id => { const n = _host.stories().find(x => x.id === id); if (n) showStoryPreview(n); };
+/** `typed`: the story as it is in the form now, saved or not. */
+export function showStoryPreview(n, typed = false) {
+  const box = document.getElementById('preview-dialog'), photo = safeUrl(n.thumbnail) || defaultPhoto(_host.cats(), n.cat, n.id);
   box.querySelector('.flow-body').innerHTML = `
-    <div class="flow-now">
+    <div class="flow-now">${typed ? '<p>كما هو في النافذة الآن، قبل الحفظ.</p>' : `
       <p>${statusBadge(n)} <span class="flow-by">${statusLine(n)}</span></p>
       <p>${escHtml(STATUS[n.status]?.next || '')}</p>
-      ${n.reviewNote ? `<p class="flow-review">ملاحظة المراجع: ${escHtml(n.reviewNote)}</p>` : ''}
+      ${n.reviewNote ? `<p class="flow-review">ملاحظة المراجع: ${escHtml(n.reviewNote)}</p>` : ''}`}
     </div>
     <article class="flow-story-text">
       <h2>${escHtml(n.title)}</h2>
@@ -392,7 +392,7 @@ window.previewStory = id => {
     </article>`;
   box.showModal();
   box.scrollTop = 0;
-};
+}
 
 // ── THE HISTORY ───────────────────────────────────────────────────
 /** One event in words. `n` = its story. */

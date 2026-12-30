@@ -247,12 +247,7 @@ function _syncForm() {
   const wrap = $('n-custom-sections-wrap');
   if (!wrap) return;
   const list = _sections().filter(s => s.active && s.source === 'marked'), on = new Set(_boxes().filter(b => b.checked).map(b => b.value));
-  wrap.style.display = list.length ? '' : 'none';
-  wrap.innerHTML = list.length ? `<label class="form-label">إظهار في الأقسام المخصصة</label>
-    <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      ${list.map(s => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-        <input type="checkbox" value="${escHtml(s.id)}" style="width:14px;height:14px"${on.has(s.id) ? ' checked' : ''}><span>${escHtml(s.name)}</span></label>`).join('')}
-    </div>` : '';
+  wrap.innerHTML = list.map(s => `<label class="check"><input type="checkbox" value="${escHtml(s.id)}"${on.has(s.id) ? ' checked' : ''}><span>${escHtml(s.name)} <small>(قسم مخصص)</small></span></label>`).join('');
 }
 /** { section: true|false } for the boxes in the form; other sections of the story stay as they are. */
 export const checkedSections = () => Object.fromEntries(_boxes().map(b => [_saved.find(s => s.id === b.value)?.newsFlag || b.value, b.checked]));

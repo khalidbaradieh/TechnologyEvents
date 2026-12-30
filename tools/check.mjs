@@ -30,16 +30,16 @@ const engine = await import(path.join(root, 'assets/js/rbac-engine.js')), known 
 const admin = read('admin.html'), panel = list('assets/js', '.js').filter(f => /admin/.test(f)).map(read).join('\n'), rules = read('firestore.rules');
 const unknown = (from, ids) => [...new Set(ids)].filter(x => !known.has(x)).map(x => `${from}: ${x}`);
 check('every permission used exists', [
-  ...unknown('admin.html', all(admin, /data-perm="([^"]+)"/g)), ...unknown('panel scripts', all(panel, /_hasPerm\('([^']+)'\)/g)),
+  ...unknown('admin.html', all(admin, /data-perm="([^"]+)"/g).flatMap(x => x.split('|'))), ...unknown('panel scripts', all(panel, /_hasPerm\('([^']+)'\)/g)),
   ...unknown('firestore.rules', all(rules, /has\('([^']+)'\)/g).filter(x => x !== 'view_reports')), // kept for roles saved long ago
   ...unknown('roles', engine.DEFAULT_ROLES.flatMap(r => r.perms).filter(x => x !== '*')), ...unknown('pages', Object.keys(engine.PERM_PAGE_MAP)),
 ]);
 check('every permission opens a page', [...known].filter(p => !engine.PERM_PAGE_MAP[p]));
 const menu = new Set(all(admin, /class="nav-item[^>]*data-page="([^"]+)"/g)), mapped = new Set(Object.values(engine.PERM_PAGE_MAP).flat());
-check('menu and permissions name the same pages', [...[...menu].filter(p => p !== 'overview' && !mapped.has(p)).map(p => `only in the menu: ${p}`), ...[...mapped].filter(p => !menu.has(p)).map(p => `only in the permissions: ${p}`)]);
+check('menu and permissions name the same pages', [...[...menu].filter(p => !mapped.has(p)).map(p => `only in the menu: ${p}`), ...[...mapped].filter(p => !menu.has(p)).map(p => `only in the permissions: ${p}`)]);
 check('every page of the menu exists', [...menu].filter(p => p !== 'editors' && !admin.includes(`id="page-${p}"`)));
 
-const tabs = [...admin.matchAll(/role="tab"[^>]*data-perm="([^"]+)"[^>]*>([^<]+)</g)], alone = tabs.filter(t => tabs.filter(x => x[1] === t[1]).length === 1);
+const tabs = [...admin.matchAll(/role="tab"[^>]*data-perm="([^"]+)"[^>]*>([^<]+)</g)], alone = tabs.filter(t => !t[1].includes('|') && tabs.filter(x => x[1] === t[1]).length === 1);
 check('tabs and permissions have the same names', alone.filter(([, p, name]) => engine.PERMISSIONS.find(x => x.id === p)?.label !== name.trim()).map(([, p, name]) => `${p}: ${name}`));
 
 // Buttons

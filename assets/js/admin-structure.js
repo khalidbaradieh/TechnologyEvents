@@ -1,13 +1,14 @@
 // ================================================================
 // assets/js/admin-structure.js — «هيكل الموقع» in the panel: the links of the
-// top menu and the buttons beside it, the buttons of a story page, and the
-// footer with the newsletter. The sections, its
-// first tab, are in admin.js. Each tab has its own permission.
+// top menu and the buttons beside it, the look of the home page, the buttons
+// of a story page, the footer with the newsletter, and the general settings.
+// The sections, its first tab, are in admin.js. Each tab has its own permission.
 // A field is saved when you leave it, never while you are typing.
 // ================================================================
 
 import { escHtml, cleanHtml, safeUrl } from '/modules/sanitize.js';
 import { partTabs } from '/assets/js/admin-tabs.js';
+import { DESIGN, designSettings, designClasses, generalSettings } from '/modules/sections.js';
 
 const $ = id => document.getElementById(id);
 const copy = v => JSON.parse(JSON.stringify(v));
@@ -291,8 +292,81 @@ window.deleteSocial = i => {
   list.splice(i, 1); _save({ social_media: list }, 'حُذف الحساب'); renderSocial();
 };
 
+// ── GENERAL and DESIGN: rows of switches and choices, settings/site → general and design ──
+// [title, [[key, name, about, choices, the text while a switch is off]]]
+const GENERAL_ROWS = [
+  ['التنقل في الصفحة', [
+    ['scrolltop', 'زر العودة للأعلى', 'يظهر عند النزول في الصفحة'],
+    ['progress', 'شريط التقدم في القراءة', 'خط رفيع أعلى الخبر يبيّن كم بقي منه'],
+    ['head', 'رأس الموقع عند النزول', 'الشعار والقائمة العلوية', { hide: 'يختفي ويعود عند الصعود', stay: 'يبقى ظاهراً' }]]],
+  ['بطاقات الأخبار', [
+    ['cardCat', 'اسم القسم', 'في البانر والبطاقات والقوائم'],
+    ['cardDate', 'التاريخ', 'في البانر والبطاقات والقوائم']]],
+  ['القراءة', [
+    ['size', 'حجم خط الخبر عند فتحه', 'يبقى للقارئ اختياره إن غيّره بنفسه', { 0: 'صغير', 1: 'عادي', 2: 'كبير', 3: 'كبير جداً' }]]],
+];
+const DESIGN_ROWS = [
+  ['المسافات', [
+    ['width', 'عرض الصفحة', 'على الشاشات الكبيرة، في كل صفحات الموقع', { narrow: 'ضيق', normal: 'عادي', wide: 'واسع' }],
+    ['space', 'المسافة بين أجزاء الصفحة', 'بين «آخر الأخبار» والمواضيع والقوائم والأقسام المخصصة', { tight: 'متقاربة', normal: 'عادية', loose: 'متباعدة' }],
+    ['gap', 'المسافة بين البطاقات', 'في الصفحة الرئيسية وصفحات الأقسام', { tight: 'متقاربة', normal: 'عادية', loose: 'متباعدة' }]]],
+  ['الخطوط الفاصلة', [
+    ['rowLines', 'بين أخبار القوائم', 'خط رفيع بين كل خبر والذي يليه', null, 'بلا خطوط'],
+    ['cardLines', 'بين البطاقات', 'خطوط شبكية بين البطاقات، مع شكل البطاقة «بسيط» فقط', null, 'بلا خطوط'],
+    ['sectionLines', 'فوق كل جزء من الصفحة', 'خط بعرض الصفحة يفصل الأجزاء', null, 'بلا خطوط'],
+    ['sideLine', 'بجانب القوائم الجانبية', 'خط طولي على الشاشات الكبيرة', null, 'بلا خط']]],
+  ['البطاقات والصور', [
+    ['card', 'شكل البطاقة', 'في الصفحة الرئيسية وصفحات الأقسام', { plain: 'بسيط', border: 'بإطار', fill: 'بخلفية' }],
+    ['corners', 'زوايا الصور', 'في البانر والبطاقات والقوائم', { square: 'حادة', soft: 'ناعمة', round: 'مستديرة' }],
+    ['photo', 'ارتفاع صورة البطاقة', 'ارتفاع البانر في «أقسام وقوائم الموقع»', { short: 'قصير', normal: 'عادي', tall: 'طويل' }],
+    ['title', 'حجم عنوان البطاقة', 'لا يغيّر عنوان البانر ولا القوائم', { small: 'صغير', normal: 'عادي', large: 'كبير' }]]],
+  ['العناوين والقوائم الجانبية', [
+    ['heading', 'شكل عناوين الأجزاء', 'مثل «آخر الأخبار» و«المزيد من الأخبار»', { text: 'نص فقط', line: 'تحته خط ملوّن', fill: 'بخلفية ملوّنة' }],
+    ['side', 'مكان القوائم الجانبية', 'على الشاشات الكبيرة. في الهاتف تأتي بعد الأخبار', { left: 'يسار الصفحة', right: 'يمين الصفحة' }]]],
+];
+const _rows = (rows, now, call) => rows.map(([title, list]) => `<h2 class="part-title">${title}</h2><div class="part-rows tight">${list.map(([key, name, about, options, off = 'مخفي عن الزوار']) => `
+    <section class="side-list-row one-line"><header>
+      ${options ? '' : _switch(now[key], `${title}: ${name}`, `${call}('${key}',this.checked)`)}
+      <strong class="row-name">${name}</strong>${options ? `<span class="hint">${about}</span>` : now[key] ? _hint('on', about) : _hint('off', off)}
+      ${options ? `<span class="row-tools"><select class="form-select" aria-label="${name}" onchange="${call}('${key}',this.value)">${Object.entries(options).map(([v, label]) => `<option value="${v}"${v === now[key] ? ' selected' : ''}>${label}</option>`).join('')}</select></span>` : ''}
+    </header></section>`).join('')}</div>`).join('');
+/** Draw again and stay on the control that was used. */
+function _again(draw, call, key) { draw(); document.querySelector(`[onchange^="${call}('${key}'"]`)?.focus({ preventScroll: true }); }
+
+function renderGeneral() {
+  const s = _host.read();
+  $('general-editor').innerHTML = _rows(GENERAL_ROWS, { ...generalSettings(s), scrolltop: s.site_buttons?.['scroll-top'] !== false }, 'saveGeneral');
+}
+window.saveGeneral = async (key, value) => {
+  if (key === 'scrolltop') _host.control(key, value);
+  else await _save({ general: { ...generalSettings(_host.read()), [key]: value } });
+  _again(renderGeneral, 'saveGeneral', key);
+};
+
+/** A small drawing of the home page, with the same classes the site gets. */
+function _designSketch(now) {
+  const card = '<div class="dp-card"><i></i><b></b><b></b></div>', row = '<div class="dp-row"><i></i><b></b></div>';
+  return `<div class="dp ${designClasses(now).join(' ')}"><div class="dp-lead"></div>
+    <div class="dp-part"><span class="dp-title">آخر الأخبار</span><div class="dp-cards">${card.repeat(6)}</div></div>
+    <div class="dp-part dp-more"><div><span class="dp-title">المزيد من الأخبار</span>${row.repeat(4)}</div><div class="dp-side"><em></em>${'<b></b>'.repeat(5)}</div></div></div>`;
+}
+function renderDesign() {
+  const now = designSettings(_host.read());
+  $('design-editor').innerHTML = _rows(DESIGN_ROWS, now, 'saveDesign');
+  $('design-preview').innerHTML = _designSketch(now);
+}
+window.saveDesign = async (key, value) => {
+  await _save({ design: { ...designSettings(_host.read()), [key]: value } });
+  _again(renderDesign, 'saveDesign', key);
+};
+window.restoreDesign = async () => {
+  if (!confirm('هل تريد إعادة تصميم الصفحة الرئيسية إلى القيم الافتراضية؟')) return;
+  await _save({ design: designSettings({}) }, 'عاد التصميم إلى القيم الافتراضية');
+  renderDesign();
+};
+
 // ── THE PAGE ──────────────────────────────────────────────────────
-const DRAW = { cats() {}, nav() { renderNavMenu(); renderHeaderButtons(); }, story: renderStoryPage, footer: renderFooter };
+const DRAW = { cats() {}, nav() { renderNavMenu(); renderHeaderButtons(); }, design: renderDesign, story: renderStoryPage, footer: renderFooter, general: renderGeneral };
 /** Open a tab, or without a name the one that was open. */
 export const showStructurePart = partTabs('structure', Object.keys(DRAW), part => DRAW[part]());
 /** The settings changed in another place. Whoever is typing here is left alone. */

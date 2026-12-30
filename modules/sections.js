@@ -15,10 +15,21 @@ export const SECTION_SOURCES = [
 export const HOME_SEO = { title: 'العلوم والتقنية', desc: 'موقع إخباري عربي يتابع أحدث أخبار العلوم والتقنية، من الفضاء والطب إلى الذكاء الاصطناعي والأجهزة' };
 /** What every page follows (settings/site → general); the first of a list is the usual. The size is a step of the «أ+» buttons. */
 export const GENERAL = { progress: true, head: ['hide', 'stay'], size: ['1', '0', '2', '3'], cardDate: true, cardCat: true };
-export const generalSettings = site => Object.fromEntries(Object.entries(GENERAL).map(([k, usual]) => {
-  const v = site?.general?.[k];
+/** The look of the home page (settings/site → design). The usual values are the site's own style, and add nothing to it. */
+export const DESIGN = {
+  width: ['normal', 'narrow', 'wide'], space: ['normal', 'tight', 'loose'], gap: ['normal', 'tight', 'loose'],
+  rowLines: true, cardLines: false, sectionLines: false, sideLine: false,
+  card: ['plain', 'border', 'fill'], corners: ['square', 'soft', 'round'], photo: ['normal', 'short', 'tall'], title: ['normal', 'small', 'large'],
+  heading: ['text', 'line', 'fill'], side: ['left', 'right'],
+};
+const _known = (usuals, saved) => Object.fromEntries(Object.entries(usuals).map(([k, usual]) => {
+  const v = saved?.[k];
   return [k, Array.isArray(usual) ? (usual.includes(v) ? v : usual[0]) : typeof v === 'boolean' ? v : usual];
 }));
+export const generalSettings = site => _known(GENERAL, site?.general);
+export const designSettings  = site => _known(DESIGN, site?.design);
+/** What differs from the usual, as class names: «d-width-wide», «d-cardLines-true» (main.css, and the panel's small drawing). */
+export const designClasses = now => Object.entries(DESIGN).filter(([k, usual]) => now[k] !== (Array.isArray(usual) ? usual[0] : usual)).map(([k]) => `d-${k}-${now[k]}`);
 export const TEXT_MAX = { name: 40, intro: 300 };
 /** The fixed blocks of the home page, then the other pages: what can be set for each, with its usual value and limits.
  *  A list of texts is a choice, and its first one is the usual. A count that may be 0 means «all» there. */

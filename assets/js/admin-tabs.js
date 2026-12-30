@@ -16,7 +16,8 @@ export function partTabs(name, parts, opened = () => {}) {
       if (!tab(p)) continue;
       tab(p).setAttribute('aria-selected', p === now);
       tab(p).tabIndex = p === now ? 0 : -1;
-      $(`${name}-part-${p}`).hidden = p !== now;
+      const part = $(`${name}-part-${p}`);
+      if (part) part.hidden = p !== now; // tabs may also share one panel, drawn again for each
     }
     if (now) opened(now);
   };

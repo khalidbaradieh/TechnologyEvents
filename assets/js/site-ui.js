@@ -5,7 +5,7 @@
 // identity, maintenance, social media, site buttons.
 // ================================================================
 
-import { generalSettings } from '/modules/sections.js';
+import { generalSettings, designSettings, designClasses } from '/modules/sections.js';
 import { keepHead } from '/assets/js/site-head.js';
 import { pageSlug, openInfoPage }       from '/assets/js/site-pages.js';
 import { sectionUrl }                   from '/assets/js/site-cards.js';
@@ -52,6 +52,9 @@ export function applyPages() {
   root.toggle('no-progress', !general.progress);
   root.toggle('no-card-date', !general.cardDate);
   root.toggle('no-card-cat', !general.cardCat);
+  const look = designClasses(designSettings(_fb.site));
+  for (const c of [...root]) if (c.startsWith('d-') && !look.includes(c)) root.remove(c);
+  if (look.length) root.add(...look);
   keepHead(general.head === 'stay');
   startTextSize(Number(general.size));
 }

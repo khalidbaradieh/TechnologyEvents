@@ -59,10 +59,6 @@
           <span class="nav-badge" id="inbox-unread-badge" style="display:none;background:var(--red);color:white">0</span>
         </a>
 
-        <a class="nav-item rbac-hidden" onclick="showPage('overview', this)" data-page="overview">
-          نظرة عامة
-        </a>
-
         <div class="nav-section-title">المحتوى</div>
         <a class="nav-item" onclick="showPage('news', this)" data-page="news">
           إدارة الأخبار
@@ -137,131 +133,39 @@
 
       <div class="content">
 
-        <!-- ══ PAGE: OVERVIEW ══ -->
-        <div id="page-overview" class="page">
-          <!-- Fix 5: Real data stat boxes — filled by loadAnalytics() -->
-          <div class="stats-row">
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--brand) 10%,transparent)">📰</div>
-                <span class="stat-trend trend-up">إجمالي</span>
-              </div>
-              <div class="stat-val" id="ov-stat-total">—</div>
-              <div class="stat-lbl">إجمالي الأخبار</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--green) 10%,transparent)">🌐</div>
-                <span class="stat-trend trend-up">منشور</span>
-              </div>
-              <div class="stat-val" id="ov-stat-published">—</div>
-              <div class="stat-lbl">أخبار منشورة</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--orange) 10%,transparent)">📨</div>
-                <span class="stat-trend" style="color:var(--orange)">مراجعة</span>
-              </div>
-              <div class="stat-val" id="ov-stat-pending">—</div>
-              <div class="stat-lbl">بانتظار المراجعة</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">🗓</div>
-                <span class="stat-trend" style="color:var(--accent)">مجدول</span>
-              </div>
-              <div class="stat-val" id="ov-stat-scheduled">—</div>
-              <div class="stat-lbl">مجدول للنشر</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--accent) 10%,transparent)">👥</div>
-                <span class="stat-trend trend-up">فريق</span>
-              </div>
-              <div class="stat-val" id="ov-stat-editors">—</div>
-              <div class="stat-lbl">المحررون</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-row">
-                <div class="stat-ico" style="background:color-mix(in srgb,var(--purple) 10%,transparent)">📝</div>
-                <span class="stat-trend" style="color:var(--purple)">مسودة</span>
-              </div>
-              <div class="stat-val" id="ov-stat-drafts">—</div>
-              <div class="stat-lbl">مسودات</div>
-            </div>
-          </div>
-
-        </div>
-
         <!-- ══ PAGE: NEWS ══ -->
         <div id="page-news" class="page">
 
-          <!-- ── NEWS ROLE BADGE ─────────────────────────────────────
-               Shows current user's access level at the top of the section.
-               Updated by applyRolePermissions() on every login/role change. -->
-          <div id="news-role-banner" style="display:none;align-items:center;gap:12px;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:10px 16px;margin-bottom:20px">
-            <div id="news-role-icon" style="font-size:22px"></div>
-            <div>
-              <div id="news-role-label" style="font-size:13px;font-weight:700;color:var(--text)"></div>
-              <div id="news-role-desc" style="font-size:12px;color:var(--text-dim);margin-top:2px"></div>
-            </div>
-            <div id="news-role-badge-el" style="margin-right:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:var(--radius);border:1px solid currentColor"></div>
+          <!-- What this member may do here (applyRolePermissions); not shown to the manager -->
+          <div id="news-role-banner" class="role-note" hidden><span id="news-role-icon" aria-hidden="true"></span><strong id="news-role-label"></strong><span id="news-role-desc"></span></div>
+
+          <div class="home-parts" id="news-tabs" role="tablist" aria-label="إدارة الأخبار">
+            <button type="button" role="tab" id="news-tab-main" aria-controls="news-part-main" onclick="showNewsPart('main')">قائمة الأخبار</button>
+            <button type="button" role="tab" id="news-tab-import" aria-controls="news-part-import" data-perm="import_articles" onclick="showNewsPart('import')">البحث عن أخبار واستيرادها</button>
+            <a class="btn-secondary" href="/" target="_blank" rel="noopener">فتح الموقع</a>
           </div>
 
-          <!-- ── SUB-TAB NAVIGATION ──────────────────────────────────
-               Tabs are hidden/shown by applyRolePermissions() via data-perm.
-               Each tab only appears if the user has the required permission. -->
-          <div style="display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--border-dim);padding-bottom:12px;flex-wrap:wrap;align-items:center">
-            <!-- Always visible: all roles with any news access see the list -->
-            <button id="ntab-main" class="btn-primary" onclick="showNewsSubTab('main')" style="font-size:13px;padding:7px 16px">
-              قائمة الأخبار
-            </button>
-            <!-- import_articles permission required (admin+ only) -->
-            <button id="ntab-fetch-news" class="btn-secondary" data-perm="import_articles" onclick="showNewsSubTab('fetch-news')" style="font-size:13px;padding:7px 16px">
-              استيراد من الإنترنت
-              <span id="fetch-pending-count-tab" style="display:none;background:var(--accent);color:#fff;font-size:12px;padding:2px 6px;border-radius:var(--radius);margin-right:6px"></span>
-            </button>
-          </div>
-
-          <!-- ══════════════════════════════════════════════════════
-               SUB-SECTION: قائمة الأخبار (Main News List)
-               Visible to all roles that can access the news page.
-          ══════════════════════════════════════════════════════ -->
-          <div id="news-sub-main">
-
-            <!-- Toolbar: search + filters + add button -->
+          <div role="tabpanel" id="news-part-main" aria-labelledby="news-tab-main">
             <div class="filter-bar">
-              <input class="search-input" type="text" placeholder="🔍  ابحث في الأخبار..." oninput="filterNews(this.value)">
-              <!-- Category filter — populated dynamically by refreshNewsCatDropdown() -->
-              <select class="filter-select" id="news-filter-cat" onchange="filterNews()">
+              <input class="search-input" id="news-search" type="search" placeholder="ابحث في العنوان والقسم والكاتب" aria-label="ابحث في الأخبار" oninput="filterNews()">
+              <select class="filter-select" id="news-filter-cat" aria-label="القسم" onchange="filterNews()">
                 <option value="">كل الأقسام</option>
               </select>
-              <!-- Status filter -->
-              <select class="filter-select" id="news-filter-status" onchange="filterNews()">
-                <option value="كل الحالات">كل الحالات</option>
+              <select class="filter-select" id="news-filter-status" aria-label="الحالة" onchange="filterNews()">
+                <option value="">كل الحالات</option>
               </select>
-              <!-- add_articles permission required -->
-              <button class="btn-primary" data-perm="add_articles" onclick="resetNewsForm(); openModal('news-modal')">
-                ＋ إضافة خبر
-              </button>
+              <button class="btn-secondary" id="news-filter-clear" onclick="clearNewsFilters()" hidden>إلغاء التصفية</button>
             </div>
 
             <!-- News Table Card -->
             <div class="card">
               <div class="card-head">
-                <div class="card-head-title">
-                  قائمة الأخبار
-                  <span style="font-size:12px;color:var(--text-dim);font-weight:400;margin-right:8px" id="news-count"></span>
-                </div>
-                <!-- Writer info banner: shown only when user cannot publish -->
-                <div id="news-writer-info" style="display:none;font-size:12px;color:var(--orange);background:color-mix(in srgb,var(--orange) 8%,transparent);border:1px solid color-mix(in srgb,var(--orange) 20%,transparent);border-radius:var(--radius);padding:4px 10px">
-                  أنت في وضع الكتابة — المقالات تُحفظ كمسودة حتى يوافق عليها المحرر
-                </div>
+                <div class="card-head-title" id="news-count" role="status"></div>
                 <!-- Shown when stories are ticked (updateNewsSelection) -->
                 <div id="news-bulk-actions" class="bulk-bar" hidden>
                   <span id="news-selected-count"></span>
-                  <button class="btn-secondary" data-perm="publish_articles" onclick="bulkComments(true)">فتح التعليقات</button>
-                  <button class="btn-secondary" data-perm="publish_articles" onclick="bulkComments(false)">إغلاق التعليقات</button>
+                  <button class="btn-secondary" data-perm="publish_articles|approve_articles" onclick="bulkComments(true)">فتح التعليقات</button>
+                  <button class="btn-secondary" data-perm="publish_articles|approve_articles" onclick="bulkComments(false)">إغلاق التعليقات</button>
                   <button class="btn-secondary" data-perm="publish_articles" onclick="bulkArchiveNews()">أرشفة المحدد</button>
                   <button class="btn-secondary is-danger" data-perm="delete_articles" onclick="bulkDeleteNews()">حذف المحدد</button>
                   <button class="btn-secondary" onclick="clearNewsSelection()">إلغاء التحديد</button>
@@ -281,8 +185,7 @@
                       <th>التاريخ</th>
                       <th>المشاهدات</th>
                       <th>الحالة</th>
-                      <!-- Actions column header label changes by role -->
-                      <th id="news-actions-header">إجراءات</th>
+                      <th>إجراءات</th>
                     </tr>
                   </thead>
                   <tbody id="news-tbody"></tbody>
@@ -291,23 +194,17 @@
 
               <!-- Empty state -->
               <div id="news-empty-state" style="display:none;text-align:center;padding:48px 20px;color:var(--text-dim)">
-                <div style="font-size:40px;margin-bottom:12px">📰</div>
-                <div style="font-size:14px;font-weight:600;color:var(--text-muted);margin-bottom:6px">لا توجد أخبار</div>
+                <div id="news-empty-title" style="font-size:14px;font-weight:600;color:var(--text-muted);margin-bottom:6px">لا توجد أخبار</div>
                 <div style="font-size:12px" id="news-empty-hint">ابدأ بإضافة أول خبر</div>
               </div>
             </div>
 
-          </div><!-- /news-sub-main -->
+          </div>
 
+          <!-- Opened with import_articles (admin-import.js) -->
+          <div role="tabpanel" id="news-part-import" aria-labelledby="news-tab-import" hidden>
 
-          <!-- ══════════════════════════════════════════════════════
-               SUB-SECTION: استيراد من الإنترنت
-               Requires: import_articles permission (admin+ only).
-               Approve buttons: approve_articles (editor+).
-          ══════════════════════════════════════════════════════ -->
-          <div id="news-sub-fetch-news" style="display:none">
-
-            <!-- API Keys Configuration (admin+ only since this whole tab is import_articles) -->
+            <!-- The key stays in this browser -->
             <div class="card" style="margin-bottom:16px;border-color:color-mix(in srgb,var(--brand) 20%,transparent)">
               <div class="card-head">
                 <div class="card-head-title">إعداد مفاتيح API</div>
@@ -350,13 +247,7 @@
               </div>
             </div>
 
-            <!-- Fetched list toolbar -->
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-              <span style="font-size:13px;color:var(--text-muted)" id="fetch-news-stats">لا توجد أخبار مستوردة بعد</span>
-              <div style="display:flex;gap:8px">
-                
-              </div>
-            </div>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px" id="fetch-news-stats" role="status">لا توجد أخبار مستوردة بعد</p>
 
             <!-- Fetched news cards (rendered by renderFetchedNews()) -->
             <div id="fetch-news-list" style="display:flex;flex-direction:column;gap:16px"></div>
@@ -368,7 +259,7 @@
               <div style="font-size:13px;color:var(--text-muted)">أدخل موضوع البحث في الأعلى وسنجلب لك أحدث الأخبار</div>
             </div>
 
-          </div><!-- /news-sub-fetch-news -->
+          </div>
 
         </div><!-- /page-news -->
 
@@ -417,75 +308,22 @@
           </div>
         </div><!-- /page-custom-sections -->
 
-                <div id="page-approval-queue" class="page">
-
-          <!-- Header -->
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
-            <div>
-              <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">قائمة الاعتماد</div>
-              <div style="font-size:13px;color:var(--text-muted)">ما ينتظر قراراً، وما اعتُمد ولم يُنشر بعد. كل خطوة تُسجل في سجل المقال.</div>
-            </div>
-            <button class="btn-secondary" onclick="renderApprovalQueue()" style="font-size:12px;padding:7px 14px">تحديث</button>
+        <!-- ══ PAGE: APPROVAL QUEUE ══ -->
+        <div id="page-approval-queue" class="page">
+          <div class="home-parts" id="aq-tabs" role="tablist" aria-label="قائمة الاعتماد">
+            <button type="button" role="tab" id="aq-tab-pending" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('pending')">بانتظار المراجعة <span class="tab-count" id="aq-count-pending"></span></button>
+            <button type="button" role="tab" id="aq-tab-mine" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('mine')">مسند إليّ <span class="tab-count" id="aq-count-mine"></span></button>
+            <button type="button" role="tab" id="aq-tab-returned" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('returned')">عند الكاتب <span class="tab-count" id="aq-count-returned"></span></button>
+            <button type="button" role="tab" id="aq-tab-readers" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('readers')">مقالات القراء <span class="tab-count" id="aq-count-readers"></span></button>
+            <button type="button" role="tab" id="aq-tab-approved" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('approved')">معتمد ولم يُنشر <span class="tab-count" id="aq-count-approved"></span></button>
+            <button type="button" role="tab" id="aq-tab-rejected" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('rejected')">مرفوض <span class="tab-count" id="aq-count-rejected"></span></button>
+            <button type="button" role="tab" id="aq-tab-archived" aria-controls="aq-panel" data-perm="review_articles|approve_articles|publish_articles|assign_articles" onclick="aqSetTab('archived')">مؤرشف <span class="tab-count" id="aq-count-archived"></span></button>
+            <button type="button" role="tab" id="aq-tab-log" aria-controls="aq-panel" data-perm="view_audit_log" onclick="aqSetTab('log')">سجل تغييرات الأخبار</button>
           </div>
-
-          <!-- Stats row -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px">
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('pending')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">بانتظار المراجعة</div>
-              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-submitted">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('mine')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مسند إليّ</div>
-              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-mine">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('returned')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">عند الكاتب</div>
-              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-returned">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('readers')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مقالات القراء</div>
-              <div style="font-size:22px;font-weight:700;color:var(--orange)" id="aq-count-readers">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('approved')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">معتمد ولم يُنشر</div>
-              <div style="font-size:22px;font-weight:700;color:var(--purple)" id="aq-count-approved">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('rejected')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مرفوض</div>
-              <div style="font-size:22px;font-weight:700;color:var(--red)" id="aq-count-rejected">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('archived')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">مؤرشف</div>
-              <div style="font-size:22px;font-weight:700;color:var(--text-dim)" id="aq-count-archived">0</div>
-            </div>
-            <div class="stat-box" style="padding:12px;cursor:pointer" onclick="aqSetTab('log')">
-              <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">سجل الأنشطة</div>
-              <div style="font-size:22px;font-weight:700;color:var(--brand)" id="aq-count-log">0</div>
-            </div>
+          <div role="tabpanel" id="aq-panel">
+            <div class="part-head"><p id="aq-about"></p><button class="btn-secondary" onclick="refreshApprovalQueue(this)">تحديث</button></div>
+            <div id="approval-queue-list" style="display:flex;flex-direction:column;gap:12px"></div>
           </div>
-
-          <!-- Tabs -->
-          <div id="aq-tabs" style="display:flex;gap:4px;border-bottom:2px solid var(--border-dim);margin-bottom:20px;overflow-x:auto">
-            <button id="aq-tab-pending"  onclick="aqSetTab('pending')"  class="aq-tab active" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid var(--brand);color:var(--brand);cursor:pointer;white-space:nowrap;margin-bottom:-2px">بانتظار المراجعة</button>
-            <button id="aq-tab-mine"  onclick="aqSetTab('mine')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مسند إليّ</button>
-            <button id="aq-tab-returned"  onclick="aqSetTab('returned')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">عند الكاتب</button>
-            <button id="aq-tab-readers"  onclick="aqSetTab('readers')"  class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مقالات القراء</button>
-            <button id="aq-tab-approved" onclick="aqSetTab('approved')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">معتمد ولم يُنشر</button>
-            <button id="aq-tab-rejected" onclick="aqSetTab('rejected')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مرفوض</button>
-            <button id="aq-tab-archived" onclick="aqSetTab('archived')" class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">مؤرشف</button>
-            <button id="aq-tab-log"      onclick="aqSetTab('log')"      class="aq-tab" style="padding:8px 18px;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:var(--text-dim);cursor:pointer;white-space:nowrap;margin-bottom:-2px">سجل الأنشطة</button>
-          </div>
-
-          <!-- Queue list -->
-          <div id="approval-queue-list" style="display:flex;flex-direction:column;gap:12px"></div>
-
-          <!-- Empty state -->
-          <div id="approval-queue-empty" style="display:none;text-align:center;padding:60px 20px">
-            <div style="font-size:48px;margin-bottom:16px">📭</div>
-            <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px" id="aq-empty-msg">لا توجد مقالات</div>
-            <div style="font-size:13px;color:var(--text-muted)">ستظهر هنا المقالات المقدمة من الكتّاب فور تقديمها</div>
-          </div>
-
         </div><!-- /page-approval-queue -->
 
 
@@ -571,13 +409,15 @@
         </div>
 
 
-        <!-- ══ PAGE: FOOTER CONTROL ══ -->
+        <!-- ══ PAGE: SITE STRUCTURE ══ -->
         <div id="page-site-structure" class="page">
           <div class="home-parts" id="structure-tabs" role="tablist" aria-label="هيكل الموقع">
             <button type="button" role="tab" id="structure-tab-cats" aria-controls="structure-part-cats" data-perm="manage_cats" onclick="showStructurePart('cats')">الأقسام والتصنيفات</button>
             <button type="button" role="tab" id="structure-tab-nav" aria-controls="structure-part-nav" data-perm="manage_nav" onclick="showStructurePart('nav')">القائمة العلوية</button>
+            <button type="button" role="tab" id="structure-tab-design" aria-controls="structure-part-design" data-perm="manage_design" onclick="showStructurePart('design')">تصميم الصفحة الرئيسية</button>
             <button type="button" role="tab" id="structure-tab-story" aria-controls="structure-part-story" data-perm="manage_interactions" onclick="showStructurePart('story')">التفاعل مع الأخبار</button>
             <button type="button" role="tab" id="structure-tab-footer" aria-controls="structure-part-footer" data-perm="manage_footer" onclick="showStructurePart('footer')">الفوتر والنشرة البريدية</button>
+            <button type="button" role="tab" id="structure-tab-general" aria-controls="structure-part-general" data-perm="manage_general" onclick="showStructurePart('general')">إعدادات عامة</button>
             <a class="btn-secondary" href="/" target="_blank" rel="noopener">فتح الموقع</a>
           </div>
           <div role="tabpanel" id="structure-part-cats" aria-labelledby="structure-tab-cats">
@@ -595,6 +435,13 @@
             <div id="nav-menu-editor" class="part-rows"></div>
             <h2 class="part-title">أزرار أعلى الموقع</h2>
             <div id="header-buttons-editor" class="part-rows tight"></div>
+          </div>
+          <div role="tabpanel" id="structure-part-design" aria-labelledby="structure-tab-design" hidden>
+            <div class="part-head">
+              <p>المسافات والخطوط وشكل البطاقات في الصفحة الرئيسية. عدد الأخبار في كل صف وارتفاع الخبر الرئيسي في «أقسام وقوائم الموقع». يُحفظ كل تغيير تلقائياً.</p>
+              <button class="btn-secondary" onclick="restoreDesign()">القيم الافتراضية</button>
+            </div>
+            <div class="design-page"><div id="design-editor"></div><div class="design-show"><h2 class="part-title">معاينة مصغّرة</h2><div id="design-preview" role="img" aria-label="رسم مصغّر للصفحة الرئيسية بالتصميم الحالي"></div></div></div>
           </div>
           <div role="tabpanel" id="structure-part-story" aria-labelledby="structure-tab-story" hidden>
             <div class="part-head">
@@ -614,6 +461,10 @@
             <div id="footer-columns" class="part-rows"></div>
             <div class="part-head part-title-row"><h2 class="part-title">حسابات التواصل الاجتماعي</h2><button class="btn-secondary" onclick="addSocial()">＋ إضافة حساب</button></div>
             <div id="social-media-list" class="part-rows tight"></div>
+          </div>
+          <div role="tabpanel" id="structure-part-general" aria-labelledby="structure-tab-general" hidden>
+            <div class="part-head"><p>إعدادات تسري على كل صفحات الموقع. يُحفظ كل تغيير تلقائياً.</p></div>
+            <div id="general-editor"></div>
           </div>
         </div><!-- /page-site-structure -->
 
@@ -759,108 +610,45 @@
           </div>
           <div role="tabpanel" id="tickers-part-top" aria-labelledby="tickers-tab-top">
             <div class="part-head">
-              <p>الشريط المتحرك أعلى الموقع. أضف نصاً هنا، أو أضف خبراً إليه من «إدارة الأخبار».</p>
-              <button class="btn-primary" data-perm="manage_ticker" onclick="openModal('latest-modal')">＋ إضافة نص للشريط</button>
+              <p>العناوين المتحركة أعلى الموقع. أضف نصاً هنا، أو أضف خبراً من «إدارة الأخبار» أو من نافذة الخبر. النص المطابق لعنوان خبر منشور يفتح الخبر.</p>
+              <button class="btn-primary" onclick="addStripText('latest')">＋ إضافة نص</button>
             </div>
-
-          <div class="card" style="margin-bottom:20px">
-            <div class="card-head">
-              <div class="card-head-title">نصوص شريط أبرز العناوين</div>
-              <span style="font-size:12px;color:var(--text-dim)" id="latest-count"></span>
+            <div class="part-rows tight">
+              <section class="side-list-row one-line"><header>
+                <label class="switch"><input type="checkbox" role="switch" id="ctrl-ticker-on" aria-label="إظهار شريط أبرز العناوين" checked onchange="savePageControl('ticker-on',this.checked)"><span></span></label>
+                <strong class="row-name">إظهار الشريط</strong><span class="hint" id="ticker-hint"></span>
+              </header></section>
+              <section class="side-list-row one-line"><header>
+                <strong class="row-name">سرعة الحركة</strong>
+                <span class="speed-row"><span>بطيء</span><input type="range" id="ctrl-ticker-speed" min="1" max="100" value="35" aria-label="سرعة الحركة" onchange="updateTickerSpeed(this.value)"><span>سريع</span></span>
+              </header></section>
             </div>
-            <div id="latest-list" style="padding:0 4px 4px"></div>
-          </div>
-
-
-
-          <!-- Ticker Speed Control -->
-          <div class="card" style="margin-top:20px">
-            <div class="card-head"><div class="card-head-title">إظهار الشريط وسرعته</div></div>
-            <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
-              <div style="display:flex;align-items:center;justify-content:space-between">
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">إظهار الشريط</div>
-                  <div style="font-size:12px;color:var(--text-dim)">الشريط المتحرك أعلى الموقع</div>
-                </div>
-                <label class="toggle-switch"><input type="checkbox" id="ctrl-ticker-on" checked onchange="savePageControl('ticker-on',this.checked)"><span class="toggle-slider"></span></label>
-              </div>
-              <div>
-                <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:8px">سرعة الحركة</div>
-                <div style="display:flex;align-items:center;gap:10px">
-                  <span style="font-size:12px;color:var(--text-dim)">بطيء</span>
-                  <input type="range" id="ctrl-ticker-speed" min="1" max="100" value="35" aria-label="سرعة الحركة" style="flex:1;accent-color:var(--brand)" oninput="updateTickerSpeed(this.value)">
-                  <span style="font-size:12px;color:var(--text-dim)">سريع</span>
-                  <span style="font-size:13px;font-weight:700;color:var(--brand);min-width:36px;text-align:center" id="speed-label">20ث</span>
-                </div>
-              </div>
-            </div>
-          </div>
+            <div class="part-head part-title-row" style="margin-bottom:12px"><h2 class="part-title">نصوص شريط أبرز العناوين</h2><span class="tab-note" id="latest-count"></span></div>
+            <div id="latest-list"></div>
           </div>
           <div role="tabpanel" id="tickers-part-breaking" aria-labelledby="tickers-tab-breaking" hidden>
-          <div class="card push-card" data-perm="manage_breaking">
-            <div><strong>تنبيهات الأخبار العاجلة على الهواتف</strong>
-              <span>القراء الذين ضغطوا الجرس 🔔 في أعلى الموقع: <b id="push-count">—</b>. لإرسال خبر، افتحه وفعّل «إرسال تنبيه إلى هواتف القراء» ثم احفظه.</span>
-              <span id="push-off-note" class="push-off" hidden>التنبيهات متوقفة الآن: الجرس مخفي عن القراء ولا يُرسل أي تنبيه. شغّلها من «هيكل الموقع» ← «القائمة العلوية» ← «جرس التنبيهات».</span></div>
-          </div>
-
-          <!-- STATUS CARD -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-            <div class="card" style="border-color:color-mix(in srgb,var(--red) 20%,transparent)">
-              <div style="padding:20px;display:flex;align-items:center;gap:16px">
-                <div style="width:48px;height:48px;border-radius:var(--radius);background:color-mix(in srgb,var(--red) 10%,transparent);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">⚡</div>
-                <div>
-                  <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">حالة الشريط العاجل</div>
-                  <div style="font-size:18px;font-weight:700;color:var(--text)" id="breaking-status-text">متوقف</div>
-                </div>
-                <div style="margin-right:auto">
-                  <div class="toggle-wrap">
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="breaking-master-toggle" onchange="toggleBreakingMaster()">
-                      <span class="toggle-slider"></span>
-                    </label>
-                  </div>
-                </div>
-              </div>
+            <div class="part-head">
+              <p>الشريط الأحمر أعلى الموقع. يظهر عندما تشغّله ويكون فيه نص نشط، ثم يختفي وحده بعد المدة التي تحددها.</p>
+              <button class="btn-primary" onclick="addStripText('breaking')">＋ إضافة خبر عاجل</button>
             </div>
-            <div class="card">
-              <div style="padding:20px">
-                <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">مدة عرض الشريط العاجل</div>
-                <div style="display:flex;gap:10px;align-items:center">
-                  <input class="form-input" type="number" id="breaking-duration-val" value="5" min="1" max="999" style="width:90px;text-align:center;font-size:18px;font-weight:700">
-                  <select class="form-select" id="breaking-duration-unit" style="flex:1">
-                    <option value="60">دقائق</option>
-                    <option value="3600">ساعات</option>
-                    <option value="1">ثواني (للاختبار)</option>
-                  </select>
-                  <button class="btn-primary" onclick="saveDuration()" style="white-space:nowrap">حفظ المدة</button>
-                </div>
-                <div style="font-size:12px;color:var(--text-dim);margin-top:8px" id="breaking-duration-hint">سيختفي الشريط تلقائياً بعد ٥ دقائق من التفعيل</div>
-              </div>
+            <div class="part-rows tight">
+              <section class="side-list-row one-line"><header>
+                <label class="switch"><input type="checkbox" role="switch" id="breaking-master-toggle" aria-label="تشغيل الشريط العاجل" onchange="toggleBreakingMaster()"><span></span></label>
+                <strong class="row-name">تشغيل الشريط</strong><span class="hint" id="breaking-status-text" role="status"></span>
+              </header></section>
+              <section class="side-list-row one-line"><header>
+                <strong class="row-name">مدة ظهوره</strong><span class="hint" id="breaking-duration-hint">تبدأ من لحظة التشغيل. لتبدأ من جديد أوقف الشريط ثم شغّله</span>
+                <span class="row-tools"><input class="form-input" type="number" id="breaking-duration-val" aria-label="مدة ظهور الشريط" value="5" min="1" max="999" onchange="saveDuration()" style="width:90px">
+                  <select class="form-select" id="breaking-duration-unit" aria-label="وحدة المدة" onchange="saveDuration()"><option value="60">دقائق</option><option value="3600">ساعات</option></select></span>
+              </header></section>
             </div>
-          </div>
-
-          <div class="card" style="margin-bottom:20px">
-            <div class="card-head">
-              <div class="card-head-title">نصوص الشريط العاجل</div>
-              <button class="btn-primary" onclick="openModal('breaking-modal')">＋ إضافة خبر عاجل</button>
+            <h2 class="part-title">نصوص الشريط العاجل</h2>
+            <div id="breaking-list" class="part-rows tight"></div>
+            <h2 class="part-title">تنبيهات الهواتف</h2>
+            <div class="card push-card">
+              <span>القراء الذين ضغطوا الجرس أعلى الموقع: <b id="push-count">—</b>. لإرسال خبر، افتحه وفعّل «إرسال تنبيه إلى هواتف القراء» ثم احفظه.</span>
+              <span id="push-off-note" class="push-off" hidden>التنبيهات متوقفة الآن: الجرس مخفي عن القراء ولا يُرسل أي تنبيه. شغّلها من «هيكل الموقع» ← «القائمة العلوية» ← «جرس التنبيهات».</span>
             </div>
-            <table>
-              <thead><tr><th style="width:50%">نص الخبر العاجل</th><th style="width:10%;white-space:nowrap">الحالة</th><th style="width:40%">إجراءات</th></tr></thead>
-              <tbody id="breaking-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><div class="card-head-title">معاينة الشريط العاجل</div></div>
-            <div style="padding:16px">
-              <div style="background:var(--red);border-radius:var(--radius);padding:9px 0;overflow:hidden;display:flex;align-items:center" id="breaking-preview-bar">
-                <div style="background:rgba(0,0,0,0.3);color:white;font-size:12px;font-weight:700;padding:4px 16px;white-space:nowrap;flex-shrink:0;">عاجل</div>
-                <div style="overflow:hidden;flex:1">
-                  <div id="breaking-preview" style="font-size:13px;font-weight:700;color:white;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">لا توجد أخبار عاجلة نشطة</div>
-                </div>
-              </div>
-            </div>
-          </div>
           </div>
         </div>
 
@@ -962,8 +750,7 @@
         <!-- ══ PAGE: SETTINGS — only what belongs nowhere else ══ -->
         <div id="page-settings" class="page">
           <div class="home-parts" id="system-tabs" role="tablist" aria-label="إعدادات النظام">
-            <button type="button" role="tab" id="system-tab-identity" aria-controls="system-part-identity" data-perm="manage_identity" onclick="showSystemPart('identity')">الهوية والتخطيط</button>
-            <button type="button" role="tab" id="system-tab-general" aria-controls="system-part-general" data-perm="manage_identity" onclick="showSystemPart('general')">إعدادات عامة</button>
+            <button type="button" role="tab" id="system-tab-identity" aria-controls="system-part-identity" data-perm="manage_identity" onclick="showSystemPart('identity')">الهوية والألوان</button>
             <button type="button" role="tab" id="system-tab-google" aria-controls="system-part-google" data-perm="system_settings" onclick="showSystemPart('google')">الظهور في Google</button>
             <button type="button" role="tab" id="system-tab-maintenance" aria-controls="system-part-maintenance" data-perm="system_settings" onclick="showSystemPart('maintenance')">وضع الصيانة</button>
             <button type="button" role="tab" id="system-tab-login" aria-controls="system-part-login" data-perm="system_settings" onclick="showSystemPart('login')">شاشة تسجيل الدخول</button>
@@ -1038,10 +825,6 @@
               </div>
             </div>
           </div>
-          </div>
-          <div role="tabpanel" id="system-part-general" aria-labelledby="system-tab-general" hidden>
-            <div class="part-head"><p>إعدادات تسري على كل صفحات الموقع. يُحفظ كل تغيير تلقائياً.</p></div>
-            <div id="general-editor"></div>
           </div>
           <div role="tabpanel" id="system-part-google" aria-labelledby="system-tab-google" hidden>
             <div class="part-head"><p>العنوان والوصف اللذان يعرضهما Google للصفحة الرئيسية، ويظهران عند مشاركة رابطها. لكل خبر وقسم عنوانه ووصفه. قد يحتاج Google أياماً ليعرض التغيير.</p></div>
@@ -1202,7 +985,7 @@
 </dialog>
 
 <div class="modal-overlay" id="news-modal">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="news-modal-title">
     <div class="modal-head">
       <div class="modal-title" id="news-modal-title">إضافة خبر جديد</div>
       <a class="btn-secondary pop-out-btn" href="/admin.html?compose=new" target="_blank" onclick="return popOutStory(this)" title="الكتابة في تبويب كامل؛ يُحفظ الخبر هنا في لوحة التحكم">فتح في تبويب جديد ↗</a>
@@ -1217,8 +1000,8 @@
       <input type="hidden" id="news-edit-id">
       <div class="flow-said" id="n-review-said" hidden><strong></strong><p></p></div>
       <div class="form-group">
-        <label class="form-label" for="n-title">عنوان الخبر *</label>
-        <input class="form-input" id="n-title" placeholder="أدخل عنوان الخبر...">
+        <label class="form-label" for="n-title">عنوان الخبر * <span class="field-count" id="n-title-count"></span></label>
+        <input class="form-input" id="n-title" maxlength="200" placeholder="أدخل عنوان الخبر">
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -1227,203 +1010,137 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="n-author">الكاتب *</label>
-          <select class="form-select" id="n-author">
-          </select>
+          <select class="form-select" id="n-author"></select>
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">صورة الخبر الرئيسية</label>
-        <div style="display:flex;gap:10px;align-items:flex-start">
-          <div id="n-thumb-preview" style="width:120px;height:80px;border-radius:var(--radius);border:1px dashed var(--border-dim);display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--dark-3);flex-shrink:0;overflow:hidden">🖼</div>
-          <div style="flex:1">
+        <label class="form-label" id="n-excerpt-label">ملخص الخبر <span class="field-count" id="n-excerpt-count"></span></label>
+        <div id="excerpt-rte-toolbar" class="rte-bar">
+          <button type="button" class="rte-btn" onclick="excerptRteCmd('bold')" title="عريض" aria-label="عريض"><b>B</b></button>
+          <button type="button" class="rte-btn" onclick="excerptRteCmd('italic')" title="مائل" aria-label="مائل"><i>I</i></button>
+          <button type="button" class="rte-btn" onclick="excerptRteCmd('removeFormat')" title="مسح التنسيق" aria-label="مسح التنسيق">✕</button>
+          <button type="button" class="rte-btn at-end" data-text-mode="n-excerpt-editor" aria-pressed="false" onclick="toggleTextMode('n-excerpt-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
+        </div>
+        <div id="n-excerpt-editor" class="rte-box" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-excerpt-label" data-placeholder="جملتان أو ثلاث تلخص الخبر"></div>
+        <input type="hidden" id="n-excerpt">
+        <p class="field-note">يظهر فوق نص الخبر، وفي البانر ونتائج Google وعند المشاركة.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" id="n-content-label">محتوى الخبر <span class="field-count" id="n-content-count"></span></label>
+        <div id="rte-toolbar" class="rte-bar">
+          <select onchange="rteCmd('formatBlock',this.value);this.value=''" class="rte-select" aria-label="نوع الفقرة">
+            <option value="">الفقرة</option>
+            <option value="p">نص عادي</option><option value="h2">عنوان فرعي</option><option value="h3">عنوان أصغر</option>
+            <option value="blockquote">اقتباس</option><option value="pre">كود</option>
+          </select>
+          <select onchange="rteCmd('foreColor',this.value);this.value=''" class="rte-select" aria-label="لون النص">
+            <option value="">اللون</option>
+            <option value="#2B7BC8">أزرق</option><option value="#17865A">أخضر</option><option value="#DB3A5E">أحمر</option><option value="#B8650F">برتقالي</option><option value="#8A63D2">بنفسجي</option>
+          </select>
+          <i></i>
+          <button type="button" class="rte-btn" onclick="rteCmd('bold')" title="عريض" aria-label="عريض"><b>B</b></button>
+          <button type="button" class="rte-btn" onclick="rteCmd('italic')" title="مائل" aria-label="مائل"><i>I</i></button>
+          <button type="button" class="rte-btn" onclick="rteCmd('underline')" title="تسطير" aria-label="تسطير"><u>U</u></button>
+          <button type="button" class="rte-btn" onclick="rteCmd('strikeThrough')" title="شطب" aria-label="شطب"><s>S</s></button>
+          <button type="button" class="rte-btn" onclick="rteCmd('removeFormat')" title="مسح التنسيق واللون من النص المحدد" aria-label="مسح التنسيق واللون من النص المحدد">✕</button>
+          <i></i>
+          <button type="button" class="rte-btn" onclick="rteCmd('insertUnorderedList')" title="قائمة نقطية" aria-label="قائمة نقطية">≡</button>
+          <button type="button" class="rte-btn" onclick="rteCmd('insertOrderedList')" title="قائمة مرقمة" aria-label="قائمة مرقمة">1.</button>
+          <button type="button" class="rte-btn" onclick="rteCmd('justifyRight')" title="محاذاة يمين" aria-label="محاذاة يمين">⇥</button>
+          <button type="button" class="rte-btn" onclick="rteCmd('justifyCenter')" title="توسيط" aria-label="توسيط">⊟</button>
+          <button type="button" class="rte-btn" onclick="rteCmd('justifyLeft')" title="محاذاة يسار" aria-label="محاذاة يسار">⇤</button>
+          <i></i>
+          <button type="button" class="rte-btn" onclick="rteInsertLink()">رابط</button>
+          <button type="button" class="rte-btn" onclick="rteInsertImage()">صورة</button>
+          <button type="button" class="rte-btn" onclick="rteInsertVideo()">فيديو</button>
+          <button type="button" class="rte-btn" onclick="rteInsertDivider()">خط فاصل</button>
+          <button type="button" class="rte-btn at-end" data-text-mode="rte-editor" aria-pressed="false" onclick="toggleTextMode('rte-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
+        </div>
+        <div id="rte-editor" class="rte-box" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-content-label" data-placeholder="اكتب تفاصيل الخبر كاملة هنا"></div>
+        <input type="file" id="rte-img-input" accept="image/*" style="display:none" onchange="rteHandleImage(this)">
+      </div>
+
+      <h3 class="form-part">الصورة والكلمات المفتاحية</h3>
+      <div class="form-group">
+        <span class="form-label">صورة الخبر الرئيسية</span>
+        <div class="photo-row">
+          <div id="n-thumb-preview"></div>
+          <div>
             <input type="file" id="n-photo-file" accept="image/*" style="display:none" onchange="previewNewsThumb(this)">
-            <button type="button" class="btn-secondary" onclick="document.getElementById('n-photo-file').click()" style="width:100%;margin-bottom:8px">اختر صورة من الجهاز</button>
-            <input class="form-input" id="n-photo-url" aria-label="رابط صورة الخبر" placeholder="أو أدخل رابط URL للصورة..." oninput="previewNewsThumbUrl(this.value)" style="font-size:12px">
+            <button type="button" class="btn-secondary" onclick="document.getElementById('n-photo-file').click()">اختر صورة من الجهاز</button>
+            <button type="button" class="btn-secondary" id="n-photo-clear" onclick="clearNewsThumb()">إزالة الصورة</button>
+            <input class="form-input" id="n-photo-url" dir="ltr" aria-label="رابط صورة الخبر" placeholder="أو رابط الصورة: https://…" oninput="previewNewsThumbUrl(this.value)">
+            <input class="form-input" id="n-photo-caption" maxlength="250" aria-label="وصف الصورة ومصدرها" placeholder="وصف الصورة ومصدرها (اختياري)">
           </div>
         </div>
         <input type="hidden" id="n-thumbnail">
-        <div id="n-thumb-note" style="font-size:12px;color:var(--text-dim);margin-top:6px">إذا لم تختر صورة ظهرت الصورة الافتراضية للقسم.</div>
-        <input class="form-input" id="n-photo-caption" aria-label="وصف الصورة ومصدرها" placeholder="وصف الصورة ومصدرها (اختياري)" style="font-size:12px;margin-top:8px">
+        <p class="field-note" id="n-thumb-note">إذا لم تختر صورة ظهرت الصورة الافتراضية للقسم. الأفضل صورة عرضية لا يقل عرضها عن 1200 بكسل.</p>
       </div>
       <div class="form-group">
-        <label class="form-label" id="n-excerpt-label">ملخص الخبر</label>
-        <div id="excerpt-rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('bold')" title="عريض"><b>B</b></button>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('italic')" title="مائل"><i>I</i></button>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('underline')" title="تسطير"><u>U</u></button>
-          <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
-          <select onchange="excerptRteCmd('foreColor',this.value);this.value=''" class="rte-select" title="لون النص" style="font-size:12px">
-            <option value="">لون</option>
-            <option value="#F0EDE6">أبيض</option><option value="#000000">أسود</option>
-            <option value="#C9A84C">ذهبي</option>
-            <option value="#4A9EFF">أزرق</option><option value="#3DDC84">أخضر</option>
-            <option value="#FF5252">أحمر</option><option value="#A078FF">بنفسجي</option>
-            <option value="#FF9A3C">برتقالي</option>
-          </select>
-          <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('insertUnorderedList')" title="قائمة نقطية">≡</button>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('insertOrderedList')" title="قائمة مرقمة">1.</button>
-          <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('justifyRight')" title="محاذاة يمين">⇥</button>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('justifyCenter')" title="توسيط">⊟</button>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('justifyLeft')" title="محاذاة يسار">⇤</button>
-          <div style="width:1px;height:18px;background:var(--border-dim);margin:0 4px"></div>
-          <button type="button" class="rte-btn" onclick="excerptRteCmd('removeFormat')" title="مسح التنسيق">✕</button>
-          <div style="margin-right:auto"></div>
-          <button type="button" class="rte-btn" data-text-mode="n-excerpt-editor" aria-pressed="false" onclick="toggleTextMode('n-excerpt-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
-        </div>
-        <div id="n-excerpt-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-excerpt-label"
-             style="min-height:70px;max-height:180px;overflow:auto;background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:12px 14px;font-family:inherit;font-size:13px;line-height:1.6;color:var(--text);outline:none;direction:rtl"
-             data-placeholder="اكتب ملخصاً مختصراً للخبر..."></div>
-        <input type="hidden" id="n-excerpt">
+        <label class="form-label" for="n-tags">الكلمات المفتاحية</label>
+        <input class="form-input" id="n-tags" placeholder="مثال: آبل، آيفون، معالجات">
+        <p class="field-note">افصل بينها بفاصلة، حتى 10 كلمات. تظهر أسفل الخبر وتساعد القارئ على إيجاد أخبار مشابهة.</p>
       </div>
-      <div class="form-group">
-        <label class="form-label" id="n-content-label">محتوى الخبر</label>
-        <!-- Rich Text Toolbar -->
-        <div id="rte-toolbar" style="background:var(--dark-4);border:1px solid var(--border-dim);border-bottom:none;border-radius:var(--radius) 10px 0 0;padding:8px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="rte-btn" onclick="rteCmd('bold')" title="عريض"><b>B</b></button>
-          <button type="button" class="rte-btn" onclick="rteCmd('italic')" title="مائل"><i>I</i></button>
-          <button type="button" class="rte-btn" onclick="rteCmd('underline')" title="تسطير"><u>U</u></button>
-          <button type="button" class="rte-btn" onclick="rteCmd('strikeThrough')" title="شطب"><s>S</s></button>
-          <div style="width:1px;height:20px;background:var(--border-dim);margin:0 4px"></div>
-          <select onchange="rteCmd('fontSize',this.value);this.value=''" class="rte-select" title="حجم الخط">
-            <option value="">حجم</option>
-            <option value="1">صغير جداً</option><option value="2">صغير</option>
-            <option value="3">عادي</option><option value="4">كبير</option>
-            <option value="5">كبير جداً</option><option value="6">ضخم</option>
-          </select>
-          <select onchange="rteCmd('foreColor',this.value);this.value=''" class="rte-select" title="لون النص">
-            <option value="">لون</option>
-            <option value="#F0EDE6">أبيض</option><option value="#000000">أسود</option>
-            <option value="#C9A84C">ذهبي</option>
-            <option value="#4A9EFF">أزرق</option><option value="#3DDC84">أخضر</option>
-            <option value="#FF5252">أحمر</option><option value="#A078FF">بنفسجي</option>
-            <option value="#FF9A3C">برتقالي</option>
-          </select>
-          <select onchange="rteCmd('formatBlock',this.value);this.value=''" class="rte-select">
-            <option value="">تنسيق</option>
-            <option value="h2">عنوان كبير</option><option value="h3">عنوان متوسط</option>
-            <option value="p">فقرة</option><option value="blockquote">اقتباس</option>
-            <option value="pre">كود</option>
-          </select>
-          <div style="width:1px;height:20px;background:var(--border-dim);margin:0 4px"></div>
-          <button type="button" class="rte-btn" onclick="rteCmd('insertUnorderedList')" title="قائمة نقطية">≡</button>
-          <button type="button" class="rte-btn" onclick="rteCmd('insertOrderedList')" title="قائمة مرقمة">1.</button>
-          <button type="button" class="rte-btn" onclick="rteCmd('justifyRight')" title="محاذاة يمين">⇥</button>
-          <button type="button" class="rte-btn" onclick="rteCmd('justifyCenter')" title="توسيط">⊟</button>
-          <button type="button" class="rte-btn" onclick="rteCmd('justifyLeft')" title="محاذاة يسار">⇤</button>
-          <div style="width:1px;height:20px;background:var(--border-dim);margin:0 4px"></div>
-          <button type="button" class="rte-btn" onclick="rteInsertLink()" title="رابط">🔗</button>
-          <button type="button" class="rte-btn" onclick="rteInsertImage()" title="صورة">🖼</button>
-          <button type="button" class="rte-btn" onclick="rteInsertVideo()" title="فيديو يوتيوب">▶</button>
-          <button type="button" class="rte-btn" onclick="rteInsertDivider()" title="خط فاصل">—</button>
-          <div style="margin-right:auto"></div>
-          <button type="button" class="rte-btn" data-text-mode="rte-editor" aria-pressed="false" onclick="toggleTextMode('rte-editor')" title="الكتابة كنص عادي أو HTML">نص</button>
-          <button type="button" class="rte-btn" onclick="rteSetContent('')" title="مسح الكل" style="color:var(--red)">✕</button>
-        </div>
-        <div id="rte-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="n-content-label"
-          style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:0 0 10px 10px;padding:14px 16px;min-height:180px;color:var(--text);font-family:inherit;font-size:14px;line-height:1.8;outline:none;direction:rtl;text-align:right"
-          placeholder="اكتب تفاصيل الخبر كاملة هنا..."></div>
-        <!-- hidden file input for images -->
-        <input type="file" id="rte-img-input" accept="image/*" style="display:none" onchange="rteHandleImage(this)">
-      </div>
+
+      <h3 class="form-part">النشر</h3>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" id="n-status-label" for="n-status">الحالة</label>
-          <select class="form-select" id="n-status">
-          </select>
-          <div id="n-status-next" role="status" style="font-size:12px;color:var(--text-dim);margin-top:4px"></div>
+          <select class="form-select" id="n-status"></select>
+          <p class="field-note" id="n-status-next" role="status"></p>
           <!-- Shown to writers who cannot publish directly -->
-          <div id="n-status-writer-note" style="display:none;font-size:12px;color:var(--orange);margin-top:4px">
-            ليس لديك صلاحية النشر المباشر — قدّم للمراجعة وسيوافق عليها المحرر
-          </div>
+          <p class="field-note is-orange" id="n-status-writer-note" style="display:none">لا تنشر مباشرة: قدّم الخبر للمراجعة، ثم يعتمده المحرر وينشره.</p>
         </div>
+        <!-- Shown when the status is مجدول -->
+        <div class="form-group" id="n-schedule-group" style="display:none">
+          <label class="form-label" for="n-schedule-date">موعد النشر</label>
+          <input class="form-input" id="n-schedule-date" type="datetime-local">
+          <p class="field-note">بتوقيت جهازك. يُنشر الخبر وحده في هذا الموعد.</p>
+        </div>
+      </div>
+      <!-- Shown to a reviewer, and when the status is يحتاج تعديل or مرفوض -->
+      <div class="form-group" id="n-review-note-group" style="display:none">
+        <label class="form-label" id="n-review-note-label" for="n-review-note">ملاحظات المراجعة</label>
+        <textarea class="form-textarea" id="n-review-note" maxlength="500" placeholder="اكتب ملاحظاتك للكاتب" style="min-height:60px"></textarea>
+      </div>
+      <label class="check" data-perm="manage_breaking"><input type="checkbox" id="n-push"><span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <small id="n-push-note"></small></span></label>
+
+      <!-- Where the story appears: chosen by whoever publishes -->
+      <div data-perm="publish_articles">
+        <h3 class="form-part">مكان ظهور الخبر</h3>
         <div class="form-group">
-          <label class="form-label" for="n-pin">مكان الخبر في الصفحة الرئيسية</label>
+          <label class="form-label" for="n-pin">في الصفحة الرئيسية</label>
           <select class="form-select" id="n-pin">
             <option value="">حسب الوقت: الأحدث أولاً</option>
             <option value="hero">تثبيت في الخبر الرئيسي (البانر)</option>
             <option value="latest">تثبيت في أول «آخر الأخبار»</option>
           </select>
-          <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يبقى التثبيت حتى تلغيه. إذا ثبّتّ أكثر من خبر في البانر ظهر الأحدث.</div>
+          <p class="field-note">يبقى التثبيت حتى تلغيه. إذا ثبّتّ أكثر من خبر في البانر ظهر الأحدث.</p>
+        </div>
+        <div class="form-group">
+          <span class="form-label">أظهره أيضاً في</span>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="n-picked"><span id="n-picked-name">اختيارات المحرر</span></label>
+            <div id="n-side-lists" style="display:contents"></div><!-- admin-side-lists.js -->
+            <div id="n-custom-sections-wrap" style="display:contents"></div><!-- admin-sections.js -->
+            <label class="check" data-perm="manage_ticker"><input type="checkbox" id="n-in-ticker"><span>شريط أبرز العناوين <small>(بعد النشر)</small></span></label>
+            <label class="check" data-perm="manage_breaking"><input type="checkbox" id="n-in-breaking"><span>شريط الأخبار العاجلة <small>(بعد النشر)</small></span></label>
+          </div>
         </div>
       </div>
 
-      <!-- Rejection / revision note — shown when status is يحتاج تعديل or مرفوض -->
-      <div class="form-group" id="n-review-note-group" style="display:none">
-        <label class="form-label" id="n-review-note-label" for="n-review-note">ملاحظات المراجعة</label>
-        <textarea class="form-textarea" id="n-review-note" maxlength="500" placeholder="اكتب ملاحظاتك للكاتب..." style="min-height:60px"></textarea>
-      </div>
-
-      <!-- Scheduled publish date — shown when status is مجدول -->
-      <div class="form-group" id="n-schedule-group" style="display:none" data-perm="schedule_articles">
-        <label class="form-label" for="n-schedule-date">تاريخ ووقت النشر المجدول</label>
-        <input class="form-input" id="n-schedule-date" type="datetime-local">
-      </div>
-
-      <!-- Where else the story appears on the home page -->
-      <div class="form-group" data-perm="publish_articles">
-        <label class="form-label">إظهار الخبر أيضاً في</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-urgent" style="width:14px;height:14px">
-            <span>علامة «عاجل» بجانب العنوان</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-picked" style="width:14px;height:14px">
-            <span id="n-picked-name">اختيارات المحرر</span>
-          </label>
-          <div id="n-side-lists" style="display:contents"></div>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px" data-perm="manage_ticker">
-            <input type="checkbox" id="n-in-ticker" style="width:14px;height:14px">
-            <span>شريط أبرز العناوين المتحرك</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px" data-perm="manage_breaking">
-            <input type="checkbox" id="n-in-breaking" style="width:14px;height:14px">
-            <span>شريط الأخبار العاجلة</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;grid-column:1/-1" data-perm="manage_breaking">
-            <input type="checkbox" id="n-push" style="width:14px;height:14px">
-            <span>إرسال تنبيه إلى هواتف القراء المشتركين عند الحفظ <span style="color:var(--text-dim)" id="n-push-note">(مرة واحدة لكل خبر، والخبر منشور)</span></span>
-          </label>
-        </div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">يُضاف العنوان إلى الشريطين عندما تكون حالة الخبر «منشور».</div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="n-tags">الوسوم</label>
-        <input class="form-input" id="n-tags" placeholder="مثال: آبل، آيفون، معالجات">
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">افصل بينها بفاصلة. تظهر أسفل الخبر وتساعد القارئ على إيجاد أخبار مشابهة.</div>
-      </div>
-
-      <!-- Dynamic custom sections checkboxes — injected by admin-sections.js -->
-      <div class="form-group" id="n-custom-sections-wrap" style="display:none">
-        <!-- filled by syncSectionCheckboxesToNewsForm() -->
-      </div>
-
-      <!-- Metadata visibility toggles -->
-      <div class="form-group">
-        <label class="form-label">إظهار/إخفاء تفاصيل هذا الخبر</label>
-        <div style="background:var(--dark-3);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-show-author" checked style="width:14px;height:14px">
-            <span>اسم الكاتب</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-show-date" checked style="width:14px;height:14px">
-            <span>التاريخ</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-            <input type="checkbox" id="n-show-views" checked style="width:14px;height:14px">
-            <span>عدد المشاهدات</span>
-          </label>
-        </div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px">خيارات العرض تنطبق على البطاقة في الصفحة الرئيسية وعلى صفحة الخبر المفتوحة.</div>
+      <h3 class="form-part">تفاصيل الخبر</h3>
+      <div class="checks">
+        <label class="check" data-perm="publish_articles"><input type="checkbox" id="n-urgent"><span>علامة «عاجل» بجانب العنوان</span></label>
+        <label class="check" data-perm="publish_articles|approve_articles"><input type="checkbox" id="n-comments" checked><span>التعليقات <small id="n-comments-note"></small></span></label>
+        <label class="check"><input type="checkbox" id="n-show-author" checked><span>اسم الكاتب</span></label>
+        <label class="check"><input type="checkbox" id="n-show-date" checked><span>التاريخ <small id="n-date-note"></small></span></label>
+        <label class="check"><input type="checkbox" id="n-show-views" checked><span>عدد القراءات <small id="n-views-note"></small></span></label>
       </div>
 
     </div>
     <div class="modal-foot">
-      <!-- Status is controlled by الحاله dropdown above — save always respects it -->
+      <button class="btn-secondary at-start" onclick="previewStoryForm()">معاينة</button>
       <button class="btn-secondary" onclick="closeModal('news-modal')">إلغاء</button>
       <button class="btn-secondary" id="n-later-btn" onclick="saveNews(true)" hidden>حفظ ومتابعة لاحقاً</button>
       <button class="btn-primary" id="n-save-btn" onclick="saveNews()">حفظ الخبر</button>
@@ -1492,54 +1209,24 @@
   </div>
 </div>
 
-<!-- Latest News Ticker Modal -->
-<div class="modal-overlay" id="latest-modal">
-  <div class="modal" style="max-width:480px">
+<!-- A text of one of the two strips -->
+<div class="modal-overlay" id="strip-modal">
+  <div class="modal" style="max-width:480px" role="dialog" aria-modal="true" aria-labelledby="strip-title">
     <div class="modal-head">
-      <div class="modal-title">إضافة نص لشريط أبرز العناوين</div>
-      <button class="modal-close" onclick="closeModal('latest-modal')">✕</button>
+      <div class="modal-title" id="strip-title"></div>
+      <button class="modal-close" onclick="closeModal('strip-modal')" aria-label="إغلاق">✕</button>
     </div>
     <div class="modal-body">
-      <input type="hidden" id="l-edit-id">
       <div class="form-group">
-        <label class="form-label">نص الخبر *</label>
-        <textarea class="form-textarea" id="l-text" placeholder="أدخل نص الخبر الذي سيظهر في الشريط..." style="min-height:80px"></textarea>
+        <label class="form-label" for="strip-text">النص *</label>
+        <textarea class="form-textarea" id="strip-text" maxlength="200" style="min-height:80px"></textarea>
       </div>
-      <div class="form-group">
-        <label class="form-label">الحالة</label>
-        <select class="form-select" id="l-status">
-          <option value="نشط">نشط — يظهر في الشريط</option>
-          <option value="متوقف">متوقف — مخفي</option>
-        </select>
-      </div>
+      <label class="check"><input type="checkbox" id="strip-on"><span id="strip-on-name"></span></label>
+      <p class="field-note" id="strip-note"></p>
     </div>
     <div class="modal-foot">
-      <button class="btn-secondary" onclick="closeModal('latest-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="saveLatest()">إضافة للشريط</button>
-    </div>
-  </div>
-</div>
-
-<!-- Breaking Modal -->
-<div class="modal-overlay" id="breaking-modal">
-  <div class="modal" style="max-width:480px">
-    <div class="modal-head">
-      <div class="modal-title" id="breaking-modal-title">إضافة خبر عاجل</div>
-      <button class="modal-close" onclick="closeModal('breaking-modal')">✕</button>
-    </div>
-    <div class="modal-body">
-      <input type="hidden" id="b-edit-id">
-      <div class="form-group">
-        <label class="form-label">نص الخبر العاجل *</label>
-        <textarea class="form-textarea" id="b-text" placeholder="أدخل نص الخبر العاجل الذي سيظهر في الشريط الأحمر..." style="min-height:90px"></textarea>
-      </div>
-      <div style="background:color-mix(in srgb,var(--red) 8%,transparent);border:1px solid color-mix(in srgb,var(--red) 15%,transparent);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--red);margin-top:4px">
-        لتفعيل الشريط العاجل على الموقع، استخدم مفتاح التشغيل في صفحة الشريط العاجل
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn-secondary" onclick="closeModal('breaking-modal')">إلغاء</button>
-      <button class="btn-primary" onclick="saveBreaking()">حفظ</button>
+      <button class="btn-secondary" onclick="closeModal('strip-modal')">إلغاء</button>
+      <button class="btn-primary" id="strip-save" onclick="saveStripText()">حفظ</button>
     </div>
   </div>
 </div>

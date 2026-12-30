@@ -169,8 +169,8 @@ function _syncForm() {
   if (!wrap) return;
   const on = new Set(_boxes().filter(b => b.checked).map(b => b.value));
   $('n-picked-name').textContent = _lists().find(l => l.id === 'picks').name;
-  wrap.innerHTML = _marked().filter(l => l.id !== 'picks').map(l => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px">
-    <input type="checkbox" value="${escHtml(l.id)}" style="width:14px;height:14px"${on.has(l.id) ? ' checked' : ''}>
+  wrap.innerHTML = _marked().filter(l => l.id !== 'picks').map(l => `<label class="check">
+    <input type="checkbox" value="${escHtml(l.id)}"${on.has(l.id) ? ' checked' : ''}>
     <span>${escHtml(l.name)}${l.active ? '' : ' (مخفية)'}</span>
   </label>`).join('');
 }
