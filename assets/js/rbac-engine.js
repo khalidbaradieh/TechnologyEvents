@@ -20,7 +20,7 @@ export const PERMISSIONS = [
   // ── محتوى الأخبار ─────────────────────────────────────────────
   { id: 'add_articles',      label: 'إضافة أخبار',                group: 'محتوى',  icon: '➕' },
   { id: 'edit_articles',     label: 'تعديل مقالاتي',              group: 'محتوى',  icon: '✏️' },
-  { id: 'edit_any_article',  label: 'تعديل أي مقال',              group: 'محتوى',  icon: '✏️' },
+  { id: 'edit_any_article',  label: 'تعديل أي مقال (عدا مسودات غيره)',              group: 'محتوى',  icon: '✏️' },
   { id: 'delete_articles',   label: 'حذف الأخبار',                group: 'محتوى',  icon: '🗑' },
   { id: 'publish_articles',  label: 'نشر الأخبار',                group: 'محتوى',  icon: '📤' },
   { id: 'approve_articles',  label: 'اعتماد المقالات',            group: 'محتوى',  icon: '✅' },

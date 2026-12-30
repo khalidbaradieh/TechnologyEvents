@@ -82,10 +82,15 @@ service cloud.firestore {
         && (d.get('createdBy', '') in [me().name, me().get('user', me().name)]
             || d.get('author', '') == me().name);
     }
-    // Visitors see published and scheduled articles; drafts are for members.
+    // Visitors see published and scheduled articles; members see all that was sent on.
+    // A draft is only for who saved it (draftOf), whatever the role of the others.
     // (Scheduled ones stay readable because the site publishes them on time.)
     match /news/{id} {
-      allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول'] || isActive();
+      allow read: if resource.data.status in ['منشور', 'مجدول - تم النشر', 'مجدول']
+        || (isActive() && (resource == null
+          || resource.data.status in ['مقدم', 'قيد المراجعة', 'تمت المراجعة', 'يحتاج تعديل', 'معتمد', 'منشور', 'مجدول', 'مجدول - تم النشر', 'مرفوض', 'مؤرشف']
+          || resource.data.draftOf == request.auth.uid));
+      function draftOk(d) { return d.get('status', '') != 'مسودة' || d.get('draftOf', '') == request.auth.uid; }
       // p: what this member may do. The same table as admin-workflow.js: change both together.
       function writes(p)  { return 'add_articles' in p || 'edit_articles' in p; }
       function desk(p)    { return 'publish_articles' in p && 'edit_any_article' in p; }
@@ -102,7 +107,7 @@ service cloud.firestore {
       }
       // Whose turn it is, and what they may do with the story then
       function step(p, d, from, to, own) {
-        return from in ['مسودة', ''] ? ((own && writes(p)) || desk(p))
+        return from in ['مسودة', ''] ? (((own || from == 'مسودة') && writes(p)) || desk(p)) // a draft is their own: draftOk
               && (to in [from, 'مسودة', 'مقدم'] || (to in ['معتمد', 'مجدول', 'منشور'] && passes(p)) || (to == 'مؤرشف' && 'publish_articles' in p))
           : from == 'يحتاج تعديل' ? (own && writes(p) && to in [from, 'مقدم']) || (to == 'قيد المراجعة' && 'assign_articles' in p)
           : from in ['مقدم', 'قيد المراجعة', 'تمت المراجعة'] ?
@@ -154,13 +159,13 @@ service cloud.firestore {
         let p = myPerms();
         let d = resource.data;
         let from = d.get('status', '');
-        return 'delete_articles' in p
+        return from == 'مسودة' || ('delete_articles' in p
           && (from in ['مرفوض', 'مؤرشف'] || (from == 'يحتاج تعديل' && 'assign_articles' in p)
-              || (from in ['معتمد', 'مجدول', 'منشور', 'مجدول - تم النشر'] ? 'publish_articles' in p : step(p, d, from, from, ownsArticle(d))));
+              || (from in ['معتمد', 'مجدول', 'منشور', 'مجدول - تم النشر'] ? 'publish_articles' in p : step(p, d, from, from, ownsArticle(d)))));
       }
-      allow create: if isManager() || (isActive() && mayCreate());
-      allow update: if isManager() || (isActive() && mayUpdate());
-      allow delete: if isManager() || (isActive() && mayDelete());
+      allow create: if draftOk(request.resource.data) && (isManager() || (isActive() && mayCreate()));
+      allow update: if draftOk(resource.data) && draftOk(request.resource.data) && (isManager() || (isActive() && mayUpdate()));
+      allow delete: if draftOk(resource.data) && (isManager() || (isActive() && mayDelete()));
     }
 
     // ── Settings ───────────────────────────────────────────────

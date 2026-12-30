@@ -135,7 +135,7 @@
   .btn-login:hover { opacity: 0.9; }
 
 /* Moving dots on the sign-in button until the page opens */
-.is-loading { position: relative; color: transparent !important; cursor: progress; }
+.is-loading { position: relative; color: transparent !important; cursor: default; }
 .is-loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--dark); color: var(--dark);
   box-shadow: -16px 0, 16px 0; animation: login-dots 1.2s infinite linear; }
 @keyframes login-dots {
@@ -357,6 +357,7 @@
   }
 
   .btn-primary:hover { opacity: 0.9; }
+  #n-save-btn:disabled { opacity: .4; cursor: default; }
 
   .btn-secondary {
     text-decoration: none;

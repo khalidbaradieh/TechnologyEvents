@@ -9,7 +9,8 @@
 //   A reviewer who cannot approve ends with «تمت المراجعة», and an approver decides.
 //
 // At every status the story is with one side only, and the others just read it:
-//   مسودة, يحتاج تعديل        its writer
+//   مسودة                     who saved it (draftOf): nobody else can read, change or delete it
+//   يحتاج تعديل               its writer
 //   مقدم, قيد المراجعة        its reviewer, or any reviewer while nobody has it
 //   تمت المراجعة              who approves
 //   معتمد, مجدول, منشور       who publishes
@@ -29,7 +30,7 @@ import { defaultPhoto } from '/modules/photos.js';
 const tint = c => `color-mix(in srgb,${c} 13%,transparent)`;
 /** label: the badge. by: who brought it here. next: what it means, shown in the form and the history. */
 export const STATUS = {
-  'مسودة':        { label: 'مسودة',              color: 'var(--text-dim)', by: 'الإنشاء',  next: 'ليس على الموقع. يكمله كاتبه ثم يقدّمه أو ينشره.' },
+  'مسودة':        { label: 'مسودة',              color: 'var(--text-dim)', by: 'الإنشاء',  next: 'ليس على الموقع، ولا يراه غيرك. أكمله ثم قدّمه أو انشره.' },
   'مقدم':         { label: 'مقدم للمراجعة',      color: 'var(--orange)',   by: 'التقديم',  next: 'ليس على الموقع. ينتظر من يراجعه في قائمة الاعتماد.' },
   'قيد المراجعة': { label: 'قيد المراجعة',       color: 'var(--accent)',   by: 'المراجعة', next: 'ليس على الموقع. ينتظر القرار في قائمة الاعتماد.' },
   'تمت المراجعة': { label: 'روجع، ينتظر الاعتماد', color: 'var(--purple)', by: 'المراجعة', next: 'ليس على الموقع. أنهى المراجع عمله، وينتظر من يعتمده.' },
@@ -176,6 +177,7 @@ window.assignStory = async id => {
 // ── WHOSE TURN IT IS ──────────────────────────────────────────────
 const _own    = n => !n.fromReader && _host.isOwn(n);
 const _writes = () => _host.can('add_articles') || _host.can('edit_articles');
+const _mine   = n => !!n.draftOf && n.draftOf === _host.me(); // a draft
 const _desk   = () => _host.can('publish_articles') && _host.can('edit_any_article');
 /** Approves and publishes: the only one who may pass their own story. */
 const _final  = () => _host.can('approve_articles') && _host.can('publish_articles');
@@ -186,7 +188,7 @@ export const mayReview = n => REVIEWING.includes(n.status)
 /** May this member open the story and change it now? */
 export function canEditStory(n) {
   switch (n?.status) {
-    case 'مسودة':       return (_own(n) && _writes()) || _desk();
+    case 'مسودة':       return _mine(n) && (_writes() || _desk());
     case 'يحتاج تعديل': return _own(n) && _writes();
     case 'مقدم': case 'قيد المراجعة': case 'تمت المراجعة': return mayReview(n);
     case 'معتمد': case 'مجدول': case 'منشور': return _desk();
@@ -194,6 +196,7 @@ export function canEditStory(n) {
   }
 }
 export function canDeleteStory(n) {
+  if (n?.status === 'مسودة') return _mine(n);
   if (!_host.can('delete_articles')) return false;
   if (['مرفوض', 'مؤرشف'].includes(n.status)) return true;
   if (APPROVED.includes(n.status)) return _host.can('publish_articles');
@@ -205,7 +208,8 @@ export const waitsForMe = n => mayReview(n) || (n.status === 'يحتاج تعد�
 export function turnText(n) {
   const held = !_holder(n) ? '' : reviewerShown(n).secret ? 'المراجع' : n.reviewer.name;
   switch (n.status) {
-    case 'مسودة': case 'يحتاج تعديل': return `عند الكاتب ${n.author || ''}`.trim();
+    case 'مسودة': return 'مسودة عند من حفظها';
+    case 'يحتاج تعديل': return `عند الكاتب ${n.author || ''}`.trim();
     case 'مقدم': case 'قيد المراجعة': return held === 'المراجع' ? 'عند المراجع' : held ? `عند المراجع ${held}` : 'ينتظر من يراجعه';
     case 'تمت المراجعة': return held ? `عند ${held} ليعتمده` : 'ينتظر من يعتمده';
     case 'معتمد':  return 'ينتظر من ينشره';
@@ -278,7 +282,7 @@ export function applyMove(story, from, to, { note = '', when = '', who, role } =
 
 /** The title of a draft saved without one. */
 export const NO_TITLE = 'مسودة بلا عنوان';
-const _unfinished = n => n.status === 'مسودة' && (!n.cat || !n.title || n.title === NO_TITLE);
+const _unfinished = n => n.status === 'مسودة' && (!n.cat || (_host.cats().length && !_host.cats().some(c => c.name === n.cat)) || !n.title || n.title === NO_TITLE);
 
 let _busy = false;
 window.moveStory = async (id, to) => {
@@ -312,6 +316,22 @@ window.moveStory = async (id, to) => {
     _host.toast('لم تتغير الحالة. تحقق من اتصالك ثم حاول من جديد');
   } finally { _busy = false; }
 };
+
+/** Statuses whose writer has the story: it leaves them with «إرسال». */
+export const WRITING = ['', 'مسودة', 'يحتاج تعديل'];
+/** Before a story is sent from the form: says what happens to it, and waits for a yes. */
+export function confirmSend(title, to, when) {
+  const box = document.getElementById('flow-dialog'), f = box.querySelector('form').elements, $ = q => box.querySelector(q);
+  $('h3').textContent = { 'مقدم': 'إرسال الخبر للمراجعة؟', 'منشور': 'نشر الخبر الآن؟', 'مجدول': 'جدولة الخبر؟', 'معتمد': 'اعتماد الخبر؟' }[to] || `${moveName('', to)}؟`;
+  $('.flow-story').textContent = title;
+  $('.flow-text').textContent = { 'مقدم': 'يذهب الخبر إلى قائمة الاعتماد ليراجعه المحررون، ولا تستطيع تعديله أثناء المراجعة.', 'منشور': 'يظهر الخبر على الموقع مباشرة، دون مراجعة.', 'مجدول': `يُنشر وحده في ${whenText(when)}.` }[to] || STATUS[to].next;
+  $('.flow-note').hidden = $('.flow-when').hidden = true;
+  f.note.required = f.when.required = false;
+  $('[value=yes]').textContent = to === 'مقدم' ? 'إرسال للمراجعة' : moveName('', to);
+  box.returnValue = '';
+  box.showModal();
+  return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'yes'), { once: true }));
+}
 
 /** Ask only when something is needed: a reason, a time, or a yes before a story leaves the site. */
 function _ask(story, from, to) {

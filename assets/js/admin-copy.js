@@ -31,17 +31,18 @@ async function _change(edit) {
   } catch (_) { /* this browser keeps no copy */ }
 }
 
-/** The stories as [record name, story], if nothing changed since `rev`; otherwise null. */
-export async function storiesAt(rev) {
+/** The stories as [record name, story], if nothing changed since `rev`; otherwise null.
+ *  Only for the member who read them (`uid`): their own drafts are among them. */
+export async function storiesAt(rev, uid) {
   try {
     const copy = rev ? await _turn(_read) : null;
-    return copy?.rev === rev && Date.now() - copy.at < KEEP_MS ? copy.docs : null;
+    return copy?.rev === rev && copy.uid === uid && Date.now() - copy.at < KEEP_MS ? copy.docs : null;
   } catch (_) { return null; }
 }
 
 /** `rev` must have been read before the stories, so a change in between is noticed. */
-export async function keepStories(rev, docs) {
-  try { await _turn(async () => { try { await _drop(); if (rev) await _save({ rev, at: Date.now(), docs }); } catch (e) { console.warn('[Copy]', e); await _drop(); } }); }
+export async function keepStories(rev, uid, docs) {
+  try { await _turn(async () => { try { await _drop(); if (rev) await _save({ rev, uid, at: Date.now(), docs }); } catch (e) { console.warn('[Copy]', e); await _drop(); } }); }
   catch (_) { /* this browser keeps no copy */ }
 }
 

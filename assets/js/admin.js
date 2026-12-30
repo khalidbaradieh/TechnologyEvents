@@ -13,7 +13,7 @@ import {
 import {
   initSections, initAdminSections, homeNow, savedHome, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
-import { initWorkflow, STATUS, NO_TITLE, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, showStoryPreview, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
+import { initWorkflow, STATUS, NO_TITLE, WRITING, confirmSend, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, showStoryPreview, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
 import { initSideLists, renderSideLists, setStoryLists, storyLists, markedListNames } from '/assets/js/admin-side-lists.js';
 import { initStructure, showStructurePart, structureChanged } from '/assets/js/admin-structure.js';
@@ -98,15 +98,21 @@ _newsChannel?.addEventListener('message', async ({ data }) => {
   // The other tab may have put the story in the ticker or the breaking bar
   if (latest?.items)   latestData   = latest.items;
   if (breaking?.items) breakingData = breaking.items;
-  try { localStorage.setItem(STORE.NEWS, JSON.stringify(newsData)); } catch (_) {}
+  try { _keepNews(); } catch (_) {}
   filterNews(); renderLatest(); renderBreaking();
   _updateApprovalBadge();
   if (document.getElementById('page-approval-queue').classList.contains('active')) renderApprovalQueue();
   renderNotices();
 });
 
+const _uid = () => auth.currentUser?.uid || _loadRbacSession()?.uid || '';
+/** The quick copy in this browser has no drafts: another member may sign in here next. */
+const _keepNews = () => localStorage.setItem(STORE.NEWS, JSON.stringify(newsData.filter(n => n.status !== 'مسودة')));
+
 // Save one news article doc: news/{id}
 async function _fbSetNews(item) {
+  // A draft belongs to who saved it, and only they can read it (firestore.rules)
+  if (item.status === 'مسودة') item.draftOf = _uid(); else delete item.draftOf;
   try {
     const d = JSON.parse(JSON.stringify(item)); // strip undefined values
     if (!d.id) return;
@@ -189,7 +195,7 @@ function _isFullAccess() { return _curUser?.roleId === 'manager'; }
 
 function saveAll() {
   // 1. localStorage (instant, keeps admin UI fast)
-  try { localStorage.setItem(STORE.NEWS,     JSON.stringify(newsData)); }     catch(_) {}
+  try { _keepNews(); } catch(_) {}
   try { localStorage.setItem(STORE.LATEST,   JSON.stringify(latestData)); }   catch(_) {}
   try { localStorage.setItem(STORE.BREAKING, JSON.stringify(breakingData)); } catch(_) {}
   try { localStorage.setItem(STORE.CATS,     JSON.stringify(catsData)); }     catch(_) {}
@@ -204,6 +210,7 @@ function saveAll() {
 function loadAll() {
   // Load from localStorage immediately (fast, for UI)
   try { newsData     = JSON.parse(localStorage.getItem(STORE.NEWS))     || DEF_NEWS;    } catch(e) { newsData     = DEF_NEWS;    }
+  newsData = newsData.filter(n => n.status !== 'مسودة'); // an earlier version kept drafts here
   try { latestData   = JSON.parse(localStorage.getItem(STORE.LATEST))   || DEF_LATEST;  } catch(e) { latestData   = DEF_LATEST;  }
   try { breakingData = JSON.parse(localStorage.getItem(STORE.BREAKING)) || DEF_BREAKING;} catch(e) { breakingData = DEF_BREAKING;}
   try { const sc = JSON.parse(localStorage.getItem(STORE.CATS)); if(sc&&sc.length) catsData = sc; } catch(e) {}
@@ -237,16 +244,21 @@ async function _refreshRoles() {
   if (rbac?.roles?.length) localStorage.setItem(STORE.RBAC_ROLES, JSON.stringify(rbac.roles));
 }
 
+/** What this member may read: every story that was sent on, and their own drafts. */
+const _readable = (...more) => [
+  query(collection(_db, DB.NEWS), where('status', 'in', Object.keys(STATUS).filter(s => s !== 'مسودة').concat('مجدول - تم النشر')), ...more),
+  query(collection(_db, DB.NEWS), where('status', '==', 'مسودة'), where('draftOf', '==', _uid()), ...more),
+];
 async function _loadAllFromFirestore() {
   try {
     await Promise.all([_refreshMembers(), loadReadCounts()]);
     // Load the stories: from this browser's copy when nothing changed since
     await sendOwedNote();
     const rev = await lastChange().catch(() => 0);
-    let docs = await storiesAt(rev);
+    let docs = await storiesAt(rev, _uid());
     if (!docs) {
-      docs = (await getDocs(collection(_db, DB.NEWS))).docs.map(d => [d.id, d.data()]);
-      keepStories(rev, docs);
+      docs = (await Promise.all(_readable().map(q => getDocs(q)))).flatMap(s => s.docs).map(d => [d.id, d.data()]);
+      keepStories(rev, _uid(), docs);
     }
     const fbNews = [];
     _newsDocs.clear();
@@ -254,7 +266,7 @@ async function _loadAllFromFirestore() {
     fbNews.sort((a,b) => Number(b.id||0) - Number(a.id||0));
     if (fbNews.length) {
       newsData = fbNews;
-      localStorage.setItem('atq_news', JSON.stringify(newsData));
+      _keepNews();
     } else if (newsData.length && newsData !== DEF_NEWS && _isFullAccess()) {
       // Firestore empty but localStorage has real data → push it up
       newsData.forEach(item => _fbSetNews(item));
@@ -989,7 +1001,7 @@ function _watchWorkflow() {
       try {
         const d = await getDoc(doc(_db, DB.NEWS, c.doc.id));
         if (d.exists()) put(_readStory(d)); else if (id) newsData = newsData.filter(n => n.id !== id);
-      } catch (_) { /* seen at the next reload */ }
+      } catch (e) { if (id && e.code === 'permission-denied') newsData = newsData.filter(n => n.id !== id); } // taken back as a draft
     }
     filterNews();
     _updateApprovalBadge();
@@ -1131,7 +1143,8 @@ function resetNewsForm() {
 
 /** «تفاصيل الخبر» of a new story, until someone who may change them does. firestore.rules has the same. */
 const STORY_DETAILS = { priority: 'عادي', commentsEnabled: false, showAuthor: true, showDate: true, showViews: true };
-const DRAFT_SAVED = 'حُفظت المسودة. تجدها في «إدارة الأخبار» لتكملها متى شئت';
+const SENT = 'أُرسل الخبر للمراجعة. تتابع حالته في «إدارة الأخبار»';
+const DRAFT_SAVED = 'حُفظت المسودة. تجدها في «إدارة الأخبار»، ولا يراها غيرك حتى تقدّمها';
 /** `later`: continue another time. A review stays open; a story keeps its status, and a new one becomes a draft. */
 async function saveNews(later = false) {
   const eid = document.getElementById('news-edit-id').value, existing = eid && !_review ? newsData.find(n => n.id == eid) : null;
@@ -1158,6 +1171,9 @@ async function saveNews(later = false) {
   if (requestedStatus === 'مجدول' && (isNaN(time) || (time <= Date.now() && when.value !== toField(before?.scheduledAt)))) {
     showToast(isNaN(time) ? 'اختر تاريخ النشر ووقته' : 'اختر موعداً لم يمضِ بعد'); when.focus(); return;
   }
+
+  const sent = !later && !_review && WRITING.includes(from) && requestedStatus !== from;
+  if (sent && !await confirmSend(title, requestedStatus, when.value)) return; // back to the form, nothing saved
 
   const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
   const pushNow = chk('n-push') && _hasPerm('manage_breaking') && _pushOn();
@@ -1191,7 +1207,7 @@ async function saveNews(later = false) {
 
   if (eid) {
     const buttons = ['n-save-btn', 'n-later-btn'].map(id => document.getElementById(id));
-    if (!existing || buttons[0].disabled) return; // already being saved
+    if (!existing || buttons[1].disabled) return; // already being saved
     buttons.forEach(b => { b.disabled = true; });
     try {
       // Another member may have decided or been given the story since it was opened here
@@ -1221,25 +1237,25 @@ async function saveNews(later = false) {
       if (!await _fbSetNews(n)) return; // it said why; the form stays open with the text
       _syncStrips(old.title, n);
       newsData[newsData.findIndex(x => x.id == eid)] = n;
-      showToast(draft ? DRAFT_SAVED : later && _inReview ? 'حُفظت المراجعة. تجدها في «قائمة الاعتماد» لتكملها' : moved ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? later ? 'حُفظ التعديل، ولم يُقدَّم الخبر بعد' : 'حُفظ التعديل' : 'لم يتغير شيء');
+      showToast(draft ? DRAFT_SAVED : later && _inReview ? 'حُفظت المراجعة. تجدها في «قائمة الاعتماد» لتكملها' : sent && n.status === 'مقدم' ? SENT : moved ? `حُفظ الخبر. ${STATUS[n.status].next}` : changed.length ? later ? 'حُفظ التعديل، ولم يُقدَّم الخبر بعد' : 'حُفظ التعديل' : 'لم يتغير شيء');
     } catch (e) {
       console.warn('[Admin] saveNews', e);
       showToast('لم يُحفظ. تحقق من اتصالك ثم حاول من جديد');
       return;
-    } finally { buttons.forEach(b => { b.disabled = false; }); }
+    } finally { buttons[1].disabled = false; _syncSend(); }
   } else {
     const buttons = ['n-save-btn', 'n-later-btn'].map(id => document.getElementById(id));
-    if (buttons[0].disabled) return; // already being saved
+    if (buttons[1].disabled) return; // already being saved
     obj.id = Date.now();
     _auditStamp(obj, 'create', { to: 'مسودة' });
     if (requestedStatus !== 'مسودة') applyMove(obj, 'مسودة', requestedStatus, { when: obj.scheduledAt });
     buttons.forEach(b => { b.disabled = true; });
     const saved = await _fbSetNews(obj);
-    buttons.forEach(b => { b.disabled = false; });
+    buttons[1].disabled = false; _syncSend();
     if (!saved) return; // it said why; the form stays open with the text
     _syncStrips(title, obj);
     if (!newsData.some(x => x.id === obj.id)) newsData.unshift(obj);
-    showToast(draft ? DRAFT_SAVED : `أُضيف الخبر. ${STATUS[obj.status].next}`);
+    showToast(draft ? DRAFT_SAVED : obj.status === 'مقدم' ? SENT : `أُضيف الخبر. ${STATUS[obj.status].next}`);
   }
   filterNews();
   saveAll();
@@ -1405,10 +1421,12 @@ function _populateStatusDropdown(existingArticle) {
   // The status it has now, and the steps this member can take from it.
   const now = _review || _inReview ? null : existingArticle?.status, next = nextStatuses(existingArticle).filter(s => !(_inReview && s === 'قيد المراجعة'));
   document.getElementById('n-status-label').textContent = _inReview ? 'قرار المراجعة' : 'الحالة';
-  const options = [...new Set([now, ...next])].filter(Boolean);
+  // While it is written, the choice is where «إرسال» takes it; a draft is only saved, not sent
+  const writing = !_review && !_inReview && WRITING.includes(now || '');
+  const options = (writing && now !== 'مسودة' ? next : [...new Set([now, ...next])]).filter(Boolean);
   sel.innerHTML = options.map(s => `<option value="${escHtml(s)}">${escHtml(_inReview ? moveName(existingArticle.status, s) : s === now ? statusLabel(existingArticle) : STATUS[s]?.label || s)}</option>`).join('');
   // A review goes to the next level this role reaches: approved, or sent up to who approves
-  sel.value = now || (_inReview && ['معتمد', 'تمت المراجعة'].find(s => options.includes(s))) || ['منشور', 'معتمد', 'مسودة'].find(s => options.includes(s)) || options[0];
+  sel.value = (options.includes(now) && now) || (_inReview && ['معتمد', 'تمت المراجعة'].find(s => options.includes(s))) || ['منشور', 'معتمد', 'مقدم', 'مسودة'].find(s => options.includes(s)) || options[0];
 }
 
 // ── Show/hide review note field based on status ──
@@ -1427,9 +1445,13 @@ function _toggleReviewNoteField(status) {
 }
 
 // ── Configure action buttons in modal footer based on role + article state ──
+/** A draft is kept with «حفظ كمسودة»; «إرسال» waits for another status. */
+function _syncSend() {
+  document.getElementById('n-save-btn').disabled = !_review && !_inReview && document.getElementById('n-status').value === 'مسودة';
+}
 function _setupNewsModalButtons(article) {
   const saveBtn = document.getElementById('n-save-btn');
-  if (saveBtn) { saveBtn.style.display = ''; saveBtn.textContent = _inReview ? 'إنهاء المراجعة' : 'حفظ الخبر'; }
+  if (saveBtn) { saveBtn.style.display = ''; saveBtn.textContent = _inReview ? 'إنهاء المراجعة' : !_review && WRITING.includes(article?.status || '') ? 'إرسال' : 'حفظ الخبر'; }
   // Saved without a decision: a review, a draft, or a story sent back that is not ready yet
   const laterBtn = document.getElementById('n-later-btn'), status = article?.status || '';
   laterBtn.hidden = !!_review || !(_inReview || ['', 'مسودة', 'يحتاج تعديل'].includes(status));
@@ -1443,7 +1465,8 @@ function _setupNewsModalButtons(article) {
     statusSel.onchange = () => {
       _toggleReviewNoteField(statusSel.value);
       document.getElementById('n-schedule-group').style.display = statusSel.value === 'مجدول' ? 'block' : 'none';
-      document.getElementById('n-status-next').textContent = STATUS[statusSel.value]?.next || '';
+      document.getElementById('n-status-next').textContent = statusSel.value === 'مسودة' ? 'لا يراها غيرك. احفظها بزر «حفظ كمسودة»، ولإرسالها اختر حالة أخرى.' : STATUS[statusSel.value]?.next || '';
+      _syncSend();
     };
     statusSel.onchange();
   }
@@ -1588,7 +1611,7 @@ function renderCats() {
 
 // Asked from the database, since other members add articles while this panel is open.
 const _catArticles = async name =>
-  (await getDocs(query(collection(_db, DB.NEWS), where('cat', '==', name)))).docs.map(d => d.ref);
+  (await Promise.all(_readable(where('cat', '==', name)).map(q => getDocs(q)))).flatMap(s => s.docs).map(d => d.ref);
 
 /**
  * Save the categories. With `from` and `to`, the articles of one category move
@@ -1614,7 +1637,7 @@ async function _saveCats(items, from = null, to = null) {
   catsData = items;
   try {
     localStorage.setItem(STORE.CATS, JSON.stringify(catsData));
-    localStorage.setItem(STORE.NEWS, JSON.stringify(newsData));
+    _keepNews();
   } catch (_) { /* silent */ }
   renderCats(); refreshCatDropdowns();
   if (from !== null) filterNews();
@@ -2024,7 +2047,7 @@ function askDelete(type, id, label) {
 }
 function confirmDelete() {
   // ── RBAC security check ────────────────────────────────────
-  if (_delType === 'news' && !_hasPerm('delete_articles')) {
+  if (_delType === 'news' && !_hasPerm('delete_articles') && !canDeleteStory(newsData.find(n => n.id === _delTarget))) {
     showToast('ليس لديك صلاحية حذف الأخبار');
     closeModal('del-modal');
     return;
