@@ -5,7 +5,7 @@
 // ================================================================
 
 import { _fb, _reg, getNewsData }  from '/assets/js/site-state.js';
-import { storyRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
+import { relatedRow, articleUrl, photoOf, storyDay, fullDate, sectionUrl, authorUrl, searchUrl, photoImg } from '/assets/js/site-cards.js';
 import { photoSizes }               from '/modules/photos.js';
 import { showHead }                 from '/assets/js/site-head.js';
 import { _applyAdBanner }           from '/assets/js/site-ads.js';
@@ -493,5 +493,5 @@ export function renderSuggestedNews(article) {
   const pool     = [...sameCat, ...others].slice(0, count);
   if (!pool.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  scroll.innerHTML = pool.map(storyRow).join('');
+  scroll.innerHTML = pool.map(relatedRow).join('');
 }

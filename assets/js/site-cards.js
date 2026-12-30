@@ -74,9 +74,9 @@ export function photoImg(n, kind = 'card') {
     `${n.thumbnail ? ` data-fallback="${escHtml(defaultPhoto(siteCats(), n.cat, n.id))}"` : ''} ${first ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
 
-/** Section name and time, for the latest news. */
-export const latestMeta = n => `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}` +
-  `<span class="cat">${escHtml(n.cat || '')}</span><span class="ago">${escHtml(agoLabel(n))}</span></p>`;
+/** Section name and time, above the title. */
+export const latestMeta = (n, when = agoLabel(n)) => `<p class="story-cat">${n.priority === 'عاجل' ? '<b class="urgent">عاجل</b>' : ''}` +
+  `<span class="cat">${escHtml(n.cat || '')}</span>${when ? `<span class="ago">${escHtml(when)}</span>` : ''}</p>`;
 
 /** Attributes that make a link open a story (handled once, in site-ui.js). */
 export const storyLink = n => `href="${escHtml(articleUrl(n.id))}" data-open="${escHtml(n.id)}"`;
@@ -105,8 +105,19 @@ export function storyCard(n, variant = 'g', { date = false } = {}) {
     </div></a></article>`;
 }
 
-/** One line of the "more news" list: photo, title, full date and section. */
+/** One line of the "more news" list: photo, section and full date, title. */
 export function storyRow(n) {
+  _reg(n);
+  return `<article class="story story-row"><a ${storyLink(n)}>
+    ${photoImg(n, 'row')}
+    <div class="story-text">
+      ${latestMeta(n, n.showDate === false ? '' : fullDate(storyDay(n)))}
+      <h3>${escHtml(n.title)}</h3>
+    </div></a></article>`;
+}
+
+/** The same inside a story («أخبار ذات صلة»): more compact, with the date below the title. */
+export function relatedRow(n) {
   _reg(n);
   const when = n.showDate === false ? '' : fullDate(storyDay(n));
   const clock = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>';

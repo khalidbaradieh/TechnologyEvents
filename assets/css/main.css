@@ -202,7 +202,7 @@ a.lead:has(img):hover h1 { color: #9FE0D3; }
 .story-r img { height: 215px; }
 .story-r.no-photo a { height: 100%; background: var(--dark-3); padding: 24px 26px 28px; }
 .story-r .story-excerpt { -webkit-line-clamp: 4; }
-.story-r .story-cat, .lead .story-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.story-r .story-cat, .story-row .story-cat, .lead .story-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .story-cat .cat { font-weight: 600; color: var(--brand); }
 .story-cat .ago { font-weight: 400; color: var(--text-dim); }
 .story-cat .urgent { margin: 0; }
@@ -217,8 +217,8 @@ a.lead:has(img):hover h1 { color: #9FE0D3; }
 .home-side li a, .story-row .story-text { margin-inline: -10px; padding-inline: 10px; border-radius: var(--radius); transition: background-color .25s ease, color .25s ease; }
 .home-side li a { display: block; padding-block: 14px; font: 600 15px/1.7 var(--font-head); }
 .home-side li a:hover, .story-row a:hover .story-text { background: var(--lead); }
-.home-side li a:hover, .story-row a:hover :is(h3, .story-date) { color: var(--brand); }
-.story-row :is(h3, .story-date) { transition: color .25s ease; }
+.home-side li a:hover, .story-row a:hover :is(h3, .story-date, .ago) { color: var(--brand); }
+.story-row :is(h3, .story-date, .ago) { transition: color .25s ease; }
 .home-side ol { counter-reset: read; list-style: none; padding: 0; }
 .home-side ol a { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; counter-increment: read; }
 .home-side ol a::before { content: counter(read, arabic-indic); display: grid; place-items: center; box-sizing: border-box; height: 36px; padding-top: 4px; border-radius: var(--radius); background: var(--lead); font-size: 20px; line-height: 1; color: var(--brand); transition: background-color .25s ease; }
@@ -531,6 +531,7 @@ footer { background: var(--lead); color: var(--text); --line: rgba(var(--brand-r
   .story-row h3 { font-size: 17px; }
   .more-layout .story-row h3 { font-size: 16px; }
   .story-row .story-date { font-size: 14px; }
+  .story-row .story-cat { font-size: 13px; gap: 0 12px; }
   .day-title { font-size: 25px; }
   .day-top.alone .story-a a, .story-grid { grid-template-columns: 1fr; }
   .day-top.alone .story-a a { gap: 0; }
