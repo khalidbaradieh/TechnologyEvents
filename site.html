@@ -219,9 +219,9 @@
   <!-- ─── MAIN STORY: always the newest one (renderSite) ─── -->
   <section id="site-hero" aria-label="أحدث خبر"><div class="lead skeleton"></div></section>
 
-  <!-- ─── LATEST NEWS: the six stories after it ─── -->
+  <!-- ─── LATEST NEWS: the stories after it ─── -->
   <div class="results-head latest-head">
-    <h2 class="day-title">آخر الأخبار</h2>
+    <h2 class="day-title" id="latest-title">آخر الأخبار</h2>
     <button class="text-btn" data-do="openAllNewsPage">كل الأخبار</button>
   </div>
   <section class="latest-list" id="site-latest" aria-label="آخر الأخبار"></section>
@@ -237,7 +237,7 @@
   <!-- ─── MORE NEWS: everything older, as a list ─── -->
   <section class="grid-section" aria-labelledby="section-title-el">
     <div class="more-layout">
-      <div>
+      <div id="more-main">
         <h2 class="day-title more-title" id="section-title-el">المزيد من الأخبار</h2>
         <div class="story-rows" id="main-news-grid"></div>
         <!-- In the list's own column, so on phones the side lists come after the buttons -->

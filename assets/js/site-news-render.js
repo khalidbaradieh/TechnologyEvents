@@ -9,14 +9,14 @@ import { storyCard, storyRow, storyDay, todayKey, storyLink, latestMeta, photoIm
 import { stripTags, lsGet, lsSet, jsonParse, showToast, searchKey } from '/modules/helpers.js';
 import { escHtml }                       from '/modules/sanitize.js';
 import { getBookmarks }                  from '/modules/storage.js';
+import { homeBlocks }                    from '/modules/sections.js';
 import { sideLists, listStories, listEvents, dayBox, eventDays } from '/modules/side-lists.js';
 import { setBasePage, openArticle }      from '/assets/js/site-article.js';
 import { isPageSlug, openInfoPage }      from '/assets/js/site-pages.js';
 import { checkBreaking }                 from '/assets/js/site-breaking.js';
 
-const LATEST_CARDS = 6;  // stories shown under the large one
-const STORIES_STEP = 10;
-let _storiesWanted = STORIES_STEP; // rows shown in the "more news" list
+const _blocks = () => homeBlocks(_fb.home, _fb.site); // the settings of the blocks, chosen in the panel
+let _added = 0; // rows the reader added to the "more news" list
 
 const $         = id => document.getElementById(id);
 const _isPub    = n => n.status === 'منشور';
@@ -42,9 +42,9 @@ function _homeOrder() {
   return [hero, ...rest.filter(n => n.pin === 'latest'), ...rest.filter(n => n.pin !== 'latest')].filter(Boolean);
 }
 
-function _leadHtml(n) {
+function _leadHtml(n, withExcerpt) {
   _reg(n);
-  const excerpt = stripTags(n.excerpt || '');
+  const excerpt = withExcerpt ? stripTags(n.excerpt || '') : '';
   return `<a class="lead" ${storyLink(n)}>
     ${photoImg(n, 'lead')}
     <div class="lead-text">
@@ -88,21 +88,22 @@ $('topic-list')?.addEventListener('click', e => {
   if (!t) _topics.clear();
   else if (!_topics.delete(t)) _topics.add(t);
   lsSet(TOPICS_KEY, JSON.stringify([..._topics]));
-  _storiesWanted = STORIES_STEP;
+  _added = 0;
   _syncTopics();
   _renderMore();
 });
 
 // ── MORE NEWS ─────────────────────────────────────────────────────
 function _renderMore() {
-  const pub  = _homeOrder();
-  // Without a topic choice, the list carries on from where the latest news stops.
-  const list = _topics.size ? pub.filter(n => _topics.has(n.cat)) : pub.slice(1 + LATEST_CARDS);
+  const pub  = _homeOrder(), { hero, latest, topics, more } = _blocks(), wanted = more.count + _added;
+  const chosen = topics.active && _topics.size;
+  // Without a topic choice, the list carries on from where the blocks above it stop.
+  const list = chosen ? pub.filter(n => _topics.has(n.cat)) : pub.slice((hero.active ? 1 : 0) + (latest.active ? latest.count : 0));
   _setHtml($('main-news-grid'), list.length
-    ? list.slice(0, _storiesWanted).map(storyRow).join('')
-    : (_topics.size ? '<p class="empty">لا توجد أخبار في المواضيع التي اخترتها. اختر موضوعاً آخر أو اضغط «الكل».</p>' : ''));
-  $('section-title-el').hidden = !list.length && !_topics.size;
-  $('show-more-wrap').hidden   = list.length <= _storiesWanted;
+    ? list.slice(0, wanted).map(storyRow).join('')
+    : (chosen ? '<p class="empty">لا توجد أخبار في المواضيع التي اخترتها. اختر موضوعاً آخر أو اضغط «الكل».</p>' : ''));
+  $('section-title-el').hidden = !list.length && !chosen;
+  $('show-more-wrap').hidden   = list.length <= wanted;
   _renderSide(published().sort(byNewest));
 }
 
@@ -131,7 +132,7 @@ function _renderSide(pub) {
 
 export function showMoreNews() {
   const before = document.querySelectorAll('#main-news-grid .story').length;
-  _storiesWanted = before + STORIES_STEP;
+  _added = before;
   _renderMore();
   document.querySelectorAll('#main-news-grid .story')[before]?.querySelector('a')?.focus({ preventScroll: true });
 }
@@ -146,10 +147,21 @@ export function renderSite() {
     return;
   }
   document.body.classList.remove('is-loading');
-  if (!pub.length) { _setHtml($('site-latest'), ''); _setHtml(hero, '<p class="empty">لا توجد أخبار منشورة حالياً.</p>'); return; }
+  if (!pub.length) { hero.hidden = false; _setHtml($('site-latest'), ''); _setHtml(hero, '<p class="empty">لا توجد أخبار منشورة حالياً.</p>'); return; }
   pub.forEach(_reg);
-  _setHtml(hero, _leadHtml(pub[0]));
-  _setHtml($('site-latest'), pub.slice(1, 1 + LATEST_CARDS).map(n => storyCard(n, 'r')).join(''));
+  const b = _blocks(), first = b.hero.active ? 1 : 0; // without the main story, the lists start from it
+  document.documentElement.style.setProperty('--hero-height', b.hero.height + 'px');
+  hero.hidden = !b.hero.active;
+  _setHtml(hero, b.hero.active ? _leadHtml(pub[0], b.hero.excerpt) : '');
+  $('latest-title').textContent = b.latest.name;
+  $('site-latest').setAttribute('aria-label', b.latest.name);
+  $('site-latest').style.setProperty('--columns', b.latest.columns);
+  _setHtml($('site-latest'), b.latest.active ? pub.slice(first, first + b.latest.count).map(n => storyCard(n, 'r')).join('') : '');
+  $('cats-strip').hidden = !b.topics.active || !b.more.active; // the topics choose what the list shows
+  $('cats-strip').setAttribute('aria-label', b.topics.name);
+  document.querySelector('.topics-label').textContent = b.topics.name;
+  $('section-title-el').textContent = b.more.name;
+  $('more-main').hidden = !b.more.active;
   _renderMore();
 }
 

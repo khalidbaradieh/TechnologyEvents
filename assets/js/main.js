@@ -22,7 +22,7 @@ import { applyPopup }                       from '/assets/js/site-popup.js';
 import { applyPushButton }                  from '/assets/js/site-push.js';
 import { toggleTheme, syncThemeBtn, applySiteButtons, scrollToTop, renderNav, _fitNav, _toggleSearch, goNewsletter,
          openContactModal, closeContactModal, _applySocialMedia, _applyFooterCol,
-         _applyLayoutSettings, _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
+         _applyIdentitySettings, _applyMaintenance } from '/assets/js/site-ui.js';
 
 const $ = id => document.getElementById(id);
 const _text = (id, value) => { const el = $(id); if (el && value) el.textContent = value; };
@@ -44,12 +44,10 @@ function _applySite(s) {
   _applySocialMedia(s.social_media);
   renderNav(); syncActiveNav();
   _applyMaintenance(s.maintenance);
-  _applyLayoutSettings(s.layout);
   if (s.identity) _applyIdentitySettings(s.identity);
   _fitNav(); // the name, logo and buttons above change the room left for sections
   if (s.footer_company?.length) _applyFooterCol('footer-col-company', s.footer_company);
   if (s.footer_more?.length)    _applyFooterCol('footer-col-more',    s.footer_more);
-  _text('section-title-el', s.section_title);
   _text('newsletter-title-el', s.newsletter_title);
   _text('newsletter-sub-el', s.newsletter_sub);
   for (const slot of ['top', 'bottom', 'grid', 'allnews', 'article']) _applyAdBanner(slot, s['ad_' + slot]);
@@ -75,6 +73,7 @@ function _keep() {
   if (_bigPicture(site.identity?.logoImage)) site.identity = { ...site.identity, logoImage: '', logoIcon: '' }; // the page's own logo until it arrives
   lsSet('atq_cache_site', JSON.stringify(site));
   lsSet('atq_cache_news', JSON.stringify(_fb.news));
+  lsSet('atq_cache_home', JSON.stringify(_fb.home || {}));
   lsSet('atq_cache_latest', JSON.stringify(_fb.latest));
   lsSet('atq_cache_breaking', JSON.stringify(_fb.breaking));
   lsSet('atq_cache_cats', JSON.stringify(_fb.cats.map(({ name, slug, desc, inMenu, photo }) => ({ name, slug, desc, inMenu, photo: _bigPicture(photo) ? undefined : photo }))));
@@ -89,7 +88,7 @@ async function _load(rev = 0) {
     if (data.rev && data.rev < _shown) return; // an older answer that arrived late
     if (data.rev !== _shown) forgetStories(data.rev);
     _shown = data.rev;
-    Object.assign(_fb, { news: data.news, site: data.site, cats: data.cats, latest: data.latest, breaking: data.breaking, sections: data.sections, views: { ..._fb.views, ...data.views } });
+    Object.assign(_fb, { news: data.news, site: data.site, cats: data.cats, latest: data.latest, breaking: data.breaking, sections: data.sections, home: data.home, views: { ..._fb.views, ...data.views } });
     if (data.news.length) _keep();
     _showAll();
     tryRoute();

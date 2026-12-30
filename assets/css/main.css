@@ -197,7 +197,7 @@ a.lead:has(img):hover h1 { color: var(--mint); }
 #site-hero { padding-top: 40px; }
 .latest-head { margin-top: 48px; }
 .latest-head .text-btn { font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 6px; margin-inline-end: -8px; }
-.latest-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 32px; }
+.latest-list { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); gap: 40px 32px; }
 .latest-head:has(+ .latest-list:empty) { display: none; }
 .story-r img { height: 215px; }
 .story-r.no-photo a { height: 100%; background: var(--dark-3); padding: 24px 26px 28px; }
@@ -211,6 +211,7 @@ a.lead:has(img):hover h1 { color: var(--mint); }
 /* ─── MORE NEWS ─── */
 .home-side { display: grid; gap: 40px; align-content: start; }
 .home-side[hidden] { display: none; }
+#more-main[hidden] + .home-side { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); } /* the lists alone share the whole width */
 /* As wide as the highlight under the stories below it, so the words line up with them. */
 .side-title { margin: 0 -10px 14px; padding-inline: 10px; font: 600 22px/45px var(--font-head); border-radius: var(--radius); background: var(--title-bg, var(--brand)); color: var(--title-text, var(--dark)); overflow-wrap: anywhere; }
 .home-side li { border-top: 1px solid var(--border-dim); }

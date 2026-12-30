@@ -20,12 +20,13 @@ module.exports = async function handler(req, res) {
 
   try {
     if (kind === 'home') {
-      const { cats: items, news } = await snapshot(req);
+      const { cats: items, news, home: blocks, site: settings } = await snapshot(req);
+      const banner = (blocks?.hero?.active ?? settings?.site_buttons?.['site-hero']) !== false;
       const front = news.filter(n => !n.fromReader || n.pin);
       const lead = front.find(n => n.pin === 'hero') || front.find(n => n.pin !== 'latest') || front[0]; // as in site-news-render.js
       return render(res, {
         title: 'العلوم والتقنية', fullTitle: true, url: `${site}/`, image, summary: '', data: [],
-        head: lead ? preloadPhoto(photoUrl(lead, site, items).replace(site, ''), '(max-width: 900px) 100vw, 1176px') : '',
+        head: lead && banner ? preloadPhoto(photoUrl(lead, site, items).replace(site, ''), '(max-width: 900px) 100vw, 1176px') : '',
         body: `<h1>العلوم والتقنية</h1>${links(news.slice(0, 50))}`,
       });
     }

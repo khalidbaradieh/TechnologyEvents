@@ -1,7 +1,7 @@
 // ================================================================
 // assets/js/admin-sections.js — «أقسام الأخبار» in the panel: the fixed
-// blocks of the home page, the sections you make («الأقسام المخصصة»),
-// and the tick boxes for them in the story form.
+// blocks of the home page («الأقسام المدمجة»), the sections you make
+// («الأقسام المخصصة»), and the tick boxes for them in the story form.
 // A field is saved when you leave it, never while you are typing.
 // ================================================================
 
@@ -10,7 +10,7 @@ import { siteChanged }     from '/modules/rev.js';
 import { doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { DB }              from '/config.js';
 import { escHtml, escJs }  from '/modules/sanitize.js';
-import { customSections, sectionStories, inSection, SECTION_SOURCES, SECTION_MAX } from '/modules/sections.js';
+import { customSections, sectionStories, inSection, homeBlocks, HOME_BLOCKS, SECTION_SOURCES, SECTION_MAX } from '/modules/sections.js';
 
 const LAYOUTS = [
   { value: 'scroll',   label: 'تمرير أفقي' },
@@ -31,8 +31,8 @@ const SORTS = [
 
 const $ = id => document.getElementById(id);
 const REF = () => doc(db, DB.SETTINGS, 'custom_sections');
-let _host = { cats: () => [], news: () => [], views: () => ({}) };
-let _saved = [], _loaded = false, _stop = null;
+let _host = { cats: () => [], news: () => [], views: () => ({}), site: () => ({}), homeChanged() {} };
+let _saved = [], _home = {}, _loaded = false, _stop = null;
 
 export function initSections(host) { _host = host; }
 const _sections = () => customSections(_saved, _host.news());
@@ -40,7 +40,7 @@ const _sections = () => customSections(_saved, _host.news());
 async function _save(list) {
   const before = _saved;
   _saved = list;
-  try { await setDoc(REF(), { items: list }); siteChanged(); return true; }
+  try { await setDoc(REF(), { items: list }, { merge: true }); siteChanged(); return true; }
   catch (e) {
     console.warn('[Sections]', e);
     _saved = before; _render();
@@ -50,34 +50,84 @@ async function _save(list) {
 }
 
 // ── THE FIXED BLOCKS ──────────────────────────────────────────────
+/** The settings of these blocks now, as the site uses them. */
+export const homeNow = () => homeBlocks(_home, _host.site());
+const BLOCKS = [ // in the order of the home page
+  { id: 'hero', name: 'الخبر الرئيسي', about: 'أحدث خبر، أو الخبر الذي تثبّته في البانر', off: 'مخفي، ويظهر خبره أول القائمة التي تليه', fields: {
+    height: 'ارتفاع الخبر بالبكسل (300 إلى 640)', excerpt: 'ملخص الخبر' } },
+  { id: 'latest', name: 'آخر الأخبار', about: 'تبدأ بالأخبار المثبّتة ثم الأحدث', off: 'مخفي، وتظهر أخباره في قائمة «المزيد من الأخبار»', fields: {
+    name: 'العنوان', count: 'عدد الأخبار (1 إلى 15)', columns: 'أخبار كل صف على الحاسوب' } },
+  { id: 'topics', name: 'شريط المواضيع', about: 'يختار منه القارئ مواضيع قائمة «المزيد من الأخبار»', off: 'مخفي عن الزوار', fields: { name: 'العنوان' } },
+  { id: 'more', name: 'المزيد من الأخبار', about: 'بقية الأخبار، وزر «عرض المزيد» يضيف العدد نفسه كل مرة', off: 'مخفي مع شريط المواضيع، وتبقى القوائم الجانبية', fields: {
+    name: 'العنوان', count: 'عدد الأخبار (1 إلى 30)' } },
+];
+function _blockHint(b, now) {
+  if (!now[b.id].active) return b.off;
+  if (b.id === 'topics' && !now.more.active) return 'لا يظهر لأن «المزيد من الأخبار» مخفي';
+  const { count, columns } = now[b.id];
+  return b.id === 'latest' && count % columns ? `${b.about}. الصف الأخير غير مكتمل على الحاسوب` : b.about;
+}
+const _blockState = (b, now) => !now[b.id].active ? 'off' : b.id === 'topics' && !now.more.active ? 'empty' : 'on';
+
 export function renderBuiltInSections() {
-  const cont = document.getElementById('builtin-sections-list');
+  const cont = $('builtin-sections-list');
   if (!cont) return;
-
-  // The same blocks, names and order as the home page.
-  const builtins = [
-    { id: 'hero',   name: 'الخبر الرئيسي',      desc: 'أحدث خبر، أو الخبر الذي تثبّته في البانر',              location: 'أعلى الصفحة',              active: true },
-    { id: 'latest', name: 'آخر الأخبار',        desc: 'ستة أخبار، تبدأ بالأخبار المثبّتة ثم الأحدث',          location: 'تحت الخبر الرئيسي',        active: true },
-    { id: 'more',   name: 'المزيد من الأخبار',  desc: 'بقية الأخبار في قائمة، ويمكن للقارئ اختيار المواضيع', location: 'وسط الصفحة',               active: true },
-  ];
-
-  cont.innerHTML = builtins.map(s => {
-    const badge = s.active
-      ? `<span style="font-size:12px;color:var(--green);font-weight:700">● نشط</span>`
-      : `<span style="font-size:12px;color:var(--text-dim)">● مخفي</span>`;
-    const toggle = `<span style="font-size:12px;padding:3px 8px;background:color-mix(in srgb,var(--brand) 10%,transparent);color:var(--brand);border-radius:var(--radius);white-space:nowrap;flex-shrink:0">دائم</span>`;
-    return `<div style="display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--dark-3);border-radius:var(--radius);border:1px solid var(--border-dim)">
-      ${toggle}
-      <div style="flex:1;min-width:0">
-        <div style="font-size:14px;font-weight:700;color:var(--text)">${escHtml(s.name)}</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:2px">${escHtml(s.desc)}</div>
-      </div>
-      <div style="text-align:left;font-size:12px;color:var(--text-dim);flex-shrink:0">
-        <div>${escHtml(s.location)}</div>
-        <div style="margin-top:3px">${badge}</div>
-      </div>
-    </div>`;
+  const now = homeNow(), off = _loaded ? '' : 'disabled';
+  cont.innerHTML = BLOCKS.map(b => {
+    const set = (field, value = 'this.value') => `data-field="${field}" onchange="updateHomeBlock('${b.id}','${field}',${value})" ${off}`;
+    const select = (field, options) => `<select class="form-select" ${set(field, field === 'excerpt' ? "this.value==='1'" : undefined)}>${options.map(([v, label]) =>
+      `<option value="${v}"${Number(now[b.id][field]) === v ? ' selected' : ''}>${label}</option>`).join('')}</select>`;
+    const control = field => {
+      const v = now[b.id][field], limits = HOME_BLOCKS[b.id][field];
+      if (field === 'name') return `<input class="form-input" maxlength="40" value="${escHtml(v)}" placeholder="${escHtml(limits)}" ${set(field)}>`;
+      if (field === 'excerpt') return select(field, [[1, 'ظاهر'], [0, 'مخفي']]);
+      if (field === 'columns') return select(field, [[2, 'خبران'], [3, 'ثلاثة أخبار'], [4, 'أربعة أخبار']]);
+      return `<input class="form-input" type="number" min="${limits[1]}" max="${limits[2]}"${field === 'height' ? ' step="10"' : ''} value="${v}" ${set(field)}>`;
+    };
+    return `<section class="side-list-row" data-block="${b.id}">
+      <header>
+        <label class="switch"><input type="checkbox" role="switch" aria-label="إظهار «${b.name}»" ${now[b.id].active ? 'checked' : ''} ${set('active', 'this.checked')}><span></span></label>
+        <strong style="font-size:14px;color:var(--text)">${b.name}</strong>
+        <span class="hint" data-state="${_blockState(b, now)}">${escHtml(_blockHint(b, now))}</span>
+      </header>
+      <div class="fields">${Object.entries(b.fields).map(([field, label]) => `<label class="form-group"><span class="form-label">${label}</span>${control(field)}</label>`).join('')}</div>
+    </section>`;
   }).join('');
+}
+
+/** Only the texts and values change: drawing the rows again would lose what you type in the next field. */
+function _syncBlocks() {
+  const now = homeNow();
+  for (const b of BLOCKS) {
+    const row = document.querySelector(`[data-block="${b.id}"]`);
+    if (!row) return;
+    row.querySelector('.hint').textContent = _blockHint(b, now);
+    row.querySelector('.hint').dataset.state = _blockState(b, now);
+    row.querySelectorAll('[data-field]').forEach(el => {
+      const v = now[b.id][el.dataset.field];
+      if (el.type === 'checkbox') el.checked = v; else if (el !== document.activeElement) el.value = typeof v === 'boolean' ? Number(v) : v;
+    });
+  }
+  _host.homeChanged();
+}
+
+export async function updateHomeBlock(id, field, value) {
+  if (!_loaded || !(field in (HOME_BLOCKS[id] || {}))) return;
+  const before = _home, limits = HOME_BLOCKS[id][field];
+  const now = homeBlocks({ ..._home, [id]: { ..._home[id], [field]: value } }, _host.site())[id][field];
+  _home = { ..._home, [id]: { ..._home[id], [field]: now } };
+  const el = document.querySelector(`[data-block="${id}"] [data-field="${field}"]`);
+  if (el && el.type !== 'checkbox' && typeof now !== 'boolean') el.value = now;
+  _syncBlocks();
+  try { await setDoc(REF(), { home: { [id]: { [field]: now } } }, { merge: true }); siteChanged(); }
+  catch (e) {
+    console.warn('[Sections]', e);
+    _home = before; renderBuiltInSections(); _host.homeChanged();
+    return window.showToast?.('لم يُحفظ التغيير. تحقق من صلاحيتك ومن الاتصال');
+  }
+  const block = BLOCKS.find(b => b.id === id);
+  window.showToast?.(Array.isArray(limits) && Number(value) !== now ? `تم حفظ ${now}. المسموح من ${limits[1]} إلى ${limits[2]}`
+    : field === 'active' ? (now ? `«${block.name}» ظاهر الآن على الموقع` : `أُخفي «${block.name}» عن الموقع`) : 'تم الحفظ');
 }
 
 // ── YOUR SECTIONS ─────────────────────────────────────────────────
@@ -100,7 +150,7 @@ function _render() {
   if (!box) return;
   const list = _sections(), brand = getComputedStyle(document.body).getPropertyValue('--brand').trim();
   if (!list.length) {
-    box.innerHTML = '<p class="stats-empty">لا توجد أقسام مخصصة بعد. اضغط «إضافة قسم جديد» للإنشاء.</p>';
+    box.innerHTML = '<p class="stats-empty">لا توجد أقسام مخصصة بعد. اضغط «إضافة قسم» للإنشاء.</p>';
     return;
   }
   const option = (o, now) => `<option value="${escHtml(o.value)}"${o.value === now ? ' selected' : ''}>${escHtml(o.label)}</option>`;
@@ -197,11 +247,33 @@ export function initAdminSections() {
   _render();
   _stop ??= onSnapshot(REF(), snap => {
     if (snap.metadata.hasPendingWrites) return; // our own change, already on the page
-    _saved = snap.data()?.items || []; _loaded = true;
+    _saved = snap.data()?.items || []; _home = snap.data()?.home || {}; _loaded = true;
+    if (!$('builtin-sections-list')?.contains(document.activeElement)) renderBuiltInSections();
+    _host.homeChanged();
     if (!$('custom-sections-list')?.contains(document.activeElement)) _render(); else _syncForm();
   }, e => { console.warn('[Sections]', e); _stop = null; });
 }
 
+// ── THE THREE PARTS OF THE PAGE ───────────────────────────────────
+const PARTS = ['main', 'side', 'own'];
+export function showHomePart(part) {
+  for (const p of PARTS) {
+    const tab = $(`home-tab-${p}`), on = p === part;
+    tab.setAttribute('aria-selected', on);
+    tab.tabIndex = on ? 0 : -1;
+    $(`home-part-${p}`).hidden = !on;
+  }
+}
+document.querySelector('.home-parts')?.addEventListener('keydown', e => {
+  const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key], at = PARTS.findIndex(p => e.target.id === `home-tab-${p}`); // right to left
+  if (!step || at < 0) return;
+  e.preventDefault();
+  const next = PARTS[(at + step + PARTS.length) % PARTS.length];
+  showHomePart(next); $(`home-tab-${next}`).focus();
+});
+
+window.showHomePart = showHomePart;
+window.updateHomeBlock = updateHomeBlock;
 window.addSection = addSection;
 window.updateSection = updateSection;
 window.deleteSection = deleteSection;

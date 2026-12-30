@@ -43,9 +43,7 @@ export function applySiteButtons(controls) {
     'theme-btn':         'theme-btn',
     'subscribe-btn':     'subscribe-btn',
     'site-newsletter':   'site-newsletter',
-    'site-hero':         'site-hero',
     'scroll-top':        'scroll-top',
-    'cats-strip':        'cats-strip',
     'site-footer':       'site-footer',
     'breaking-bar-wrap': 'breaking-bar',
   };
@@ -61,12 +59,6 @@ export function applySiteButtons(controls) {
   // The panel picks the look; a reader's own choice comes first.
   if (!lsGet('atq_theme') && controls['force-theme']) document.body.classList.toggle('light', controls['force-theme'] !== 'dark');
   syncThemeBtn();
-}
-
-// ─── HEIGHT OF THE MAIN STORY ────────────────────────────────────
-export function _applyLayoutSettings(layout) {
-  const h = Number(layout?.heroHeight);
-  if (h > 0) document.documentElement.style.setProperty('--hero-height', h + 'px');
 }
 
 // ─── IDENTITY — logo, brand name, favicon ───────────────────────

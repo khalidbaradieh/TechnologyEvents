@@ -90,7 +90,7 @@
           الهوية والتخطيط
         </a>
         <a class="nav-item" onclick="showPage('custom-sections', this)" data-page="custom-sections">
-          أقسام وقوائم الأخبار
+          أقسام وقوائم الصفحة الرئيسية
         </a>
         <a class="nav-item" onclick="showPage('pagecontrols', this)" data-page="pagecontrols">
           تحكم في الصفحة
@@ -393,61 +393,34 @@
 
 
         <!-- ══ PAGE: APPROVAL QUEUE ══ -->
-        <!-- ══ PAGE: CUSTOM SECTIONS (أقسام الأخبار) ══ -->
+        <!-- ══ PAGE: HOME PAGE SECTIONS AND LISTS — rows by admin-sections.js and admin-side-lists.js ══ -->
         <div id="page-custom-sections" class="page">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
-            <div>
-              <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">أقسام الأخبار المخصصة</div>
-              <div style="font-size:13px;color:var(--text-muted)">أنشئ أقساماً جديدة تظهر على الموقع وتتحكم في طريقة عرضها وترتيبها وموقعها</div>
+          <div class="home-parts" role="tablist" aria-label="أقسام وقوائم الصفحة الرئيسية">
+            <button type="button" role="tab" id="home-tab-main" aria-controls="home-part-main" aria-selected="true" tabindex="0" onclick="showHomePart('main')">الأقسام الأساسية</button>
+            <button type="button" role="tab" id="home-tab-side" aria-controls="home-part-side" aria-selected="false" tabindex="-1" onclick="showHomePart('side')">القوائم الجانبية</button>
+            <button type="button" role="tab" id="home-tab-own" aria-controls="home-part-own" aria-selected="false" tabindex="-1" onclick="showHomePart('own')">الأقسام المخصصة</button>
+            <a class="btn-secondary" href="/" target="_blank" rel="noopener">فتح الموقع</a>
+          </div>
+          <div role="tabpanel" id="home-part-main" aria-labelledby="home-tab-main">
+            <div class="part-head">
+              <p>أقسام الصفحة الرئيسية، بترتيبها على الموقع من الأعلى إلى الأسفل. يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
             </div>
-            <button class="btn-primary" onclick="addSection()" style="font-size:13px;padding:9px 20px">
-              ＋ إضافة قسم جديد
-            </button>
+            <div id="builtin-sections-list" class="part-rows"></div>
           </div>
-
-          <!-- Info box -->
-          <div style="background:color-mix(in srgb,var(--brand) 7%,transparent);border:1px solid color-mix(in srgb,var(--brand) 20%,transparent);border-radius:var(--radius);padding:14px 18px;margin-bottom:24px;font-size:13px;color:var(--text-muted);display:flex;gap:12px;align-items:flex-start">
-            <span style="font-size:20px;flex-shrink:0">ℹ️</span>
-            <div>
-              <strong style="color:var(--text)">كيف تعمل أقسام الأخبار المخصصة؟</strong><br>
-              أنشئ قسماً، واختر اسمه وأخباره وموقعه، ثم فعّله ليظهر في الصفحة الرئيسية.
-              يعرض القسم أحدث الأخبار، أو أخبار قسم معين، أو أخباراً تختارها بنفسك من نافذة الخبر.
-              يُحفظ كل حقل عندما تنتهي منه وتنتقل إلى غيره.
+          <div role="tabpanel" id="home-part-side" aria-labelledby="home-tab-side" hidden>
+            <div class="part-head">
+              <p>قوائم قصيرة بجانب «المزيد من الأخبار»، وعلى الهاتف تحتها. رتّبها بالسهمين. يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
+              <button class="btn-primary" onclick="addSideList()">＋ إضافة قائمة</button>
             </div>
+            <div id="side-lists-admin" class="part-rows"></div>
           </div>
-
-          <!-- Built-in sections (الأقسام المدمجة) -->
-          <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px">
-            <span style="display:block;width:4px;height:18px;background:var(--brand);border-radius:2px"></span>
-            الأقسام المدمجة
-            <span style="font-size:12px;font-weight:400;color:var(--text-dim);margin-right:4px">— أقسام الموقع الأساسية غير القابلة للحذف</span>
-          </div>
-          <div id="builtin-sections-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px"></div>
-
-          <!-- Lists beside «المزيد من الأخبار» — rendered by admin-side-lists.js -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
-            <div style="font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px">
-              <span style="display:block;width:4px;height:18px;background:var(--brand);border-radius:2px"></span>
-              القوائم الجانبية
-              <span style="font-size:12px;font-weight:400;color:var(--text-dim);margin-right:4px">— بجانب المزيد من الأخبار، وبهذا الترتيب</span>
+          <div role="tabpanel" id="home-part-own" aria-labelledby="home-tab-own" hidden>
+            <div class="part-head">
+              <p>أقسام تنشئها أنت. أضف قسماً، واختر اسمه وأخباره ومكانه في الصفحة، ثم فعّله ليظهر. يُحفظ كل تغيير تلقائياً عندما تنتقل من الحقل.</p>
+              <button class="btn-primary" onclick="addSection()">＋ إضافة قسم</button>
             </div>
-            <button class="btn-secondary" onclick="addSideList()" style="font-size:13px">＋ إضافة قائمة</button>
+            <div id="custom-sections-list" class="part-rows"></div>
           </div>
-          <div id="side-lists-admin" style="display:flex;flex-direction:column;gap:10px;margin-bottom:32px"></div>
-
-          <!-- Divider -->
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
-            <div style="flex:1;height:1px;background:var(--border-dim)"></div>
-            <div style="font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;white-space:nowrap">
-              <span style="display:block;width:4px;height:18px;background:var(--accent);border-radius:2px"></span>
-              الأقسام المخصصة
-              <span style="font-size:12px;font-weight:400;color:var(--text-dim)">— أقسام تنشئها أنت</span>
-            </div>
-            <div style="flex:1;height:1px;background:var(--border-dim)"></div>
-          </div>
-
-          <!-- Custom sections list — rendered by admin-sections.js -->
-          <div id="custom-sections-list" style="display:flex;flex-direction:column;gap:10px"></div>
         </div><!-- /page-custom-sections -->
 
                 <div id="page-approval-queue" class="page">
@@ -838,8 +811,8 @@
 
           <div style="background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px">
             <div>
-              <div style="font-size:14px;font-weight:700;color:var(--text)">هوية الموقع وتخطيط الصفحة الرئيسية</div>
-              <div style="font-size:12px;color:var(--text-dim);margin-top:2px">شعار الموقع، اسمه، ألوانه، وأبعاد الخبر الرئيسي</div>
+              <div style="font-size:14px;font-weight:700;color:var(--text)">هوية الموقع</div>
+              <div style="font-size:12px;color:var(--text-dim);margin-top:2px">شعار الموقع، اسمه، ألوانه</div>
             </div>
             <a class="btn-secondary" href="/" target="_blank" rel="noopener" style="margin-right:auto;white-space:nowrap;font-size:13px">فتح الموقع</a>
           </div>
@@ -909,21 +882,6 @@
                   <button class="btn-secondary" onclick="setSiteTheme('light')" id="theme-light-btn" style="flex:1;font-size:12px">فاتح</button>
                 </div>
                 <div style="font-size:12px;color:var(--text-dim);margin-top:6px">خلفية فاتحة أو داكنة، ولون الموقع يناسب الوضعين</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- ── Hero Layout (heights + align button) ── -->
-          <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أبعاد الخبر الرئيسي (Hero)</div>
-          <div class="card" style="margin-bottom:24px">
-            <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end">
-              <div class="form-group" style="margin:0">
-                <label class="form-label">ارتفاع الخبر الرئيسي (px)</label>
-                <input class="form-input" id="id-hero-main-h" type="number" min="300" max="900" step="10" value="500" oninput="saveLayoutSettings()">
-                <div style="font-size:12px;color:var(--text-dim);margin-top:4px">أقصى ارتفاع لصورة الخبر الرئيسي</div>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:6px">
-                <button class="btn-secondary" onclick="restoreHeroDefaults()" style="font-size:12px;white-space:nowrap;padding:7px 10px">افتراضي</button>
               </div>
             </div>
           </div>
@@ -1002,26 +960,6 @@
           <!-- Section 3: Page Sections -->
           <div style="font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px">أقسام الصفحة</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px">
-
-            <div class="card">
-              <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="flex:1">
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">الخبر الكبير</div>
-                  <div style="font-size:12px;color:var(--text-dim)">أحدث خبر، أعلى آخر الأخبار</div>
-                </div>
-                <label class="toggle-switch"><input type="checkbox" id="ctrl-hero" checked onchange="savePageControl('hero',this.checked)"><span class="toggle-slider"></span></label>
-              </div>
-            </div>
-
-            <div class="card">
-              <div style="padding:16px;display:flex;align-items:center;gap:12px">
-                <div style="flex:1">
-                  <div style="font-size:13px;font-weight:600;color:var(--text)">شريط التصنيفات</div>
-                  <div style="font-size:12px;color:var(--text-dim)">فلترة بالأقسام</div>
-                </div>
-                <label class="toggle-switch"><input type="checkbox" id="ctrl-cats" checked onchange="savePageControl('cats',this.checked)"><span class="toggle-slider"></span></label>
-              </div>
-            </div>
 
 
             <div class="card">

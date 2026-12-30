@@ -1,6 +1,7 @@
 // ================================================================
 // modules/sections.js — «الأقسام المخصصة»: blocks of stories the panel
-// adds to the home page. Kept in settings/custom_sections { items }.
+// adds to the home page, and the settings of its fixed blocks.
+// Kept in settings/custom_sections { items, home: { hero, latest, topics, more } }.
 // Shared by the site (shows them) and the panel (edits them).
 // ================================================================
 
@@ -10,6 +11,25 @@ export const SECTION_SOURCES = [
   { value: 'cat',    label: 'أخبار قسم معين' },
   { value: 'marked', label: 'أخبار أختارها عند إضافة الخبر' },
 ];
+/** The fixed blocks of the home page: what can be set for each, with its usual value and limits. */
+export const HOME_BLOCKS = {
+  hero:   { active: true, excerpt: true, height: [500, 300, 640] },
+  latest: { active: true, name: 'آخر الأخبار', count: [6, 1, 15], columns: [3, 2, 4] },
+  topics: { active: true, name: 'تابع ما يهمك' },
+  more:   { active: true, name: 'المزيد من الأخبار', count: [10, 1, 30] }, // the count is also what each press of «عرض المزيد» adds
+};
+/** Every setting of the fixed blocks, whatever was saved. `site` holds the choices made before they were kept here. */
+export function homeBlocks(saved, site) {
+  const old = { hero: { active: site?.site_buttons?.['site-hero'], height: site?.layout?.heroHeight },
+    topics: { active: site?.site_buttons?.['cats-strip'] }, more: { name: site?.section_title } };
+  return Object.fromEntries(Object.entries(HOME_BLOCKS).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([field, usual]) => {
+    const v = saved?.[id]?.[field] ?? old[id]?.[field];
+    if (typeof usual === 'boolean') return [field, typeof v === 'boolean' ? v : usual];
+    if (typeof usual === 'string') return [field, String(v ?? '').trim().slice(0, 40) || usual];
+    const [normal, min, max] = usual;
+    return [field, Math.min(max, Math.max(min, Math.round(Number(v)) || normal))];
+  }))]));
+}
 const OLD_DEFAULTS = ['#C9A84C', '#0E5B60']; // saved by the panel itself, not chosen by anyone
 
 const _flag = s => s.newsFlag || s.id;

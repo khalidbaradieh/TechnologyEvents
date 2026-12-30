@@ -26,7 +26,7 @@ async function _fromDatabase() {
   return {
     rev: 0, views: {}, site,
     news: news.docs.map(d => ({ id: d.id, ...d.data() })).filter(n => n.title).sort((a, b) => Number(b.id) - Number(a.id)),
-    cats: cats.items || [], latest: latest.items || [], breaking: breaking.items || [], sections: sections.items || [],
+    cats: cats.items || [], latest: latest.items || [], breaking: breaking.items || [], sections: sections.items || [], home: sections.home || {},
   };
 }
 

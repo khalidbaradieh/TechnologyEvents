@@ -46,7 +46,7 @@ function readAll(rev) {
     ]);
     const body = {
       rev, next, news: shown.map(light), views, site,
-      cats: (cats.items || []).map(cat), latest: latest.items || [], breaking: breaking.items || [], sections: sections.items || [],
+      cats: (cats.items || []).map(cat), latest: latest.items || [], breaking: breaking.items || [], sections: sections.items || [], home: sections.home || {},
     };
     if (!last || last.body.rev <= rev) last = { at: Date.now(), body };
     return body;

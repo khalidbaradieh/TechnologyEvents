@@ -12,7 +12,7 @@ import {
   getEffectivePerms as _engineGetEffectivePerms,
 } from '/assets/js/rbac-engine.js';
 import {
-  initSections, initAdminSections, checkedSections, setStorySections,
+  initSections, initAdminSections, homeNow, checkedSections, setStorySections,
 } from '/assets/js/admin-sections.js';
 import { initWorkflow, STATUS, AUTO, autoTime, statusLabel, hasStatus, REVIEWING, moveName, isMyReview, reviewedByMe, reviewerShown, shownName, canReview, mayReview, canEditStory, canDeleteStory, waitsForMe, turnText, takeReview, reviewerLine, assignButton, chooseReviewer, applyReviewer, nextStatuses, applyMove, statusBadge, statusLine, moveButtons, historyButton, previewButton, activityHtml, whenText, toField } from '/assets/js/admin-workflow.js';
 import { initNotices, renderNotices } from '/assets/js/admin-notices.js';
@@ -752,7 +752,7 @@ const PAGE_TITLES = {
   breaking:            ['شريط الأخبار العاجلة',    'الشريط الأحمر — تفعيل وإيقاف'],
   pagecontrols:        ['تحكم في الصفحة',          'تفعيل وإيقاف عناصر الصفحة الرئيسية'],
   'general-settings':  ['التفاعل مع الأخبار',      'أزرار صفحة الخبر والأخبار ذات الصلة'],
-  identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، الألوان، وأبعاد الخبر الرئيسي'],
+  identity:            ['الهوية والتخطيط',         'الشعار، اسم الموقع، والألوان'],
   settings:            ['إعدادات النظام',           'وضع الصيانة وشاشة تسجيل الدخول'],
   account:             ['حسابي',                    'بياناتك وكلمة المرور'],
   comments:            ['التعليقات',                'مراجعة تعليقات القراء قبل نشرها'],
@@ -760,7 +760,7 @@ const PAGE_TITLES = {
   'ads-manager':       ['إدارة الإعلانات',         'تفعيل وتخصيص جميع البانرات الإعلانية'],
   'nav-links-manager': ['روابط القائمة الرئيسية',  'إدارة روابط شريط التنقل العلوي'],
   analytics:           ['إحصائيات المحتوى',        'تحليل أداء الأخبار والمحررين والمشتركين'],
-  'custom-sections':   ['أقسام وقوائم الأخبار',      'القوائم الجانبية والأقسام المخصصة وطريقة عرضها على الموقع'],
+  'custom-sections':   ['أقسام وقوائم الصفحة الرئيسية',      'أقسام الصفحة الرئيسية وقوائمها وطريقة عرضها على الموقع'],
   subscribers:         ['المشتركون',               'قائمة بريد المشتركين في النشرة الإخبارية'],
   inbox:               ['صندوق الرسائل',           'رسائل الزوار من نموذج تواصل معنا'],
 };
@@ -802,7 +802,7 @@ function showPage(id, el) {
   else if (loginSlot && !loginSlot.firstElementChild) loginSlot.append(document.getElementById('login-screen-tpl').content.cloneNode(true));
   if (id === 'settings') { loadMaintenance(); loadLoginScreenControls(); }
   if (id === 'account') showAccount()
-  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); loadLayoutSettings(); }
+  if (id === 'identity') { renderThemeColors(); loadIdentitySettings(); }
   if (id !== 'analytics') stopVisitStats();
   if (id === 'inbox') { loadInboxMessages(); loadInboxForwarding(); }
 }
@@ -875,6 +875,7 @@ window.toggleNewsWeek = start => {
 
 /** The story readers see in the banner now. Same rule as _homeOrder in site-news-render.js. */
 function _bannerStory() {
+  if (!homeNow().hero.active) return null;
   const out = newsData.filter(n => (hasStatus(n, 'منشور') || n.status === 'مجدول - تم النشر')
     && (!n.fromReader || n.pin)).sort((a, b) => b.id - a.id);
   return out.find(n => n.pin === 'hero') || out.find(n => n.pin !== 'latest') || out[0];
@@ -2224,9 +2225,7 @@ function savePageControl(key, value) {
     'push':        'push-btn',
     'subscribe':   'subscribe-btn',
     'newsletter':  'site-newsletter',
-    'hero':        'site-hero',
     'scrolltop':   'scroll-top',
-    'cats':        'cats-strip',
     'ticker-bar':  'site-ticker',
     'footer':      'site-footer',
     'breaking-bar':'breaking-bar-wrap',
@@ -2339,6 +2338,8 @@ initSections({
   cats: () => catsData.map(c => c.name).filter(Boolean),
   news: () => newsData.filter(n => n.status === 'منشور'),
   views: () => readCounts(),
+  site: () => _siteSettingsCache || {},
+  homeChanged: () => filterNews(), // the banner label
 });
 
 // ── The site's theme colour ('' = the default petrol) ─────────────
@@ -2381,13 +2382,11 @@ function updateTickerSpeed(val) {
 
 function saveSiteAppearance() {
   const sub       = document.getElementById('ctrl-subscribe-text')?.value;
-  const sectTitle = document.getElementById('ctrl-section-title')?.value;
   const nlTitle   = document.getElementById('ctrl-newsletter-title')?.value;
   const nlSub     = document.getElementById('ctrl-newsletter-sub')?.value;
   if (sub)   localStorage.setItem('atq_subscribe_text', sub);
   const updates = {};
   if (sub)       updates.subscribe_text   = sub;
-  if (sectTitle) updates.section_title    = sectTitle;
   if (nlTitle)   updates.newsletter_title = nlTitle;
   if (nlSub)     updates.newsletter_sub   = nlSub;
   if (Object.keys(updates).length) _fbUpdateSite(updates);
@@ -2413,9 +2412,7 @@ function loadPageControls() {
     'ctrl-push':      'push-btn',
     'ctrl-subscribe': 'subscribe-btn',
     'ctrl-newsletter':'site-newsletter',
-    'ctrl-hero':      'site-hero',
     'ctrl-scrolltop': 'scroll-top',
-    'ctrl-cats':      'cats-strip',
   };
   Object.entries(map).forEach(([ctrlId, siteId]) => {
     const el = document.getElementById(ctrlId);
@@ -2441,10 +2438,8 @@ function loadPageControls() {
 
   const subEl   = document.getElementById('ctrl-subscribe-text');
   if (subEl)   subEl.value   = localStorage.getItem('atq_subscribe_text') || 'النشرة البريدية';
-  const sectEl = document.getElementById('ctrl-section-title');
   const nlTEl  = document.getElementById('ctrl-newsletter-title');
   const nlSEl  = document.getElementById('ctrl-newsletter-sub');
-  if (sectEl) sectEl.value = footerData.section_title    || '';
   if (nlTEl)  nlTEl.value  = footerData.newsletter_title || '';
   if (nlSEl)  nlSEl.value  = footerData.newsletter_sub   || '';
 
@@ -2912,18 +2907,6 @@ function removeLogoImage() {
   saveIdentitySettings();
   showToast('تم إزالة الشعار — سيتم استخدام الأيقونة البديلة');
 }
-
-// ─── LAYOUT SETTINGS (hero height + ad banner heights) ─────────────
-// Height of the main story on the home page.
-const HERO_HEIGHT = 500;
-const loadLayoutSettings = () => { document.getElementById('id-hero-main-h').value = _siteSettingsCache?.layout?.heroHeight || HERO_HEIGHT; };
-window.saveLayoutSettings = (height = Number(document.getElementById('id-hero-main-h').value)) => {
-  if (!(height >= 300 && height <= 900)) return; // still typing
-  _fbUpdateSite({ layout: { heroHeight: height } });
-  clearTimeout(window._layoutToastTimer);
-  window._layoutToastTimer = setTimeout(() => showToast('تم حفظ ارتفاع الخبر الرئيسي'), 900);
-};
-window.restoreHeroDefaults = () => { window.saveLayoutSettings(HERO_HEIGHT); loadLayoutSettings(); };
 
 // ─── MAINTENANCE MODE ─────────────────────────────────────────────
 const _MAINT_DEFAULTS = {

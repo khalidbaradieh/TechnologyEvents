@@ -66,7 +66,7 @@ function _dates() {
     .filter(e => e.title && isOver(e))
     .map(e => {
       const left = Date.parse(e.end || e.date) + DAY;
-      return { id: [l.id, e.date, e.end, e.title].join('|'), at: left, open: () => _host.openPage('custom-sections'),
+      return { id: [l.id, e.date, e.end, e.title].join('|'), at: left, open: () => { _host.openPage('custom-sections'); window.showHomePart('side'); },
         title: `انتهى موعد «${e.title}» وأُزيل من قائمة «${l.name}»`, detail: `كان في ${eventDays(e)}. أُزيل في ${_day(left)}` };
     }));
 }

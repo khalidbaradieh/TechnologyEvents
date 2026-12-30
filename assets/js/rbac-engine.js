@@ -36,7 +36,7 @@ export const PERMISSIONS = [
   { id: 'manage_ads',        label: 'إدارة الإعلانات',           group: 'الموقع', icon: '📣' },
   { id: 'manage_nav',        label: 'قوائم التنقل',              group: 'الموقع', icon: '🔗' },
   { id: 'manage_identity',   label: 'هوية الموقع',               group: 'الموقع', icon: '🎨' },
-  { id: 'manage_sections',   label: 'أقسام وقوائم الأخبار',      group: 'الموقع', icon: '📑' },
+  { id: 'manage_sections',   label: 'أقسام وقوائم الصفحة الرئيسية',      group: 'الموقع', icon: '📑' },
   // ── إدارة النظام ──────────────────────────────────────────────
   { id: 'manage_users',      label: 'إدارة المستخدمين',          group: 'النظام', icon: '👥' },
   { id: 'manage_roles',      label: 'إدارة الأدوار والصلاحيات',  group: 'النظام', icon: '🔐' },

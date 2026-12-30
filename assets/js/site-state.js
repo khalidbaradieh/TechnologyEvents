@@ -6,7 +6,7 @@
 
 import { VERSION, STORE } from '/config.js';
 import { getCachedNews, getCachedLatest, getCachedSite, getCachedBreaking, getCachedCats } from '/modules/storage.js';
-import { lsRemove } from '/modules/helpers.js';
+import { lsRemove, lsGet, jsonParse } from '/modules/helpers.js';
 
 // ── In-memory Firebase data cache ────────────────────────────────
 export const _fb = {
@@ -16,6 +16,7 @@ export const _fb = {
   site:     null,
   cats:     null,
   sections: null, // the panel's own news blocks
+  home:     jsonParse(lsGet('atq_cache_home'), {}), // the settings of the home page's fixed blocks
   views:    {},   // read counts of the most read stories
 };
 
